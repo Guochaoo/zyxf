@@ -4,7 +4,7 @@
 import path from 'node:path';
 import { db, prepareOnce } from '../db.js';
 import { findSibling, folderExists } from '../dbHelpers.js';
-import { copyOssObject, deleteOssObjectIfExists } from '../oss.js';
+import { copyOssObject, deleteOssObjectIfExists } from '../storage.js';
 import { objectKeyForFile, parseOptionalFolderId } from '../storagePath.js';
 import { isExtAllowed, normalizeExt } from '../extPolicy.js';
 

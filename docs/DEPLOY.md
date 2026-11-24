@@ -826,6 +826,45 @@ curl -sI https://zyxf.top/dzhz | grep -i location                              #
 >
 > 监控是外部服务，改这里不需要部署；只有站内菜单链接（`STATUS_URL`）属于前端改动，要发版才会变。
 
+#### 4.2.9 对象存储驱动：阿里云 OSS / Cloudflare R2（实验，2026-11-24）
+
+`STORAGE_DRIVER` 决定后端用哪套对象存储，业务代码不感知：
+
+| | `oss`（默认，现网） | `r2` |
+|---|---|---|
+| 浏览器直传 | **PostObject** 表单（后端签 policy + HMAC-SHA1） | **presigned PUT**（后端签 SigV4 URL，前端 `PUT` 原始字节） |
+| 下载 URL | ESA 下载域 + **私有同账号回源**（边缘用 STS） | `R2_PUBLIC_BASE`：r2.dev 开发域或绑定的自定义域名 |
+| 列目录 | `ListObjects`（marker 分页） | `ListObjectsV2`（continuation-token 分页） |
+| 删除后刷边缘缓存 | `PurgeCaches`（`esaPurge.js`） | 无对应能力——R2 侧要自己在 CF 里配缓存规则 |
+| 鉴权 | AK/SK（RAM 用户，最小权限） | R2 S3 兼容 token（只给目标桶读写） |
+| 出口流量费 | 外网流出按 GB 计费 | **免费** |
+
+代码位置：`backend/src/storage.js`（门面，按 `STORAGE_DRIVER` 分发）、`backend/src/storage/r2.js`（R2 驱动，`aws4fetch` 签 SigV4）、`backend/src/oss.js`（OSS 驱动）。
+
+```env
+STORAGE_DRIVER=r2
+R2_ACCOUNT_ID=<账号 ID>
+R2_BUCKET=<桶名>
+R2_ACCESS_KEY_ID=<R2 API Token 的 Access Key ID>
+R2_ACCESS_KEY_SECRET=<对应 Secret>
+R2_PUBLIC_BASE=https://pub-xxxx.r2.dev   # 或 https://r2.example.com
+```
+
+迁移步骤（按顺序，前两步不碰生产）：
+
+1. R2 建桶 → 开 **Public Development URL**（或绑定自定义域）→ 建 API Token（Object Read & Write，限定该桶）；
+2. 配 R2 桶的 **CORS**：`AllowedOrigins` 填站点源、`AllowedMethods` 至少 `GET,PUT,HEAD`、`AllowedHeaders` 含 `content-type`（presigned PUT 的预检会用到）；
+3. 本地 `STORAGE_DRIVER=r2` 起后端，跑一次上传 → 下载 → 改名 → 删除；
+4. 把 OSS 桶里的对象按同样的 key 灌进 R2（`rclone` 一次即可）；
+5. 线上切 `STORAGE_DRIVER=r2` 并重启；下载域名指向 `R2_PUBLIC_BASE`。
+
+回滚：把 `STORAGE_DRIVER` 改回 `oss` 并重启，代码不需要改——两套驱动并存。
+
+**R2 驱动目前没有等价物的三件事**（换过去要有心理准备）：
+
+- **没有 PostObject**：前端已改成按 `method === 'PUT'` 分支；如果以后要支持「表单直传 + 回调」，R2 给不了；
+- **没有边缘私有回源**：R2 的公开读就是真公开（或靠预签名 URL），少了一层「AK 泄露也读不走文件」的保护；
+- **没有对应 ESA 的缓存刷新**：删除/改名后旧 URL 仍可能被 CF 缓存住，得在 Cloudflare 侧配缓存规则或自己调 purge API。
 #### 线上踩过的坑（已固化在模板里，改配置时别弄丢）
 
 - **刷新任何前端路由都是 404**（`/folder/6`、`/dashboard`、`/about`、`/settings`）：缺 `location / { try_files $uri $uri/ /index.html; }`（BUG-97）。dist/ 里没有这些文件，必须交给 index.html 由前端路由接管。

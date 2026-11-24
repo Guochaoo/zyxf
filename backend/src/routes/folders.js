@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { db, prepareOnce, transaction } from '../db.js';
 import { requireAdmin } from '../auth.js';
-import { deleteOssObjectIfExists } from '../oss.js';
+import { deleteOssObjectIfExists } from '../storage.js';
 import { purgeFileKeys } from '../esaPurge.js';
 import { folderExists, isUniqueError, nextSortOrder } from '../dbHelpers.js';
 import { wrapAsync, serviceError } from '../http.js';

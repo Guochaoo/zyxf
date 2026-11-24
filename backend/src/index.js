@@ -46,9 +46,11 @@ if (isProd) {
     process.exit(1);
   }
   // 下载 URL 全部由它拼出来；漏配会让下载整条链断掉，别等到用户点下载才发现。
-  if (!process.env.OSS_PUBLIC_BASE) {
+  // 变量名随存储驱动变：OSS 用 ESA 下载域，R2 用 r2.dev / 自定义域名。
+  const publicBaseVar = process.env.STORAGE_DRIVER === 'r2' ? 'R2_PUBLIC_BASE' : 'OSS_PUBLIC_BASE';
+  if (!process.env[publicBaseVar]) {
     console.error(
-      '[index] FATAL: in production but OSS_PUBLIC_BASE is not set. Download URLs are built from it (see docs/DEPLOY.md §4.2.6).'
+      `[index] FATAL: in production but ${publicBaseVar} is not set. Download URLs are built from it (see docs/DEPLOY.md §4.2.6).`
     );
     process.exit(1);
   }

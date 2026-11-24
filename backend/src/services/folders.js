@@ -9,7 +9,7 @@ import {
   groupByKey,
   nextSortOrder,
 } from '../dbHelpers.js';
-import { copyOssObject, deleteOssObjectIfExists, putEmptyOssObject } from '../oss.js';
+import { copyOssObject, deleteOssObjectIfExists, putEmptyOssObject } from '../storage.js';
 import { objectKeyForFileFromMap, placeholderKeyForFolder, placeholderKeyForFolderFromMap } from '../storagePath.js';
 import { getCachedTree, setCachedTree } from '../treeCache.js';
 
