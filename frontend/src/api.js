@@ -2,7 +2,8 @@ import axios from 'axios';
 import { getToken, clearToken } from './ui.js';
 import i18n from './i18n/index.js';
 
-const api = axios.create({ baseURL: '/api' });
+export const API_BASE = (import.meta.env?.VITE_API_BASE || '/api').replace(/\/+$/, '');
+const api = axios.create({ baseURL: API_BASE });
 
 api.interceptors.request.use((config) => {
   const token = getToken();
@@ -51,7 +52,7 @@ export async function getChatStatus() {
  */
 export async function chatStream(messages, { onDelta, onFiles, signal, llm } = {}) {
   const token = getToken();
-  const res = await fetch('/api/chat', {
+  const res = await fetch(`${API_BASE}/chat`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
