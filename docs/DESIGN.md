@@ -7,7 +7,7 @@
 > - **品牌标识**：`favicon.png` 与品牌名（仲英学辅资料库 / 仲英书院学业辅导中心 / 仲英学辅）逐字保留，不翻译、不改写。
 > - **文案语言**：简体中文 / English 双语，全部走 i18next 字典（`frontend/src/i18n/zh.js`、`en.js`）——**源码里不得硬编码中文**（`frontend/src/test/i18n.test.js` 强制）。品牌名、语言自身的名字（中文 / English）不翻译。
 > - **主题**：亮 / 暗 / 跟随系统三态，由 `useTheme()` 写 `<html data-theme>` 驱动 CSS 变量（`index.css` 的 `[data-theme='dark']`）。组件一律消费 token，因此**不需要为暗色另写样式**。
->   - 例外是**画在 canvas 上的第三方组件**：它们读不到 CSS 变量，必须把实际主题显式传进去。liveline 的坐标轴就是例子——写死 `theme="light"` 会让暗色下的轴文字变成深色叠深色（issue #77）。这类组件用 `useResolvedTheme()`（订阅 `<html data-theme>`，跨组件响应式）拿真实值，不要调用 `useTheme()`（每个调用点各持一份 state，设置里切主题不会通知它）。
+>   - Canvas 图表使用 `useResolvedTheme()` 响应主题，明确传递刻度和网格颜色。
 > - **设计理念「无界」**：边界不靠边框线，而靠**表面色深浅**、**留白**与**投影海拔**表达。CSS `border` 只在功能确有必要时出现（例如设置列表行、关于页分隔、搜索下拉底部状态行、文件预览头部、重命名输入框）。全站**没有 topbar**：导航是各尺寸共用的 StaggeredMenu 汉堡菜单，品牌 / 搜索 / 目录树住在左栏。
 
 ## 1. 视觉主题与氛围
@@ -96,7 +96,7 @@
 
 ### 字体
 - **主字体**：OPPO Sans（`@font-face` 名 `OPPOSans`，可变字重 100–900），回退栈 `-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Roboto, Arial, sans-serif`；`body/button/input/textarea/select` 统一继承，并开 `text-rendering: geometricPrecision` 与灰度抗锯齿。
-- **`'SF Mono'` 别名**：`index.css` 把 `'SF Mono'` 这个字体名指向同一份 OPPO 字体（与 `OPPOSans` 同样的常用/生僻两层声明）——liveline 图表内部硬编码 `"SF Mono", Menlo, monospace`，在 Windows 上不存在该族，别名后图表文字与应用一致。
+- `'SF Mono'` 别名是旧图表遗留，待字体样式专项清理。
 - **关于我们页**：字体与全站同一支 OPPOSans（早期文档写的 DM Sans / Google Fonts 已不在仓库里，`index.html` 也无外链字体）。它与资料库主页的调性差异只在**排版**：主标题 `font-light`（300）+ `clamp(1.8rem,3.2vw,2.8rem)`、直角 + 细边（见 §4）。
 - **等宽**：本项目未覆写 `fontFamily`，`font-mono` 就是 Tailwind 默认栈（Menlo / Monaco / Consolas / "Liberation Mono" / "Courier New"）。对话卡片删除后全站已无 `font-mono` 消费方（AI 消息的耗时计时器与行内 `code` 随卡片一并删除，见 §4），代码里的等宽意图统一由 `tabular-nums` 承担（见 §1）。
 - **OpenType**：全仓未启用任何 `liga`；`tabular-nums` 用在图表提示、度量数字与统计面板的列表数字上（`font-variant-numeric: tabular-nums`）。
@@ -165,7 +165,7 @@
 - **内嵌面板**（`rounded-control bg-inset`）：10px 圆角、#f7f8f9 底，用于今日曲线绘图区、类型分布等内嵌区
 - **卡片头部 `PanelHeader`**：`bg-field` 灰条 + `p-1.5`，标题 13px / 500，右侧图标按钮 24px / 圆角 6px + 收起 chevron；原由知识图谱与智能对话两张卡片共用，对话卡片迁入搜索候选框后只剩知识图谱一个消费方
 - **浏览页卡片**（文件列表 / 知识图谱）：`bg-surface rounded-[14px]`，**无边框无阴影**；卡片内部用 `PanelHeader` 灰条（文件列表用的是表头行）
-- **图表舞台**：`.insight-chart-stage` + `.insight-chart-cursor`（1px 竖线）+ `.insight-chart-tooltip`（圆角 10px、11px 文字、`min-width: 132px`、双层投影）；liveline 自带的悬浮气泡被 CSS 隐藏，只用自绘提示
+- **图表舞台**：日统计使用 Chart.js 的真实日数据、零基线、原生提示框与无动画更新；热力图继续使用共享提示组件。
 
 ### 文件列表（资料库中列）
 - **表头行**：`bg-field`（#efefef）灰底、12px、文字被 `.rb-table-heading` 强制为 `var(--ink)`；窄屏隐藏（`hidden sm:flex`）

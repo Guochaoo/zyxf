@@ -2,6 +2,12 @@ import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
+vi.mock('chart.js', () => {
+  const Chart = vi.fn(function () { this.destroy = vi.fn(); });
+  Chart.register = vi.fn();
+  return { Chart, LineController: {}, LineElement: {}, PointElement: {}, LinearScale: {}, CategoryScale: {}, Tooltip: {} };
+});
+
 // Heavy animation shell pieces can't run in jsdom.
 vi.mock('../components/SearchBar.jsx', () => ({ default: () => <input aria-label="搜索" /> }));
 vi.mock('../components/StaggeredMenu.jsx', () => ({ default: () => <nav /> }));

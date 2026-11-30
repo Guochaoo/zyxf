@@ -7,7 +7,7 @@ import { folderTarget } from '../ui.js';
 import { useResource } from '../data/resource.js';
 import FileIcon from '../components/FileIcon.jsx';
 import PageTitle from '../components/PageTitle.jsx';
-import { AnomalyCard, AllocationCard, densifyBySpline } from '../components/InsightCards.jsx';
+import { AnomalyCard, AllocationCard } from '../components/InsightCards.jsx';
 import { ArrowDown, ArrowUp, BarChart3 } from 'lucide-react';
 // 页面级子模块（IMPROVE-01）：无状态展示已迁出，页面只保留数据编排。
 import ActivityHeatmap from './Dashboard/ActivityHeatmap.jsx';
@@ -17,11 +17,9 @@ import { Card, CardHeader, Empty } from './Dashboard/primitives.jsx';
  * Insight card design system — liveline-style cards
  * ============================================================ */
 
-/* daily series rows { date, ts, downloads, uploads } → Liveline points.
-   Densified to hourly spline samples so liveline's linear hover interpolation
-   lands on the drawn curve (see densifyBySpline). */
+/* One real observation per day; the chart owns rendering and interaction. */
 const toPoints = (rows, key) =>
-  densifyBySpline(rows.map((d) => ({ time: d.ts / 1000, value: d[key], date: d.date })));
+  rows.map((d) => ({ time: d.ts / 1000, value: d[key], date: d.date }));
 
 /* week-over-week percent change */
 const pctChange = (cur, prev) =>
