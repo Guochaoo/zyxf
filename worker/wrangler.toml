@@ -9,17 +9,16 @@ compatibility_flags = ["nodejs_compat"]
 #   { pattern = "api.zyxf.top/*", zone_name = "zyxf.top" }
 # ]
 
-# D1 数据库绑定（创建数据库后回填 database_id）
+# D1 数据库绑定（已创建在 APAC 亚太区域）
 [[d1_databases]]
 binding = "DB"
 database_name = "zyxf-db"
-database_id = "PLACEHOLDER_D1_DATABASE_ID"
+database_id = "01fa99b3-4957-41b5-a218-551f658950fc"
 
-# R2 存储桶绑定（如果使用 R2）
+# R2 存储桶绑定（复用已有亚太存储桶 zyxf）
 [[r2_buckets]]
 binding = "BUCKET"
-bucket_name = "zyxf-storage"
-preview_bucket_name = "zyxf-storage-preview"
+bucket_name = "zyxf"
 
 [vars]
 JWT_EXPIRES_IN = "7d"

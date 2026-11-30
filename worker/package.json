@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "test": "node --test test/worker.test.js",
     "deploy": "wrangler deploy",
     "tail": "wrangler tail",
     "migrate:local": "wrangler d1 execute DB --local --file=schema.sql",
