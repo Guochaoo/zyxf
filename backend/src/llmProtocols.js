@@ -31,8 +31,40 @@ export function normalizeProtocol(value) {
 }
 
 /** Parse SSE event blocks, including multi-line data and arbitrary chunk boundaries. */
-export function createSseSplitter() {
+export function createSseSplitter({ maxEventBytes = 256 * 1024, maxStreamBytes = 4 * 1024 * 1024 } = {}) {
   let payloads = [];
+  let total = 0, eventBytes = 0, lineHasText = false, previousCR = false;
+  let failed = false;
+  function rejectLimit() {
+    failed = true;
+    parser.reset();
+    payloads = [];
+    throw Object.assign(new Error('LLM 上游 SSE 响应超过大小限制'), { status: 502 });
+  }
+  // Bound both the entire stream and unfinished event BEFORE feeding the parser.
+  // Track only framing for the budget; the library still parses all SSE fields.
+  function checkBudget(text) {
+    if (failed) rejectLimit();
+    total += Buffer.byteLength(text);
+    if (total > maxStreamBytes) rejectLimit();
+    let start = 0;
+    const breaks = /[\r\n]/g;
+    for (const match of text.matchAll(breaks)) {
+      const part = text.slice(start, match.index);
+      if (part.length) { eventBytes += Buffer.byteLength(part); lineHasText = true; previousCR = false; }
+      const c = match[0];
+      if (c === '\n' && previousCR) { previousCR = false; start = match.index + 1; continue; }
+      eventBytes++;
+      if (eventBytes > maxEventBytes) rejectLimit();
+      if (!lineHasText) eventBytes = 0;
+      lineHasText = false;
+      previousCR = c === '\r';
+      start = match.index + 1;
+    }
+    const tail = text.slice(start);
+    if (tail.length) { eventBytes += Buffer.byteLength(tail); lineHasText = true; previousCR = false; }
+    if (eventBytes > maxEventBytes) rejectLimit();
+  }
   const parser = createParser({ onEvent: event => payloads.push(event.data) });
   const drain = () => {
     const result = payloads;
@@ -41,11 +73,13 @@ export function createSseSplitter() {
   };
   return {
     push(text) {
+      checkBudget(text);
       parser.feed(text);
       return drain();
     },
     end() {
       // Compatibility with upstreams which omit the final blank separator.
+      if (failed) rejectLimit();
       parser.feed('\n\n');
       parser.reset();
       return drain();

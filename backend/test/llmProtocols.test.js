@@ -466,3 +466,24 @@ describe('请求组装（线上形状）', () => {
     ]);
   });
 });
+
+
+describe('SSE resource limits', () => {
+  test('rejects a large unfinished multi-line event before dispatch', () => {
+    const s = createSseSplitter({ maxEventBytes: 24, maxStreamBytes: 200 });
+    assert.deepEqual(s.push('data: x\n'), []);
+    assert.deepEqual(s.push('data: y\n'), []);
+    assert.throws(() => s.push('data: zzz\n'), { status: 502 });
+    assert.throws(() => s.end(), { status: 502 });
+  });
+  test('counts UTF-8 bytes and bounds a partial line', () => {
+    const s = createSseSplitter({ maxEventBytes: 12, maxStreamBytes: 100 });
+    assert.throws(() => s.push('data: 中文字'), { status: 502 });
+  });
+  test('resets event budget at split CRLF separators but bounds total stream', () => {
+    const s = createSseSplitter({ maxEventBytes: 16, maxStreamBytes: 32 });
+    assert.deepEqual(s.push('data: a\r\n\r'), ['a']);
+    assert.deepEqual(s.push('\ndata: b\r\n\r\n'), ['b']);
+    assert.throws(() => s.push('data: c\r\n\r\n'), { status: 502 });
+  });
+});
