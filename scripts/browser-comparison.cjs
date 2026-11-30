@@ -57,7 +57,7 @@ async function setup(browser,url,size,mobile=false,reducedMotion='no-preference'
     if(p==='/api/search')return route.fulfill({json:{folders:[],files:[]}});
     if(p==='/api/chat'){
       await delay(500);
-      return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({type:'files',files:[{...files[0],type:'file'}]})+'\n\n'});
+      return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({type:'files',files:[{...files[0],type:'file'}]})+'\n\ndata: '+JSON.stringify({type:'done'})+'\n\n'});
     }
     return route.fulfill({status:404,json:{error:'Unmocked fixture endpoint: '+p}});
   });
