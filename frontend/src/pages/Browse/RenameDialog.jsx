@@ -3,7 +3,7 @@
 import { useTranslation } from 'react-i18next';
 import ModalSurface from '../../components/ModalSurface.jsx';
 
-export default function RenameDialog({ target, value, onValueChange, onSubmit, onClose, renaming }) {
+export default function RenameDialog({ target, value, onValueChange, onSubmit, onClose, renaming, error }) {
   const { t } = useTranslation();
   if (!target) return null;
   return (
@@ -21,10 +21,12 @@ export default function RenameDialog({ target, value, onValueChange, onSubmit, o
         </p>
         <input
           autoFocus
+          aria-invalid={Boolean(error)}
           value={value}
           onChange={(e) => onValueChange(e.target.value)}
           className="mt-4 w-full rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden"
         />
+        {error && <p role="alert" className="mt-2 text-sm text-red">{error}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <button
             type="button"

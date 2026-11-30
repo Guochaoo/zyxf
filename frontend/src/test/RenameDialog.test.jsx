@@ -50,3 +50,14 @@ describe('RenameDialog 可访问性', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+
+test('rename errors remain inside the native modal and allow retry', () => {
+  const onSubmit = vi.fn(e => e.preventDefault());
+  renderDialog({ error:'名称重复', onSubmit });
+  const dialog=screen.getByRole('dialog');
+  expect(dialog.querySelector('[role="alert"]')).toHaveTextContent('名称重复');
+  expect(dialog.querySelector('input')).toHaveAttribute('aria-invalid','true');
+  fireEvent.submit(dialog.querySelector('form'));
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+});

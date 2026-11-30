@@ -104,7 +104,7 @@ describe('uploadFile', () => {
     expect(instance.post).toHaveBeenNthCalledWith(1, '/files/upload-url', {
       filename: 'a.pdf',
       folder_id: 1,
-    });
+    }, expect.objectContaining({timeout:30000}));
     expect(axios.post).toHaveBeenCalledWith('https://oss.test', expect.any(FormData), expect.anything());
     // 不上报 mime_type：服务端按扩展名派生为权威值（BUG-26）。
     expect(instance.post).toHaveBeenNthCalledWith(2, '/files', {
@@ -112,7 +112,7 @@ describe('uploadFile', () => {
       oss_key: 'zyxf-test/a.pdf',
       size: 1,
       folder_id: 1,
-    });
+    }, expect.objectContaining({timeout:30000}));
     expect(result).toEqual({ id: 42 });
   });
 
@@ -125,11 +125,11 @@ describe('uploadFile', () => {
       success_action_status: '200',
       host: 'https://oss.test',
     };
-    instance.post.mockResolvedValueOnce({ data: policy }).mockRejectedValueOnce(new Error('boom'));
+    instance.post.mockResolvedValueOnce({ data: policy }).mockRejectedValueOnce(Object.assign(new Error('boom'), {response:{status:400}}));
     axios.post.mockResolvedValue({});
 
     await expect(uploadFile({ file: new File(['x'], 'a.pdf'), folderId: null })).rejects.toThrow('boom');
-    expect(instance.post).toHaveBeenCalledWith('/files/cleanup-upload', { oss_key: 'zyxf-test/a.pdf' });
+    expect(instance.post).toHaveBeenCalledWith('/files/cleanup-upload', { oss_key: 'zyxf-test/a.pdf' }, expect.objectContaining({timeout:30000}));
   });
 });
 
@@ -158,4 +158,22 @@ describe('chatStream 的 401 处理', () => {
       window.removeEventListener('auth:expired', onExpired);
     }
   });
+});
+
+
+test('uncertain registration failure does not delete a possibly registered object', async () => {
+  instance.post.mockResolvedValueOnce({data:{key:'zyxf-test/a.pdf',host:'https://oss.test'}}).mockRejectedValueOnce(new Error('timeout'));
+  axios.post.mockResolvedValueOnce({});
+  await expect(uploadFile({file:new File(['x'],'a.pdf')})).rejects.toMatchObject({uploadUncertain:true});
+  expect(instance.post.mock.calls.some(c=>c[0]==='/files/cleanup-upload')).toBe(false);
+});
+test('cancelled OSS upload stops before registration and reports unknown outcome', async () => {
+  const c=new AbortController();
+  instance.post.mockResolvedValueOnce({data:{key:'zyxf-test/a.pdf',host:'https://oss.test'}});
+  axios.post.mockImplementationOnce((_url,_form,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new Error('cancelled')),{once:true})));
+  const p=uploadFile({file:new File(['x'],'a.pdf'),signal:c.signal});
+  await Promise.resolve(); await Promise.resolve();
+  c.abort();
+  await expect(p).rejects.toMatchObject({uploadUncertain:true});
+  expect(instance.post.mock.calls.map(c=>c[0])).toEqual(['/files/upload-url']);
 });

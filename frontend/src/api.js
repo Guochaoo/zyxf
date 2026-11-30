@@ -203,11 +203,13 @@ export async function search(q, { signal } = {}) {
 }
 
 // Direct-to-OSS upload using a presigned PostObject policy.
-export async function uploadFile({ file, folderId, onProgress }) {
+export async function uploadFile({ file, folderId, onProgress, signal }) {
+  const control = { timeout: 30_000, signal };
   const { data: policy } = await api.post('/files/upload-url', {
     filename: file.name,
     folder_id: folderId || null,
-  });
+  }, control);
+  signal?.throwIfAborted();
 
   const form = new FormData();
   form.append('key', policy.key);
@@ -217,24 +219,47 @@ export async function uploadFile({ file, folderId, onProgress }) {
   form.append('signature', policy.signature);
   form.append('file', file);
 
-  await axios.post(policy.host, form, {
-    onUploadProgress: (e) => {
-      if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
-    },
-  });
+  const idle = new AbortController();
+  const uploadSignal = signal ? AbortSignal.any([signal, idle.signal]) : idle.signal;
+  let timer;
+  const resetIdle = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => idle.abort(), 120_000);
+  };
+  const uncertain = e => Object.assign(new Error(e?.message || 'Upload outcome unknown'), { uploadUncertain: true, cause: e });
+  resetIdle();
+  try {
+    await axios.post(policy.host, form, {
+      signal: uploadSignal,
+      onUploadProgress: (e) => {
+        resetIdle();
+        if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
+      },
+    });
+  } catch (e) {
+    // A lost or cancelled response does not prove that OSS did not store the object.
+    throw uncertain(e);
+  } finally {
+    clearTimeout(timer);
+  }
 
   try {
+    signal?.throwIfAborted();
     const { data } = await api.post('/files', {
       name: file.name,
       oss_key: policy.key,
       size: file.size,
       folder_id: folderId || null,
       // 不上报 mime_type：服务端按扩展名派生为权威值（BUG-26）。
-    });
+    }, control);
     return data;
   } catch (e) {
-    // Attempt to clean up the orphaned OSS object so it doesn't waste storage.
-    api.post('/files/cleanup-upload', { oss_key: policy.key }).catch(() => {});
-    throw e;
+    // Only an explicit validation rejection establishes registration failure.
+    // On timeout/disconnect, the server may still commit; never delete on ambiguity.
+    if ([400, 401, 403, 404, 409, 415].includes(e?.response?.status)) {
+      api.post('/files/cleanup-upload', { oss_key: policy.key }, { timeout: 30_000 }).catch(() => {});
+      throw e;
+    }
+    throw uncertain(e);
   }
 }

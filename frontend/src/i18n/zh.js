@@ -423,6 +423,9 @@ const zh = {
     hint: '点击选择文件，或拖拽到此处',
     close: '关闭',
     start: '开始上传',
+    cancel: '停止上传',
+    cancelled: '已停止',
+    uncertain: '上传结果未确认，请关闭后刷新并检查文件；不要直接重复上传。',
   },
   preview: {
     aria: '文件预览',
