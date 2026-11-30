@@ -94,7 +94,7 @@ export default function AiSearchCard({ query, ai, onOpenItem, onOpenSettings }) 
   const hits = failed ? null : items;
 
   return (
-    <div className="rb-ai-card">
+    <div className={`rb-ai-card${loading ? " rb-ai-card--loading" : ""}`}>
       {/* 泛光只在查找中出现（内层卡片盖住中央，只留一圈外溢的流光）。 */}
       {loading && <span className="rb-ai-card__halo" aria-hidden="true" />}
       <div className="rb-ai-card__inner">
