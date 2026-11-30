@@ -1,3 +1,5 @@
+import { createParser } from 'eventsource-parser';
+
 // 上游协议适配层：把各家 LLM 协议的请求体/流式响应差异收敛在这里。
 // 内部一律使用「OpenAI 形状」的消息（system / user / assistant+tool_calls / tool），
 // chat.js 的工具调用回路因此完全不用感知协议差异：
@@ -28,32 +30,25 @@ export function normalizeProtocol(value) {
   return PROTOCOL_ALIASES[v] || v;
 }
 
-/**
- * SSE 行切分：喂任意文本块，吐出其中的 `data:` 载荷。
- * 跨块的半行残留在内部缓冲；end() 处理流末尾没有换行的最后一行（个别 provider 不补换行）。
- */
+/** Parse SSE event blocks, including multi-line data and arbitrary chunk boundaries. */
 export function createSseSplitter() {
-  let buffer = '';
-  const payloadOf = (line) => {
-    const trimmed = line.trim();
-    return trimmed.startsWith('data:') ? trimmed.slice(5).trim() : null;
+  let payloads = [];
+  const parser = createParser({ onEvent: event => payloads.push(event.data) });
+  const drain = () => {
+    const result = payloads;
+    payloads = [];
+    return result;
   };
   return {
     push(text) {
-      buffer += text;
-      const out = [];
-      let nl;
-      while ((nl = buffer.indexOf('\n')) >= 0) {
-        const payload = payloadOf(buffer.slice(0, nl));
-        buffer = buffer.slice(nl + 1);
-        if (payload !== null) out.push(payload);
-      }
-      return out;
+      parser.feed(text);
+      return drain();
     },
     end() {
-      const payload = buffer ? payloadOf(buffer) : null;
-      buffer = '';
-      return payload ? [payload] : [];
+      // Compatibility with upstreams which omit the final blank separator.
+      parser.feed('\n\n');
+      parser.reset();
+      return drain();
     },
   };
 }

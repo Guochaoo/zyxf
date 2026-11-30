@@ -159,3 +159,41 @@ describe('chatStream 的 401 处理', () => {
     }
   });
 });
+
+
+describe('chatStream SSE events', () => {
+  function mockStream(chunks) {
+    const original = globalThis.fetch;
+    const encoder = new TextEncoder();
+    const bytes = encoder.encode(chunks.join(''));
+    const stream = new ReadableStream({
+      start(controller) {
+        // Split arbitrary UTF-8 bytes, not just complete characters.
+        for (let i = 0; i < bytes.length; i += 3) controller.enqueue(bytes.slice(i, i + 3));
+        controller.close();
+      },
+    });
+    globalThis.fetch = vi.fn(async () => ({ ok: true, body: stream }));
+    return () => { globalThis.fetch = original; };
+  }
+
+  test('handles multi-line data, split UTF-8 and completion', async () => {
+    const restore = mockStream([': comment\r\ndata: {"type":"delta",\r\ndata: "text":"高数"}\r\n\r\n',
+      'data: {"type":"files","files":[{"id":1}]}\n\ndata: {"type":"done"}\n\n']);
+    const onDelta = vi.fn(), onFiles = vi.fn();
+    try {
+      const { chatStream } = await import('../api.js');
+      await chatStream([], { onDelta, onFiles });
+      expect(onDelta).toHaveBeenCalledWith('高数');
+      expect(onFiles).toHaveBeenCalledWith([{id:1}]);
+    } finally { restore(); }
+  });
+
+  test('unexpected EOF without done rejects rather than reporting success', async () => {
+    const restore = mockStream(['data: {"type":"files","files":[]}\n\n']);
+    try {
+      const { chatStream } = await import('../api.js');
+      await expect(chatStream([])).rejects.toThrow();
+    } finally { restore(); }
+  });
+});

@@ -69,7 +69,11 @@ describe('SSE 切分', () => {
   });
 
   test('末尾无换行的最后一行由 end() 兜住', () => {
-    assert.deepEqual(collectPayloads(['data: {"a":1}\ndata: [DONE]']), ['{"a":1}', '[DONE]']);
+    assert.deepEqual(collectPayloads(['data: {"a":1}\n\ndata: [DONE]']), ['{"a":1}', '[DONE]']);
+  });
+
+  test('多行 data 属于同一个事件，CRLF 及注释按 SSE 规范处理', () => {
+    assert.deepEqual(collectPayloads([': ping\r\ndata: {"a":\r','\ndata: 1}\r\n\r\n']), ['{"a":\n1}']);
   });
 
   test('非 data: 行（event:/注释）被跳过', () => {
