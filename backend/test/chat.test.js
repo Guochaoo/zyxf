@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import { describe, test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { db } from '../src/db.js';
@@ -196,7 +197,9 @@ describe('POST /api/chat', () => {
     assert.equal(limited, 1);
   });
 
-  test('client-provided LLM config works for a signed-in user without server env config', async () => {
+  test('client-provided LLM config works for a signed-in user without server env config', async (t) => {
+    // The upstream is mocked; make its DNS resolution deterministic too.
+    t.mock.method(dns.promises, 'lookup', async () => [{ address: '8.8.8.8', family: 4 }]);
     llmState.enabled = false; // 服务端未配置
     llmState.script = [[{ type: 'delta', text: 'ok' }]];
     const xff = { 'x-forwarded-for': '203.0.113.130' };
@@ -220,7 +223,9 @@ describe('POST /api/chat', () => {
     });
   });
 
-  test('client can pick the anthropic protocol (passed through to the LLM client)', async () => {
+  test('client can pick the anthropic protocol (passed through to the LLM client)', async (t) => {
+    // The upstream is mocked; make its DNS resolution deterministic too.
+    t.mock.method(dns.promises, 'lookup', async () => [{ address: '8.8.8.8', family: 4 }]);
     llmState.enabled = false;
     llmState.script = [[{ type: 'delta', text: 'ok' }]];
     const res = await request('POST', '/api/chat', {
@@ -240,7 +245,9 @@ describe('POST /api/chat', () => {
   });
 
   // 旧客户端/旧存储里存的是 openai / anthropic：别名要映射到规范名，不能作废整份配置
-  test('legacy protocol aliases are normalized (openai → openai-completions)', async () => {
+  test('legacy protocol aliases are normalized (openai → openai-completions)', async (t) => {
+    // The upstream is mocked; make its DNS resolution deterministic too.
+    t.mock.method(dns.promises, 'lookup', async () => [{ address: '8.8.8.8', family: 4 }]);
     llmState.enabled = false;
     llmState.script = [[{ type: 'delta', text: 'ok' }]];
     const res = await request('POST', '/api/chat', {
