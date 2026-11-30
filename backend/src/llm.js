@@ -1,9 +1,11 @@
-// OpenAI 兼容 / Anthropic 兼容 LLM 客户端（流式）。零依赖：Node 24 全局 fetch + ReadableStream。
+// OpenAI 兼容 / Anthropic 兼容 LLM 客户端（流式）。服务器配置使用 Node fetch，自定义地址使用固定解析的 HTTPS dispatcher。
 // 外部服务调用约定：envOrThrow、非 2xx 抛结构化错误。
 // 协议差异（请求体、鉴权头、SSE 形状）收敛在 llmProtocols.js，本文件只负责取配置、发请求、转发事件。
 
 import net from 'node:net';
 import dns from 'node:dns';
+import ipaddr from 'ipaddr.js';
+import { Agent, fetch as guardedFetch } from 'undici';
 import { envStr } from './env.js';
 import {
   isSupportedProtocol,
@@ -28,105 +30,59 @@ const MAX_KEY_LEN = 500;
 const MAX_URL_LEN = 300;
 const MAX_MODEL_LEN = 100;
 
-// BUG-20 SSRF 防护：客户端仅允许 https，且主机名/IP 不得落入回环/私网/链路本地/云元数据等网段。
-// 主机名（非 IP 字面量）通过 dns.lookup 解析后校验结果；解析失败/超时视为外部主机（不据此阻断）。
-const RESERVED_HOSTNAMES = new Set([
-  'localhost',
-  'localhost.localdomain',
-  'metadata',
-  'metadata.google.internal',
-  'metadata.googleinternal',
-]);
-
-// 判断 IP 是否属于被拦截的网段（回环/私网/链路本地/云元数据/CGNAT 等）。
-function isForbiddenIp(ip) {
-  const type = net.isIP(ip);
-  if (type === 4) {
-    const parts = ip.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === 0 || a === 127) return true; // 0.0.0.0/8、127.0.0.0/8 回环
-    if (a === 10) return true; // 10.0.0.0/8 私网
-    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 私网
-    if (a === 192 && b === 168) return true; // 192.168.0.0/16 私网
-    if (a === 169 && b === 254) return true; // 169.254.0.0/16 链路本地（含云元数据 169.254.169.254）
-    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+// Client-provided destinations are resolved once and restricted to approved
+// public addresses. The actual HTTPS connection uses that same resolution.
+function publicAddress(value) {
+  try {
+    const addr = ipaddr.process(value);
+    return addr.range() === 'unicast' &&
+      (addr.kind() === 'ipv4' || addr.match(ipaddr.parse('2000::'), 3));
+  } catch {
     return false;
   }
-  if (type === 6) {
-    const lower = ip.toLowerCase();
-    if (lower === '::' || lower === '::1' || lower === '::ffff:127.0.0.1') return true;
-    // IPv4 映射的 IPv6 地址：URL 会把 ::ffff:127.0.0.1 规范化为 ::ffff:7f00:1（十六进制）或保持点分（::ffff:a.b.c.d），
-    // 两者都按 IPv4 规则校验，避免回环/私网被绕行。
-    let mapped = null;
-    const dotted = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (dotted) {
-      mapped = dotted[1];
-    } else {
-      const hex = lower.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-      if (hex) {
-        const hi = parseInt(hex[1], 16);
-        const lo = parseInt(hex[2], 16);
-        mapped = `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
-      }
-    }
-    if (mapped) return isForbiddenIp(mapped);
-    // IPv4 兼容地址（::a.b.c.d，非 ::ffff: 前缀）同样映射回 IPv4 规则。
-    const compat = lower.match(/^::(\d+\.\d+\.\d+\.\d+)$/);
-    if (compat) return isForbiddenIp(compat[1]);
-    // 其余 IPv6 按首段判定内网/保留网段。必须拦：fc00::/7 唯一本地地址（阿里云内网
-    // 元数据在 IPv6 下就是 fd00:0:0:0::1）、fe80::/10 链路本地、fec0::/10 站点本地、
-    // ff00::/8 组播。只放行全局单播 2000::/3。
-    const firstHextet = parseInt(lower.split(':')[0] || '', 16);
-    if (Number.isNaN(firstHextet)) return true; // 解析不出来 → 保守拦截
-    if ((firstHextet & 0xfe00) === 0xfc00) return true; // fc00::/7
-    if ((firstHextet & 0xffc0) === 0xfe80) return true; // fe80::/10
-    if ((firstHextet & 0xffc0) === 0xfec0) return true; // fec0::/10（已废弃的站点本地）
-    if ((firstHextet & 0xff00) === 0xff00) return true; // ff00::/8
-    return (firstHextet & 0xe000) !== 0x2000; // 非 2000::/3（全局单播）一律拦
-  }
-  return false;
 }
 
-// 带超时的 DNS 解析（all:true），避免解析挂起拖慢请求。
-function lookupWithTimeout(host, timeoutMs = 1500) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('dns lookup timeout')), timeoutMs);
-    dns.promises.lookup(host, { all: true }).then(
-      (addrs) => {
-        clearTimeout(timer);
-        resolve(addrs);
-      },
-      (err) => {
-        clearTimeout(timer);
-        reject(err);
-      }
-    );
-  });
+async function lookupWithTimeout(host, timeoutMs = 1500) {
+  let timer;
+  try {
+    return await Promise.race([
+      dns.promises.lookup(host, { all: true }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('DNS timeout')), timeoutMs); }),
+    ]);
+  } finally { clearTimeout(timer); }
 }
 
-// 校验客户端自定义 baseUrl 是否可安全使用（仅 https；拒绝回环/私网/链路本地/云元数据地址）。
-// 返回 true（可安全使用）或 false。解析失败/超时不在此处阻断（fetch 自身会失败，无法据此发起内网访问）。
-async function isSafeLlmBaseUrl(baseUrlRaw) {
+async function resolvePublicEndpoint(raw, lookup = lookupWithTimeout) {
   let url;
+  try { url = new URL(raw); } catch { return null; }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null;
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!host) return null;
+  let addresses;
   try {
-    url = new URL(baseUrlRaw);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== 'https:') return false; // 仅允许 https，杜绝明文/任意协议
-  const host = (url.hostname || '').replace(/^\[|\]$/g, '').toLowerCase(); // 去掉 IPv6 包裹括号
-  if (!host) return false;
-  if (RESERVED_HOSTNAMES.has(host)) return false;
-  if (net.isIP(host)) return !isForbiddenIp(host); // 字面 IP 直接校验
+    addresses = net.isIP(host) ? [{ address: host, family: net.isIP(host) }] : await lookup(host);
+  } catch { return null; }
+  if (!Array.isArray(addresses) || !addresses.length ||
+      !addresses.every(a => net.isIP(a.address) === a.family && publicAddress(a.address))) return null;
+  return { host, addresses: addresses.map(a => ({ address: a.address, family: a.family })) };
+}
 
-  // 非 IP 字面量：解析后校验所有解析地址，任一命中即拒绝。
-  try {
-    const addrs = await lookupWithTimeout(host);
-    if (!Array.isArray(addrs) || addrs.length === 0) return true; // 无法解析 → 视为外部主机
-    return addrs.every((a) => !isForbiddenIp(a.address));
-  } catch {
-    return true; // 解析失败/超时：交由 fetch 自身失败，不在此处拦截
-  }
+// Only validated request-scoped configurations carry this private resolution.
+// TLS still verifies the requested hostname; no redirects to another destination.
+const validatedEndpoints = new WeakMap();
+function createPinnedDispatcher(endpoint) {
+  return new Agent({
+    connect: {
+      lookup(host, options, callback) {
+        const family = Number(options?.family) || 0;
+        const addresses = host.toLowerCase() === endpoint.host
+          ? endpoint.addresses.filter(a => !family || a.family === family) : [];
+        if (!addresses.length) return callback(new Error('Unapproved destination'));
+        if (options?.all) return callback(null, addresses);
+        callback(null, addresses[0].address, addresses[0].family);
+      },
+    },
+  });
 }
 
 /**
@@ -146,14 +102,17 @@ export async function resolveClientLlmConfig(raw) {
   }
   const protocolRaw = typeof raw.protocol === 'string' ? raw.protocol.trim() : '';
   if (protocolRaw && !isSupportedProtocol(protocolRaw)) return null;
-  if (!(await isSafeLlmBaseUrl(baseUrlRaw))) return null; // SSRF 拦截
+  const endpoint = await resolvePublicEndpoint(baseUrlRaw);
+  if (!endpoint) return null;
   let baseUrl;
   try {
     baseUrl = new URL(baseUrlRaw).toString().replace(/\/+$/, '');
   } catch {
     return null;
   }
-  return { apiKey, baseUrl, model, protocol: normalizeProtocol(protocolRaw) };
+  const config = { apiKey, baseUrl, model, protocol: normalizeProtocol(protocolRaw) };
+  validatedEndpoints.set(config, endpoint);
+  return config;
 }
 
 /**
@@ -173,78 +132,86 @@ export async function* chatStream({ messages, tools, signal, config }) {
   const { buildRequest, createReducer } = PROTOCOL_IMPLS[protocol];
 
   const req = buildRequest({ baseUrl, apiKey, model, messages, tools });
+  const endpoint = config && validatedEndpoints.get(config);
+  const dispatcher = endpoint ? createPinnedDispatcher(endpoint) : null;
+  const request = dispatcher ? guardedFetch : fetch;
+  try {
 
-  // 免费额度（智谱 GLM-*-Flash、硅基流动免费模型）在高峰期会直接回 429/503，
-  // 但重试一两次大多能成功；不做重试时用户看到的就是「AI 服务暂时不可用」。
-  // 只在**尚未消费响应体**时重试，所以不会重复输出半截内容。
-  const RETRY_STATUSES = new Set([429, 503]);
-  const MAX_ATTEMPTS = 3;
-  let res;
-  for (let attempt = 1; ; attempt++) {
-    res = await fetch(req.url, {
-      method: 'POST',
-      headers: req.headers,
-      body: JSON.stringify(req.body),
-      signal,
-    });
-    if (res.ok) break;
-    const detail = await res.text().catch(() => '');
-    if (RETRY_STATUSES.has(res.status) && attempt < MAX_ATTEMPTS && !signal?.aborted) {
-      const delay = 400 * attempt;
-      console.warn(
-        `[llm] upstream ${res.status} (attempt ${attempt}/${MAX_ATTEMPTS}), retry in ${delay}ms: ${detail.slice(0, 120)}`
-      );
-      await new Promise((resolve) => {
-        const timer = setTimeout(resolve, delay);
-        signal?.addEventListener?.('abort', () => {
-          clearTimeout(timer);
-          resolve();
-        }, { once: true });
+    // 免费额度（智谱 GLM-*-Flash、硅基流动免费模型）在高峰期会直接回 429/503，
+    // 但重试一两次大多能成功；不做重试时用户看到的就是「AI 服务暂时不可用」。
+    // 只在**尚未消费响应体**时重试，所以不会重复输出半截内容。
+    const RETRY_STATUSES = new Set([429, 503]);
+    const MAX_ATTEMPTS = 3;
+    let res;
+    for (let attempt = 1; ; attempt++) {
+      res = await request(req.url, {
+        method: 'POST',
+        headers: req.headers,
+        body: JSON.stringify(req.body),
+        signal,
+        ...(dispatcher ? { dispatcher, redirect: 'error' } : {}),
       });
-      if (signal?.aborted) throw new Error('LLM 请求已取消');
-      continue;
-    }
-    // 落日志（不含 key / 请求体）：否则线上只能看到一句通用提示，无从排查配置类错误。
-    console.error(`[llm] upstream ${res.status}: ${detail.slice(0, 300)}`);
-    const err = new Error(`LLM 上游错误 ${res.status}: ${detail.slice(0, 300)}`);
-    err.status = 502;
-    throw err;
-  }
-
-  const decoder = new TextDecoder();
-  const splitter = createSseSplitter();
-  const reducer = createReducer();
-  let producedOutput = false; // 是否已向客户端产出任何输出（文本或工具调用）
-
-  // 每段 SSE 载荷交给协议 reducer 变成统一事件；流的切分逻辑各协议共用。
-  const emit = function* (payloads) {
-    for (const payload of payloads) {
-      for (const ev of reducer.feed(payload)) {
-        producedOutput = true;
-        yield ev;
+      if (res.ok) break;
+      const detail = await res.text().catch(() => '');
+      if (RETRY_STATUSES.has(res.status) && attempt < MAX_ATTEMPTS && !signal?.aborted) {
+        const delay = 400 * attempt;
+        console.warn(
+          `[llm] upstream ${res.status} (attempt ${attempt}/${MAX_ATTEMPTS}), retry in ${delay}ms: ${detail.slice(0, 120)}`
+        );
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, delay);
+          signal?.addEventListener?.('abort', () => {
+            clearTimeout(timer);
+            resolve();
+          }, { once: true });
+        });
+        if (signal?.aborted) throw new Error('LLM 请求已取消');
+        continue;
       }
+      // 落日志（不含 key / 请求体）：否则线上只能看到一句通用提示，无从排查配置类错误。
+      console.error(`[llm] upstream ${res.status}: ${detail.slice(0, 300)}`);
+      const err = new Error(`LLM 上游错误 ${res.status}: ${detail.slice(0, 300)}`);
+      err.status = 502;
+      throw err;
     }
-  };
 
-  for await (const chunk of res.body) {
-    yield* emit(splitter.push(decoder.decode(chunk, { stream: true })));
-  }
-  // 流结束：先 flush decoder（个别 provider 只在最后的 flush 中吐出字节），
-  // 再由 splitter.end() 处理残留的无换行尾行（否则末尾的 data: 行会被丢弃），
-  // 最后由 reducer 收尾产出工具调用。
-  const tail = decoder.decode();
-  if (tail) yield* emit(splitter.push(tail));
-  yield* emit(splitter.end());
-  for (const ev of reducer.finish()) {
-    producedOutput = true;
-    yield ev;
-  }
+    const decoder = new TextDecoder();
+    const splitter = createSseSplitter();
+    const reducer = createReducer();
+    let producedOutput = false; // 是否已向客户端产出任何输出（文本或工具调用）
 
-  if (!reducer.sawDone && !producedOutput) {
-    // 上游异常断流且没有任何输出时显式报错，避免前端无限等待。
-    // 一旦已产出输出则优雅收尾（不再抛错），与注释意图一致（BUG-12）。
-    const err = new Error('LLM 上游连接中断');
-    err.status = 502;
-    throw err;
+    // 每段 SSE 载荷交给协议 reducer 变成统一事件；流的切分逻辑各协议共用。
+    const emit = function* (payloads) {
+      for (const payload of payloads) {
+        for (const ev of reducer.feed(payload)) {
+          producedOutput = true;
+          yield ev;
+        }
+      }
+    };
+
+    for await (const chunk of res.body) {
+      yield* emit(splitter.push(decoder.decode(chunk, { stream: true })));
+    }
+    // 流结束：先 flush decoder（个别 provider 只在最后的 flush 中吐出字节），
+    // 再由 splitter.end() 处理残留的无换行尾行（否则末尾的 data: 行会被丢弃），
+    // 最后由 reducer 收尾产出工具调用。
+    const tail = decoder.decode();
+    if (tail) yield* emit(splitter.push(tail));
+    yield* emit(splitter.end());
+    for (const ev of reducer.finish()) {
+      producedOutput = true;
+      yield ev;
+    }
+
+    if (!reducer.sawDone && !producedOutput) {
+      // 上游异常断流且没有任何输出时显式报错，避免前端无限等待。
+      // 一旦已产出输出则优雅收尾（不再抛错），与注释意图一致（BUG-12）。
+      const err = new Error('LLM 上游连接中断');
+      err.status = 502;
+      throw err;
+    }
+  } finally {
+    if (dispatcher) await dispatcher.destroy();
   }
 }
