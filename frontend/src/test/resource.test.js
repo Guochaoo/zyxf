@@ -4,7 +4,7 @@
 // revalidateOnMount:false、cache:false、invalidateResource、错误与恢复、enabled:false。
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { useResource, invalidateResource, __resetResourceStore } from '../data/resource.js';
+import { useResource, invalidateResource, __resetResourceStore, resourceClient } from '../data/resource.js';
 
 beforeEach(() => {
   __resetResourceStore();
@@ -153,5 +153,43 @@ describe('useResource：错误与恢复', () => {
     act(() => { result.current.reload(); });
     await waitFor(() => expect(result.current.data).toBe('ok'));
     expect(result.current.error).toBeNull();
+  });
+});
+
+
+describe('review regressions', () => {
+  test('captured refresh uses original key even after navigation', async () => {
+    const fetcher = vi.fn(key => Promise.resolve(key));
+    const { result, rerender } = renderHook(({ id }) => useResource(id, fetcher), { initialProps: { id: 'A' } });
+    await waitFor(() => expect(result.current.data).toBe('A'));
+    const refreshA = result.current.reload;
+    rerender({ id: 'B' });
+    await waitFor(() => expect(result.current.data).toBe('B'));
+    act(() => refreshA());
+    await waitFor(() => expect(fetcher.mock.calls.map(c => c[0])).toEqual(['A','B','A']));
+    expect(result.current.data).toBe('B');
+  });
+  test('cache:false clears last disabled observer before reopening same key', async () => {
+    let finish;
+    const fetcher = vi.fn().mockResolvedValueOnce('old').mockImplementation(() => new Promise(r => { finish = r; }));
+    const { result, rerender } = renderHook(({ enabled }) => useResource('same', fetcher, { enabled, cache:false }), { initialProps:{ enabled:true } });
+    await waitFor(() => expect(result.current.data).toBe('old'));
+    rerender({ enabled:false });
+    await waitFor(() => expect(resourceClient.getQueryData(['resource','same'])).toBeUndefined());
+    rerender({ enabled:true });
+    expect(result.current.data).toBeUndefined();
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    await act(async () => finish('new'));
+    await waitFor(() => expect(result.current.data).toBe('new'));
+  });
+  test('disabling one zero-cache observer preserves an active peer', async () => {
+    const fetcher = vi.fn().mockResolvedValue('shared');
+    const a = renderHook(({ enabled }) => useResource('peer', fetcher, { enabled, cache:false }), { initialProps:{ enabled:true } });
+    const b = renderHook(() => useResource('peer', fetcher, { cache:false }));
+    await waitFor(() => expect(b.result.current.data).toBe('shared'));
+    a.rerender({enabled:false});
+    await act(async () => {});
+    expect(b.result.current.data).toBe('shared');
+    expect(resourceClient.getQueryData(['resource','peer'])).toBe('shared');
   });
 });

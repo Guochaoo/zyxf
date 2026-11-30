@@ -1,6 +1,6 @@
 // Compatibility adapter: the query library owns cache, subscriptions and cancellation.
 import { QueryClient, useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useId } from 'react';
 
 export const resourceClient = new QueryClient({
   defaultOptions: {
@@ -37,7 +37,8 @@ export function __resetResourceStore() {
 export function useResource(key, fetcher, {
   enabled = true, revalidateOnMount = true, cache = true,
 } = {}) {
-  const queryKey = keyOf(key);
+  const disabledId = useId();
+  const queryKey = !enabled && !cache ? ['resource-disabled', disabledId] : keyOf(key);
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => fetcher(key, { signal }),
@@ -51,17 +52,23 @@ export function useResource(key, fetcher, {
   useEffect(() => {
     if (cache || !enabled) return undefined;
     return () => {
-      resourceClient.removeQueries({ queryKey: keyOf(key), exact: true, type: 'inactive' });
+      const filters = { queryKey: keyOf(key), exact: true, type: 'inactive' };
+      // Observer option changes can be committed after this cleanup runs.
+      // Check again after the entire effect flush; never evict an active peer.
+      resourceClient.removeQueries(filters);
+      queueMicrotask(() => resourceClient.removeQueries(filters));
     };
   }, [cache, enabled, key]);
 
-  const refetch = query.refetch;
   const reload = useCallback(() => {
     if (!enabled) return;
     const filters = { queryKey: keyOf(key), exact: true };
     // refetch alone deduplicates an initial fetch; explicit refresh replaces it.
-    void resourceClient.cancelQueries(filters).then(() => refetch());
-  }, [enabled, key, refetch]);
+    void resourceClient.cancelQueries(filters).then(() => resourceClient.fetchQuery({
+      queryKey: keyOf(key), queryFn: ({ signal }) => fetcher(key, { signal }),
+      staleTime: 0, gcTime: cache ? 5 * 60 * 1000 : 0,
+    })).catch(() => { /* errors are exposed through the query state */ });
+  }, [enabled, key, fetcher, cache]);
   return {
     data: enabled ? query.data : undefined,
     error: enabled ? query.error : null,
