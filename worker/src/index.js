@@ -1,0 +1,58 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { secureHeaders } from 'hono/secure-headers';
+import { authMiddleware } from './auth.js';
+
+import authRoutes from './routes/auth.js';
+import folderRoutes from './routes/folders.js';
+import fileRoutes from './routes/files.js';
+import statsRoutes from './routes/stats.js';
+import searchRoutes from './routes/search.js';
+import chatRoutes from './routes/chat.js';
+import syncRoutes from './routes/sync.js';
+
+const app = new Hono();
+
+// 1. 安全与通用中间件
+app.use('*', secureHeaders());
+app.use('*', async (c, next) => {
+  const origin = c.env.CORS_ORIGIN || '*';
+  return cors({
+    origin: origin === '*' ? '*' : origin.split(',').map((s) => s.trim()),
+    allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization'],
+    maxAge: 86400,
+  })(c, next);
+});
+
+// 2. 身份认证中间件（解析 Bearer Token 并注入 c.get('user')）
+app.use('*', authMiddleware);
+
+// 3. 健康检查接口
+const healthHandler = (c) => c.json({ ok: true, time: Date.now(), runtime: 'cloudflare-workers' });
+app.get('/health', healthHandler);
+app.get('/api/health', healthHandler);
+
+// 4. 业务路由挂载（同时支持 /api/xxx 与 /xxx 方便不同路由策略）
+const api = new Hono();
+api.route('/auth', authRoutes);
+api.route('/folders', folderRoutes);
+api.route('/files', fileRoutes);
+api.route('/stats', statsRoutes);
+api.route('/search', searchRoutes);
+api.route('/chat', chatRoutes);
+api.route('/sync', syncRoutes);
+
+app.route('/api', api);
+app.route('/', api);
+
+// 5. 统一错误处理
+app.onError((err, c) => {
+  console.error('Worker error:', err);
+  const status = typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+  return c.json({ error: err.message || '内部服务器错误' }, status);
+});
+
+app.notFound((c) => c.json({ error: 'not found' }, 404));
+
+export default app;

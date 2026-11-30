@@ -1,0 +1,39 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "zyxf-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# 生产或测试路由配置示例：
+# routes = [
+#   { pattern = "api.zyxf.top/*", zone_name = "zyxf.top" }
+# ]
+
+# D1 数据库绑定（创建数据库后回填 database_id）
+[[d1_databases]]
+binding = "DB"
+database_name = "zyxf-db"
+database_id = "PLACEHOLDER_D1_DATABASE_ID"
+
+# R2 存储桶绑定（如果使用 R2）
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "zyxf-storage"
+preview_bucket_name = "zyxf-storage-preview"
+
+[vars]
+JWT_EXPIRES_IN = "7d"
+DOWNLOAD_LOG_RETENTION_DAYS = "400"
+STORAGE_DRIVER = "r2"
+# 生产访问基础域名（根据实际配置自定义）
+R2_PUBLIC_BASE = "https://r2.zyxf.top"
+OSS_PUBLIC_BASE = "https://oss.zyxf.top"
+OSS_REGION = "oss-cn-beijing"
+OSS_BUCKET = "xjtu-zyxf"
+OSS_KEY_PREFIX = "zyxf/"
+
+# 敏感密钥通过 wrangler secret put 写入：
+# wrangler secret put JWT_SECRET
+# wrangler secret put ADMIN_PASSWORD
+# wrangler secret put ADMIN_USER
+# wrangler secret put LLM_API_KEY

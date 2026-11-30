@@ -1,0 +1,239 @@
+import { Hono } from 'hono';
+import { dbAll, dbGet, dbRun } from '../db.js';
+import { requireAdmin } from '../auth.js';
+import { buildUploadTarget, buildFileDownloadUrl, deleteStorageObject, copyStorageObject } from '../storage.js';
+
+const app = new Hono();
+
+// 辅助：获取对象存储 Key
+async function calculateObjectKey(d1, folderId, filename, prefix = 'zyxf/') {
+  const cleanSeg = (s) => String(s || '').normalize('NFC').replace(/[\\/\u0000-\u001f\u007f]/g, '-').trim().replace(/^\.+$/, '_');
+  const cleanPrefix = (prefix || '').replace(/^\/+|\/+$/g, '');
+  const parts = cleanPrefix ? [cleanPrefix] : [];
+
+  if (folderId) {
+    const chain = [];
+    let curr = await dbGet(d1, 'SELECT id, name, parent_id FROM folders WHERE id = ?', folderId);
+    const seen = new Set();
+    while (curr && !seen.has(curr.id)) {
+      seen.add(curr.id);
+      chain.unshift(cleanSeg(curr.name));
+      if (curr.parent_id) {
+        curr = await dbGet(d1, 'SELECT id, name, parent_id FROM folders WHERE id = ?', curr.parent_id);
+      } else {
+        break;
+      }
+    }
+    parts.push(...chain);
+  }
+
+  parts.push(cleanSeg(filename));
+  return parts.join('/');
+}
+
+// 1. 获取直传 URL
+app.post('/upload-url', requireAdmin, async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const filename = String(body.filename || '').trim();
+  const folderId = body.folder_id === null || body.folder_id === undefined || body.folder_id === 0 ? null : parseInt(body.folder_id, 10);
+
+  if (!filename) return c.json({ error: '文件名不能为空' }, 400);
+  if (/[\/\\]/.test(filename)) return c.json({ error: '文件名不能包含路径分隔符' }, 400);
+
+  if (folderId !== null) {
+    const folder = await dbGet(c.env.DB, 'SELECT id FROM folders WHERE id = ?', folderId);
+    if (!folder) return c.json({ error: '目标文件夹不存在' }, 404);
+  }
+
+  // 查重（同目录下文件名查重）
+  const dup = folderId === null
+    ? await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id IS NULL AND name = ?', filename)
+    : await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id = ? AND name = ?', folderId, filename);
+
+  if (dup) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
+
+  const prefix = c.env.OSS_KEY_PREFIX || c.env.R2_KEY_PREFIX || 'zyxf/';
+  const key = await calculateObjectKey(c.env.DB, folderId, filename, prefix);
+
+  const target = await buildUploadTarget(key, c.env);
+  return c.json(target);
+});
+
+// 2. 注册已上传文件
+app.post('/', requireAdmin, async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const name = String(body.name || '').trim();
+  const ossKey = String(body.oss_key || '').trim();
+  const size = parseInt(body.size, 10);
+  const folderId = body.folder_id === null || body.folder_id === undefined || body.folder_id === 0 ? null : parseInt(body.folder_id, 10);
+
+  if (!name || !ossKey || Number.isNaN(size) || size < 0) {
+    return c.json({ error: '无效的文件参数' }, 400);
+  }
+
+  // 查重
+  const dupKey = await dbGet(c.env.DB, 'SELECT id FROM files WHERE oss_key = ?', ossKey);
+  if (dupKey) return c.json({ error: '文件已注册' }, 409);
+
+  const extMatch = name.match(/\.([a-zA-Z0-9]+)$/);
+  const ext = extMatch ? extMatch[1].toLowerCase() : '';
+  const uploader = c.get('user')?.username || 'admin';
+  const now = Date.now();
+
+  const res = await dbRun(
+    c.env.DB,
+    `INSERT INTO files (folder_id, name, oss_key, size, mime_type, ext, uploader, created_at, sort_order)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+    folderId,
+    name,
+    ossKey,
+    size,
+    ext ? `application/${ext}` : 'application/octet-stream',
+    ext,
+    uploader,
+    now
+  );
+
+  const newId = res.lastInsertRowid;
+  await dbRun(c.env.DB, 'UPDATE files SET sort_order = ? WHERE id = ?', newId, newId);
+
+  return c.json(
+    {
+      id: newId,
+      name,
+      folder_id: folderId,
+      oss_key: ossKey,
+      size,
+      ext,
+      uploader,
+      created_at: now,
+      sort_order: newId,
+    },
+    201
+  );
+});
+
+// 3. 获取文件下载/预览 URL 并记账
+app.get('/:id/url', async (c) => {
+  const id = parseInt(c.req.param('id'), 10);
+  if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
+
+  const file = await dbGet(c.env.DB, 'SELECT id, name, oss_key, ext, size FROM files WHERE id = ?', id);
+  if (!file) return c.json({ error: '文件不存在' }, 404);
+
+  const url = buildFileDownloadUrl(file.oss_key, c.env);
+  const clientIp = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for') || '';
+  const ua = c.req.header('user-agent') || '';
+
+  // 记账（异步非阻塞执行）
+  const logPromise = dbRun(
+    c.env.DB,
+    'INSERT INTO download_logs (file_id, file_name, oss_key, downloaded_at, ip, ua) VALUES (?, ?, ?, ?, ?, ?)',
+    file.id,
+    file.name,
+    file.oss_key,
+    Date.now(),
+    clientIp,
+    ua
+  ).catch(() => {});
+
+  try {
+    c.executionCtx.waitUntil(logPromise);
+  } catch {
+    // 单元测试或本地调用未注入 executionCtx 时静默忽略
+  }
+
+  return c.json({ url, name: file.name, ext: file.ext, size: file.size });
+});
+
+// 4. 重命名或移动文件
+app.patch('/:id', requireAdmin, async (c) => {
+  const id = parseInt(c.req.param('id'), 10);
+  if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
+
+  const file = await dbGet(c.env.DB, 'SELECT id, folder_id, name, oss_key, ext FROM files WHERE id = ?', id);
+  if (!file) return c.json({ error: '文件不存在' }, 404);
+
+  const body = await c.req.json().catch(() => ({}));
+  const newName = body.name !== undefined ? String(body.name).trim() : file.name;
+  const newFolderId = body.folder_id !== undefined
+    ? (body.folder_id === null || body.folder_id === 0 ? null : parseInt(body.folder_id, 10))
+    : file.folder_id;
+
+  if (!newName) return c.json({ error: '文件名不能为空' }, 400);
+  if (/[\/\\]/.test(newName)) return c.json({ error: '文件名不能包含路径分隔符' }, 400);
+
+  if (newFolderId !== null) {
+    const targetFolder = await dbGet(c.env.DB, 'SELECT id FROM folders WHERE id = ?', newFolderId);
+    if (!targetFolder) return c.json({ error: '目标文件夹不存在' }, 404);
+  }
+
+  // 查重
+  const dup = newFolderId === null
+    ? await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id IS NULL AND name = ? AND id != ?', newName, id)
+    : await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id = ? AND name = ? AND id != ?', newFolderId, newName, id);
+
+  if (dup) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
+
+  const prefix = c.env.OSS_KEY_PREFIX || c.env.R2_KEY_PREFIX || 'zyxf/';
+  const newKey = await calculateObjectKey(c.env.DB, newFolderId, newName, prefix);
+
+  // 如果 Key 变化，尝试在底层存储执行复制与删除
+  if (newKey !== file.oss_key) {
+    try {
+      await copyStorageObject(file.oss_key, newKey, c.env);
+      await deleteStorageObject(file.oss_key, c.env);
+    } catch (err) {
+      console.warn('存储对象搬迁跳过或失败:', err.message);
+    }
+  }
+
+  const extMatch = newName.match(/\.([a-zA-Z0-9]+)$/);
+  const ext = extMatch ? extMatch[1].toLowerCase() : '';
+
+  await dbRun(
+    c.env.DB,
+    'UPDATE files SET name = ?, folder_id = ?, oss_key = ?, ext = ? WHERE id = ?',
+    newName,
+    newFolderId,
+    newKey,
+    ext,
+    id
+  );
+
+  return c.json({ id, name: newName, folder_id: newFolderId, oss_key: newKey, ext });
+});
+
+// 5. 删除文件
+app.delete('/:id', requireAdmin, async (c) => {
+  const id = parseInt(c.req.param('id'), 10);
+  if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
+
+  const file = await dbGet(c.env.DB, 'SELECT id, oss_key FROM files WHERE id = ?', id);
+  if (!file) return c.json({ error: '文件不存在' }, 404);
+
+  // 从存储中删除
+  await deleteStorageObject(file.oss_key, c.env).catch(() => {});
+  // 从数据库中删除
+  await dbRun(c.env.DB, 'DELETE FROM files WHERE id = ?', id);
+
+  return c.json({ ok: true, removed: id });
+});
+
+// 6. 清理未完成上传的废弃对象
+app.post('/cleanup-upload', requireAdmin, async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const ossKey = String(body.oss_key || '').trim();
+  if (!ossKey) return c.json({ error: '缺少 oss_key' }, 400);
+
+  // 必须确保该 key 没有被成功落库的文件所引用
+  const file = await dbGet(c.env.DB, 'SELECT id FROM files WHERE oss_key = ?', ossKey);
+  if (file) {
+    return c.json({ error: '已入库文件不可清理' }, 400);
+  }
+
+  await deleteStorageObject(ossKey, c.env).catch(() => {});
+  return c.json({ ok: true });
+});
+
+export default app;
