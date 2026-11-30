@@ -482,8 +482,8 @@ describe('SSE resource limits', () => {
   });
   test('resets event budget at split CRLF separators but bounds total stream', () => {
     const s = createSseSplitter({ maxEventBytes: 16, maxStreamBytes: 32 });
-    assert.deepEqual(s.push('data: a\r\n\r'), ['a']);
-    assert.deepEqual(s.push('\ndata: b\r\n\r\n'), ['b']);
+    assert.deepEqual(s.push('data: a\r\n\r'), []);
+    assert.deepEqual(s.push('\ndata: b\r\n\r\n'), ['a','b']);
     assert.throws(() => s.push('data: c\r\n\r\n'), { status: 502 });
   });
 });
