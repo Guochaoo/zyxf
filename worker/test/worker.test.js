@@ -17,6 +17,9 @@ describe('Cloudflare Worker API Integration Tests', () => {
             return this;
           },
           async all() {
+            if (sql.includes('WITH RECURSIVE')) {
+              return { results: [{ id: 1, size: 2048 }] };
+            }
             if (sql.includes('FROM folders')) {
               return { results: [{ id: 1, name: '高数', parent_id: null, sort_order: 1 }] };
             }
@@ -88,6 +91,8 @@ describe('Cloudflare Worker API Integration Tests', () => {
     const body = await res.json();
     assert.equal(body.folder.id, 1);
     assert.ok(Array.isArray(body.breadcrumbs));
+    assert.ok(Array.isArray(body.folders));
+    assert.equal(body.folders[0].size, 2048);
     assert.ok(Array.isArray(body.files));
   });
 

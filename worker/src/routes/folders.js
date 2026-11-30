@@ -57,6 +57,33 @@ app.get('/tree', async (c) => {
   return c.json({ tree: build(null), files: rootFiles });
 });
 
+// 辅助函数：通过递归 CTE 计算一组文件夹的后代文件累计总大小
+async function computeFolderSizes(db, folderIds) {
+  if (!folderIds || !folderIds.length) return {};
+  const map = {};
+  const BATCH_SIZE = 50;
+  for (let i = 0; i < folderIds.length; i += BATCH_SIZE) {
+    const chunk = folderIds.slice(i, i + BATCH_SIZE);
+    const placeholders = chunk.map(() => '?').join(',');
+    const sql = `
+      WITH RECURSIVE sub(root_id, id) AS (
+        SELECT id AS root_id, id FROM folders WHERE id IN (${placeholders})
+        UNION ALL
+        SELECT s.root_id, f.id FROM folders f JOIN sub s ON f.parent_id = s.id
+      )
+      SELECT s.root_id AS id, COALESCE(SUM(fl.size), 0) AS size
+      FROM sub s
+      LEFT JOIN files fl ON fl.folder_id = s.id
+      GROUP BY s.root_id
+    `;
+    const rows = await dbAll(db, sql, ...chunk);
+    for (const r of rows) {
+      map[r.id] = r.size || 0;
+    }
+  }
+  return map;
+}
+
 // 获取指定目录下的内容（子目录、文件、面包屑）
 app.get('/:id/contents', async (c) => {
   const rawId = c.req.param('id');
@@ -86,27 +113,72 @@ app.get('/:id/contents', async (c) => {
     }
   }
 
-  const sort = c.req.query('sort') || 'name';
+  const sort = c.req.query('sort') || 'manual';
   const order = (c.req.query('order') || 'asc').toLowerCase() === 'desc' ? 'DESC' : 'ASC';
 
-  let orderClause = 'sort_order ASC, name ASC';
-  if (sort === 'size') orderClause = `size ${order}, name ASC`;
-  else if (sort === 'created_at') orderClause = `created_at ${order}, name ASC`;
-  else if (sort === 'name') orderClause = `name ${order}`;
+  const isSizeSort = sort === 'size';
+  const isNameSort = sort === 'name';
+  const isManualSort = sort === 'manual';
 
-  const folders = folderId === null
-    ? await dbAll(c.env.DB, `SELECT id, name, parent_id, sort_order, created_at FROM folders WHERE parent_id IS NULL ORDER BY ${orderClause}`)
-    : await dbAll(c.env.DB, `SELECT id, name, parent_id, sort_order, created_at FROM folders WHERE parent_id = ? ORDER BY ${orderClause}`, folderId);
+  let folderOrderSql = 'sort_order ASC, id ASC';
+  let fileOrderSql = 'sort_order ASC, id ASC';
 
-  const files = folderId === null
-    ? await dbAll(c.env.DB, `SELECT id, folder_id, name, oss_key, size, mime_type, ext, uploader, created_at, sort_order FROM files WHERE folder_id IS NULL ORDER BY ${orderClause}`)
-    : await dbAll(c.env.DB, `SELECT id, folder_id, name, oss_key, size, mime_type, ext, uploader, created_at, sort_order FROM files WHERE folder_id = ? ORDER BY ${orderClause}`, folderId);
+  if (isNameSort) {
+    folderOrderSql = `name COLLATE NOCASE ${order}, id ASC`;
+    fileOrderSql = `name COLLATE NOCASE ${order}, id ASC`;
+  } else if (sort === 'created_at') {
+    folderOrderSql = `created_at ${order}, id ASC`;
+    fileOrderSql = `created_at ${order}, id ASC`;
+  } else if (isSizeSort) {
+    folderOrderSql = 'name COLLATE NOCASE ASC, id ASC';
+    fileOrderSql = `size ${order}, id ASC`;
+  }
+
+  const parentClause = folderId === null ? 'parent_id IS NULL' : 'parent_id = ?';
+  const fileClause = folderId === null ? 'folder_id IS NULL' : 'folder_id = ?';
+  const queryArgs = folderId === null ? [] : [folderId];
+
+  const folders = (await dbAll(
+    c.env.DB,
+    `SELECT id, name, parent_id, sort_order, created_at FROM folders WHERE ${parentClause} ORDER BY ${folderOrderSql}`,
+    ...queryArgs
+  )).map((f) => ({ ...f, type: 'folder' }));
+
+  // 计算每个文件夹的后代文件总大小（递归累加）
+  const sizeMap = await computeFolderSizes(c.env.DB, folders.map((f) => f.id));
+  for (const f of folders) {
+    f.size = sizeMap[f.id] || 0;
+  }
+
+  if (isSizeSort) {
+    folders.sort((a, b) => {
+      const diff = a.size - b.size;
+      if (diff !== 0) return order === 'DESC' ? -diff : diff;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'zh');
+    });
+  }
+
+  const files = (await dbAll(
+    c.env.DB,
+    `SELECT id, folder_id, name, oss_key, size, mime_type, ext, uploader, created_at, sort_order FROM files WHERE ${fileClause} ORDER BY ${fileOrderSql}`,
+    ...queryArgs
+  )).map((f) => ({ ...f, type: 'file' }));
 
   return c.json({
-    folder,
+    folder: folder
+      ? { id: folder.id, name: folder.name, parent_id: folder.parent_id ?? null }
+      : { id: 0, name: '根目录', parent_id: null },
+    breadcrumb: breadcrumbs,
     breadcrumbs,
     folders,
     files,
+    ...(isManualSort
+      ? {
+          items: [...folders, ...files].sort(
+            (a, b) => (a.sort_order || 0) - (b.sort_order || 0) || (a.id || 0) - (b.id || 0)
+          ),
+        }
+      : {}),
     total: folders.length + files.length,
   });
 });
