@@ -164,7 +164,7 @@ export default function BrowsePage() {
 
   const submitRenameDialog = async (e) => {
     e.preventDefault();
-    if (!renameTarget) return;
+    if (!renameTarget || renaming) return;
     const name = renameValue.trim();
     if (!name || name === renameTarget.name) {
       closeRenameDialog();

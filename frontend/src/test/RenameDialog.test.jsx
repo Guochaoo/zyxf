@@ -48,6 +48,8 @@ describe('RenameDialog 可访问性', () => {
     const { onClose } = renderDialog({ renaming: true });
     fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
     expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox')).toHaveAttribute('readonly');
+    expect(screen.getByRole('textbox')).not.toBeDisabled();
   });
 });
 
@@ -58,6 +60,8 @@ test('rename errors remain inside the native modal and allow retry', () => {
   const dialog=screen.getByRole('dialog');
   expect(dialog.querySelector('[role="alert"]')).toHaveTextContent('名称重复');
   expect(dialog.querySelector('input')).toHaveAttribute('aria-invalid','true');
+  expect(dialog.querySelector('input')).toHaveAccessibleDescription('名称重复');
+  expect(dialog.querySelector('input')).not.toHaveAttribute('readonly');
   fireEvent.submit(dialog.querySelector('form'));
   expect(onSubmit).toHaveBeenCalledTimes(1);
 });

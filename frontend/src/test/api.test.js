@@ -177,3 +177,20 @@ test('cancelled OSS upload stops before registration and reports unknown outcome
   await expect(p).rejects.toMatchObject({uploadUncertain:true});
   expect(instance.post.mock.calls.map(c=>c[0])).toEqual(['/files/upload-url']);
 });
+
+
+test('explicit OSS rejection preserves the original error for retry', async () => {
+  const rejection=Object.assign(new Error('Signature expired'),{response:{status:403}});
+  instance.post.mockResolvedValueOnce({data:{key:'zyxf-test/a.pdf',host:'https://oss.test'}});
+  axios.post.mockRejectedValueOnce(rejection);
+  await expect(uploadFile({file:new File(['x'],'a.pdf')})).rejects.toBe(rejection);
+  expect(rejection.uploadUncertain).toBeUndefined();
+  expect(instance.post.mock.calls.map(c=>c[0])).toEqual(['/files/upload-url']);
+});
+test.each([503,408,undefined])('ambiguous OSS failure (%s) remains uncertain', async status => {
+  const error=Object.assign(new Error('upstream failure'),status?{response:{status}}:{});
+  instance.post.mockResolvedValueOnce({data:{key:'zyxf-test/a.pdf',host:'https://oss.test'}});
+  axios.post.mockRejectedValueOnce(error);
+  await expect(uploadFile({file:new File(['x'],'a.pdf')})).rejects.toMatchObject({uploadUncertain:true});
+  expect(instance.post.mock.calls.map(c=>c[0])).toEqual(['/files/upload-url']);
+});

@@ -1,10 +1,12 @@
 // 重命名弹窗（原 BrowsePage.jsx 内联定义，IMPROVE-01 拆分）。
 // 纯受控组件：改名请求由容器提交，这里只负责取值与展示。
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import ModalSurface from '../../components/ModalSurface.jsx';
 
 export default function RenameDialog({ target, value, onValueChange, onSubmit, onClose, renaming, error }) {
   const { t } = useTranslation();
+  const errorId = useId();
   if (!target) return null;
   return (
     <ModalSurface
@@ -22,11 +24,13 @@ export default function RenameDialog({ target, value, onValueChange, onSubmit, o
         <input
           autoFocus
           aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          readOnly={renaming}
           value={value}
           onChange={(e) => onValueChange(e.target.value)}
           className="mt-4 w-full rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden"
         />
-        {error && <p role="alert" className="mt-2 text-sm text-red">{error}</p>}
+        {error && <p id={errorId} role="alert" className="mt-2 text-sm text-red">{error}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <button
             type="button"

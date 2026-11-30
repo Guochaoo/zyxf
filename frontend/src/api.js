@@ -237,7 +237,10 @@ export async function uploadFile({ file, folderId, onProgress, signal }) {
       },
     });
   } catch (e) {
-    // A lost or cancelled response does not prove that OSS did not store the object.
+    // An explicit OSS rejection is retryable; a timeout/cancellation or
+    // ambiguous transport/server failure does not prove the object is absent.
+    const status = e?.response?.status;
+    if ([400, 401, 403, 404, 405, 409, 411, 413, 415, 422, 429].includes(status) && !uploadSignal.aborted) throw e;
     throw uncertain(e);
   } finally {
     clearTimeout(timer);
