@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Monitor, Moon, Palette, Sun, X } from 'lucide-react';
+import { Bot, Check, ChevronLeft, ChevronRight, CircleUserRound, Monitor, Moon, Palette, Sun, X } from 'lucide-react';
 import { loadLlmCfg, saveLlmCfg, clearLlmCfg } from '../llmConfig.js';
 import { useAuth } from '../auth.jsx';
 import useTheme from '../hooks/useTheme.js';
 import useLocale from '../hooks/useLocale.js';
-import { useClickOutside } from '../hooks/useClickOutside.js';
 import useMediaQuery from '../hooks/useMediaQuery.js';
 import './SettingsModal.css';
 
@@ -46,52 +45,13 @@ function AccountInfo({ t }) {
   );
 }
 
-// 协议下拉：原生 <select> 的选项列表由系统绘制（浅色直角 + 系统高亮），既跟不上暗色主题也与
-// 站点的「无界」风格冲突，因此改成按钮触发器 + Level 3 浮层自绘（与「外观」页语言下拉同一套浮层）。
-function ProtocolSelect({ label, value, options, onChange }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useClickOutside(open, () => setOpen(false), ref);
-  const current = options.find((o) => o.value === value) ?? options[0];
-
+// Native controls retain platform keyboard, focus and touch-picker behavior.
+function SettingsSelect({ label, value, options, onChange, className = '' }) {
   return (
-    <span className="settings-select" ref={ref}>
-      <button
-        type="button"
-        className="settings-select-trigger"
-        aria-label={label}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="settings-select-value">{current.label}</span>
-        <ChevronDown
-          size={16}
-          strokeWidth={1.8}
-          aria-hidden="true"
-          style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 180ms' }}
-        />
-      </button>
-      {open && (
-        <div className="settings-popover settings-select-menu" role="listbox" aria-label={label}>
-          {options.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              role="option"
-              aria-selected={o.value === value}
-              className={`settings-popover-option ${o.value === value ? 'settings-popover-option--selected' : ''}`}
-              onClick={() => {
-                onChange(o.value);
-                setOpen(false);
-              }}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </span>
+    <select className={`settings-native-select ${className}`} aria-label={label}
+      value={value} onChange={(e) => onChange(e.target.value)}>
+      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
   );
 }
 
@@ -106,16 +66,11 @@ export default function SettingsModal({
   const { t } = useTranslation();
   const { theme, setTheme } = useTheme();
   const { locale, setLocale } = useLocale();
-  const [langOpen, setLangOpen] = useState(false);
   // 手机端是两级结构（一级设置列表 → 二级板块内容），由外层路由驱动：
   // /settings 是一级，/settings/:section 是二级。这样系统返回手势天然可用
   // （二级 → 一级 → 上一页），不需要在历史里塞占位条目。
   const isMobile = useMediaQuery('(max-width: 640px)');
   const inSubPage = isMobile && panelOpen;
-  // 语言下拉：点击「行 + 菜单」以外任意处收起（含弹窗内空白）。ref 挂在整个
-  // .settings-lang 容器上，故点击触发按钮本身仍走它自己的切换逻辑，不会被重复收起。
-  const langRef = useRef(null);
-  useClickOutside(langOpen, () => setLangOpen(false), langRef);
   // AI 搜索配置草稿与已提交值分离：保存前不覆盖已生效配置。
   const [llmCfg, setLlmCfg] = useState(loadLlmCfg);
   const [cfgDraft, setCfgDraft] = useState(loadLlmCfg);
@@ -186,13 +141,12 @@ export default function SettingsModal({
   }, [cfgMode, llmFields, cfgDraft]);
   const showIncomplete = saveAttempted && missingKeys.length > 0;
 
-  // 每次打开时，将已提交配置载入草稿、收起语言下拉（板块与层级由路由决定，不在这里重置）。
+  // 每次打开时，将已提交配置载入草稿（板块与层级由路由决定，不在这里重置）。
   useEffect(() => {
     if (open) {
       setLlmCfg(loadLlmCfg());
       setCfgDraft(loadLlmCfg());
       setCfgMode(modeOf(loadLlmCfg()));
-      setLangOpen(false);
       setSaveAttempted(false);
     }
   }, [open]);
@@ -337,8 +291,7 @@ export default function SettingsModal({
                        三项（地址 / Key / 模型）是必填，但只在点过保存之后才标红——一开始不打扰用户。 */
                     <div className="settings-form">
                       {llmFields.map(({ key, label, placeholder, type, options }) => {
-                        // 下拉字段不用 <label> 包裹：label 会把点击转发给内部控件，等于「API 协议」
-                        // 那一行整行都可点，点击区域过大；改成 div，只有触发器本身可点（触发器自带 aria-label）。
+                        // 下拉框通过 aria-label 命名。
                         const Wrapper = type === 'select' ? 'div' : 'label';
                         const invalid = showIncomplete && missingKeys.includes(key);
                         return (
@@ -348,7 +301,7 @@ export default function SettingsModal({
                           >
                             <span className="settings-field-label">{label}</span>
                             {type === 'select' ? (
-                              <ProtocolSelect
+                              <SettingsSelect
                                 label={label}
                                 value={cfgDraft[key]}
                                 options={options}
@@ -416,43 +369,10 @@ export default function SettingsModal({
                     </div>
 
                     <div className="settings-group-title settings-lang-group-title">{t('settings.appearance.langGroupTitle')}</div>
-                    <div className="settings-lang" ref={langRef}>
-                      <button
-                        type="button"
-                        className="settings-lang-row"
-                        aria-expanded={langOpen}
-                        onClick={() => setLangOpen((v) => !v)}
-                      >
-                        <span className="settings-lang-label">{t('settings.language')}</span>
-                        <span className="settings-lang-value">
-                          {langOptions.find((o) => o.value === locale)?.label}
-                          <ChevronDown
-                            size={16}
-                            strokeWidth={1.8}
-                            aria-hidden="true"
-                            style={{ transform: langOpen ? 'rotate(180deg)' : 'none', transition: 'transform 180ms' }}
-                          />
-                        </span>
-                      </button>
-                      {langOpen && (
-                        <div className="settings-popover settings-lang-menu" role="listbox" aria-label={t('settings.appearance.selectLang')}>
-                          {langOptions.map((o) => (
-                            <button
-                              key={o.value}
-                              type="button"
-                              role="option"
-                              aria-selected={locale === o.value}
-                              className={`settings-popover-option ${locale === o.value ? 'settings-popover-option--selected' : ''}`}
-                              onClick={() => {
-                                setLocale(o.value);
-                                setLangOpen(false);
-                              }}
-                            >
-                              {o.label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                    <div className="settings-lang-row">
+                      <span className="settings-lang-label">{t('settings.language')}</span>
+                      <SettingsSelect label={t('settings.language')} value={locale}
+                        options={langOptions} onChange={setLocale} className="settings-lang-value" />
                     </div>
                   </div>
                 </div>

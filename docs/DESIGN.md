@@ -238,7 +238,7 @@
 - **AI 搜索配置（内容区右栏）**：顶部是**配置来源二选一**（自绘 radio，纵向排列：「使用服务器配置」/「使用自定义配置」；未选 1px `--line-strong` 环，选中 `--ink` 环 + 实心点；选中只换颜色不改字重，避免文字跳动）。选服务器配置时**整块隐藏四个字段**，只显示 server 提示
 - **字段顺序**：API 地址 → API 协议 → API Key → 模型；分组靠留白（块间距 20px / 字段间距 14px / 标签到输入框 6px），不套底色块；**除 API 地址给通用示例 `https://api.example.com/v1` 外，其余字段不给占位文字**（占位易被误读成已填值）
 - **保存校验**：选「自定义配置」时，API 地址 / API Key / 模型**三项 trim 后都非空**才写入 localStorage——半份配置 `useAiSearch` 根本不会下发，存下来等于没配置（口径与 `modeOf` / `hasClientCfg` 一致）。**校验只在提交时开始**：打开弹窗、刚切到自定义配置时都不标红、不提示；点过「保存」而仍缺项时，**不写存储**，表单下方出现一行 `--red` 提示（`role="alert"`）、缺的字段标签标红（`aria-invalid` + `aria-describedby` 指回该提示），标红随填写实时收敛、三项补齐即自动消失，切换配置来源则整体撤回。协议有默认值，不参与校验；「使用服务器配置」下保存 = 清掉本地存储，不受校验影响
-- **输入框 / 下拉**：浅灰底 #F5F5F5（暗色 `var(--field)`）、无细线描边、**聚焦也不加光晕 / 描边**；协议用**自绘下拉**（触发按钮 + Level 3 浮层，与「外观」页语言下拉共用 `.settings-popover` / `.settings-popover-option`；**不用原生 `<select>`**，它的 option 列表由系统绘制，跟不上暗色与无界风格）。字段容器用 `div` 而非 `label`——否则 label 会把点击转发给触发器，让整行都可点；命名靠触发器的 `aria-label`
+- **输入框 / 下拉**：保留灰底与主题变量。语言及协议共享原生 select，选项由系统绘制，保留键盘、焦点与触屏选择能力；焦点环清晰可见。
 - **协议名用官方叫法**：`OpenAI Chat Completions` / `OpenAI Responses` / `Anthropic Messages`，与 id `openai-completions` / `openai-responses` / `anthropic-messages` 一一对应
 - **操作条 `.settings-actions`**：右栏**底部固定条**（在滚动区之外，钉在右下角），次级 `rb-btn-ghost`（圆角对齐 14px）+ 主 `rb-btn-dark`；「保存」在服务器配置下会清掉本地存储，「恢复默认设置」= 回到服务器配置 + 清空
 - 配置存 localStorage，请求时随 body 下发覆盖服务端 env（服务端已配置时不再下发用户 Key）
