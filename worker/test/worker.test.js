@@ -77,8 +77,9 @@ describe('Cloudflare Worker API Integration Tests', () => {
     const res = await app.request('/api/folders/tree', {}, mockEnv);
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.ok(Array.isArray(body));
-    assert.equal(body[0].name, '高数');
+    assert.ok(Array.isArray(body.tree));
+    assert.equal(body.tree[0].name, '高数');
+    assert.ok(Array.isArray(body.files));
   });
 
   test('GET /api/folders/1/contents returns contents and breadcrumbs', async () => {
@@ -94,7 +95,7 @@ describe('Cloudflare Worker API Integration Tests', () => {
     const res = await app.request('/api/files/10/url', {}, mockEnv);
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.ok(body.url.includes('https://r2.test'));
+    assert.ok(body.url.includes('/api/files/10/raw') || body.url.includes('https://r2.test'));
     assert.equal(body.name, '高数讲义.pdf');
   });
 

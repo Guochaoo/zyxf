@@ -121,11 +121,15 @@ app.get('/:id/url', async (c) => {
   const file = await dbGet(c.env.DB, 'SELECT id, name, oss_key, ext, size FROM files WHERE id = ?', id);
   if (!file) return c.json({ error: '文件不存在' }, 404);
 
-  const targetUrl = buildFileDownloadUrl(file.oss_key, c.env, file.id);
-  let fullUrl = targetUrl;
-  if (targetUrl.startsWith('/')) {
+  const isDownload = c.req.query('download') === '1';
+  let fullUrl = '';
+
+  // 在 Worker 一体化架构下，优先使用同源直出流式端点，零 CORS 且支持 PDF 分片快速预览
+  if (c.env.BUCKET || !c.env.R2_PUBLIC_BASE) {
     const origin = new URL(c.req.url).origin;
-    fullUrl = `${origin}${targetUrl}`;
+    fullUrl = `${origin}/api/files/${file.id}/raw${isDownload ? '?download=1' : ''}`;
+  } else {
+    fullUrl = buildFileDownloadUrl(file.oss_key, c.env, file.id);
   }
 
   const clientIp = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for') || '';
@@ -153,6 +157,18 @@ app.get('/:id/url', async (c) => {
 });
 
 // 3.1 获取文件原生流（支持 R2 内网直出与 Range 分片预览）
+app.options('/:id/raw', (c) => {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+      'Access-Control-Allow-Headers': 'Range, Content-Type',
+      'Access-Control-Max-Age': '86400',
+    },
+  });
+});
+
 app.get('/:id/raw', async (c) => {
   const id = parseInt(c.req.param('id'), 10);
   if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
@@ -161,9 +177,9 @@ app.get('/:id/raw', async (c) => {
   if (!file) return c.json({ error: '文件不存在' }, 404);
 
   if (c.env.BUCKET) {
-    const range = c.req.header('range');
+    const rangeHeader = c.req.header('range');
     const obj = await c.env.BUCKET.get(file.oss_key, {
-      range: range ? c.req.raw.headers : undefined,
+      range: rangeHeader ? c.req.raw.headers : undefined,
       onlyIf: c.req.raw.headers,
     });
     if (!obj) return c.json({ error: '对象在存储中不存在' }, 404);
@@ -172,7 +188,22 @@ app.get('/:id/raw', async (c) => {
     obj.writeHttpMetadata(headers);
     headers.set('etag', obj.httpEtag);
     headers.set('cache-control', 'public, max-age=31536000, immutable');
-    const isDownload = c.req.query('download') === '1' || ['zip', 'rar', '7z', 'tar', 'gz'].includes(file.ext?.toLowerCase());
+    headers.set('Access-Control-Allow-Origin', '*');
+    headers.set('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+    headers.set('Access-Control-Allow-Headers', 'Range, Content-Type');
+    headers.set('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
+    headers.set('Accept-Ranges', 'bytes');
+
+    // 确保 content-type 正确（PDF 预览必须为 application/pdf）
+    const ext = (file.ext || '').toLowerCase();
+    if (!headers.get('content-type') || headers.get('content-type') === 'application/octet-stream') {
+      if (ext === 'pdf') headers.set('content-type', 'application/pdf');
+      else if (ext === 'png') headers.set('content-type', 'image/png');
+      else if (ext === 'jpg' || ext === 'jpeg') headers.set('content-type', 'image/jpeg');
+      else if (ext === 'txt') headers.set('content-type', 'text/plain; charset=utf-8');
+    }
+
+    const isDownload = c.req.query('download') === '1' || ['zip', 'rar', '7z', 'tar', 'gz'].includes(ext);
     const disposition = isDownload ? 'attachment' : 'inline';
     headers.set('content-disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name)}`);
 

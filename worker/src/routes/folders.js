@@ -5,26 +5,56 @@ import { putEmptyStorageObject, deleteStorageObject } from '../storage.js';
 
 const app = new Hono();
 
-// 获取整棵目录树
+// 获取整棵目录树（供前端侧边栏与完整导航使用，格式与 Node 版 getFolderTreePayload 一致）
 app.get('/tree', async (c) => {
-  const rows = await dbAll(c.env.DB, 'SELECT id, name, parent_id, sort_order FROM folders ORDER BY sort_order, name');
-  
-  const map = new Map();
-  for (const r of rows) {
-    map.set(r.id, { ...r, children: [] });
+  const folders = await dbAll(c.env.DB, 'SELECT id, name, parent_id, sort_order FROM folders');
+  const files = await dbAll(c.env.DB, 'SELECT id, name, ext, size, folder_id, sort_order FROM files');
+
+  const cellCompare = (a, b) => {
+    const soA = typeof a.sort_order === 'number' ? a.sort_order : 0;
+    const soB = typeof b.sort_order === 'number' ? b.sort_order : 0;
+    if (soA !== soB) return soA - soB;
+    const an = String(a.name || '').toLowerCase();
+    const bn = String(b.name || '').toLowerCase();
+    if (an < bn) return -1;
+    if (an > bn) return 1;
+    return (a.id || 0) - (b.id || 0);
+  };
+
+  const childrenOf = new Map();
+  for (const f of folders) {
+    const pid = f.parent_id ?? null;
+    if (!childrenOf.has(pid)) childrenOf.set(pid, []);
+    childrenOf.get(pid).push(f);
   }
 
-  const root = [];
-  for (const r of rows) {
-    const node = map.get(r.id);
-    if (r.parent_id && map.has(r.parent_id)) {
-      map.get(r.parent_id).children.push(node);
-    } else {
-      root.push(node);
-    }
+  const filesOf = new Map();
+  for (const f of files) {
+    const fid = f.folder_id ?? null;
+    if (!filesOf.has(fid)) filesOf.set(fid, []);
+    filesOf.get(fid).push(f);
   }
 
-  return c.json(root);
+  const nodeFiles = (f) => ({
+    id: f.id,
+    name: f.name,
+    ext: f.ext,
+    size: f.size,
+    folder_id: f.folder_id,
+  });
+
+  const build = (parentId) => {
+    const rows = (childrenOf.get(parentId) || []).slice().sort(cellCompare);
+    return rows.map((f) => ({
+      id: f.id,
+      name: f.name,
+      children: build(f.id),
+      files: (filesOf.get(f.id) || []).slice().sort(cellCompare).map(nodeFiles),
+    }));
+  };
+
+  const rootFiles = (filesOf.get(null) || []).slice().sort(cellCompare).map(nodeFiles);
+  return c.json({ tree: build(null), files: rootFiles });
 });
 
 // 获取指定目录下的内容（子目录、文件、面包屑）
