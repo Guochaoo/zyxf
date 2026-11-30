@@ -487,3 +487,18 @@ describe('SSE resource limits', () => {
     assert.throws(() => s.push('data: c\r\n\r\n'), { status: 502 });
   });
 });
+
+
+test('event budget counts both CRLF bytes including split blank separator', () => {
+  const exact = createSseSplitter({maxEventBytes:11});
+  assert.deepEqual(exact.push('data: a\r\n\r'), []);
+  assert.deepEqual(exact.push('\ndata: b\r\n\r\n'), ['a','b']);
+  const short = createSseSplitter({maxEventBytes:10});
+  assert.deepEqual(short.push('data: a\r\n\r'), []);
+  assert.throws(() => short.push('\n'), {status:502});
+  const partial = createSseSplitter({maxEventBytes:12});
+  partial.push('data:x\r\n');
+  assert.throws(() => partial.push('data:'), {status:502});
+  const lf = createSseSplitter({maxEventBytes:9});
+  assert.deepEqual(lf.push('data: a\n\n'), ['a']);
+});

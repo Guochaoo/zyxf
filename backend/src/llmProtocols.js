@@ -33,7 +33,7 @@ export function normalizeProtocol(value) {
 /** Parse SSE event blocks, including multi-line data and arbitrary chunk boundaries. */
 export function createSseSplitter({ maxEventBytes = 256 * 1024, maxStreamBytes = 4 * 1024 * 1024 } = {}) {
   let payloads = [];
-  let total = 0, eventBytes = 0, lineHasText = false, previousCR = false;
+  let total = 0, eventBytes = 0, lineHasText = false, previousCR = false, pendingBoundary = false;
   let failed = false;
   function rejectLimit() {
     failed = true;
@@ -51,18 +51,37 @@ export function createSseSplitter({ maxEventBytes = 256 * 1024, maxStreamBytes =
     const breaks = /[\r\n]/g;
     for (const match of text.matchAll(breaks)) {
       const part = text.slice(start, match.index);
-      if (part.length) { eventBytes += Buffer.byteLength(part); lineHasText = true; previousCR = false; }
+      // A CR may be the first byte of CRLF, including across chunks.
+      // Finish a pending blank-line boundary only after that LF (if present).
       const c = match[0];
-      if (c === '\n' && previousCR) { previousCR = false; start = match.index + 1; continue; }
+      if (!part.length && c === '\n' && previousCR) {
+        eventBytes++;
+        if (eventBytes > maxEventBytes) rejectLimit();
+        if (pendingBoundary) eventBytes = 0;
+        previousCR = pendingBoundary = false;
+        start = match.index + 1;
+        continue;
+      }
+      if (pendingBoundary) eventBytes = 0;
+      pendingBoundary = previousCR = false;
+      if (part.length) { eventBytes += Buffer.byteLength(part); lineHasText = true; }
       eventBytes++;
       if (eventBytes > maxEventBytes) rejectLimit();
-      if (!lineHasText) eventBytes = 0;
+      if (!lineHasText) {
+        if (c === '\r') pendingBoundary = true;
+        else eventBytes = 0;
+      }
       lineHasText = false;
       previousCR = c === '\r';
       start = match.index + 1;
     }
     const tail = text.slice(start);
-    if (tail.length) { eventBytes += Buffer.byteLength(tail); lineHasText = true; previousCR = false; }
+    if (tail.length) {
+      if (pendingBoundary) eventBytes = 0;
+      pendingBoundary = previousCR = false;
+      eventBytes += Buffer.byteLength(tail);
+      lineHasText = true;
+    }
     if (eventBytes > maxEventBytes) rejectLimit();
   }
   const parser = createParser({ onEvent: event => payloads.push(event.data) });
