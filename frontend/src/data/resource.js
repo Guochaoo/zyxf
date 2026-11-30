@@ -1,6 +1,6 @@
 // Compatibility adapter: the query library owns cache, subscriptions and cancellation.
 import { QueryClient, useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 
 export const resourceClient = new QueryClient({
   defaultOptions: {
@@ -55,12 +55,13 @@ export function useResource(key, fetcher, {
     };
   }, [cache, enabled, key]);
 
-  const reload = () => {
+  const refetch = query.refetch;
+  const reload = useCallback(() => {
     if (!enabled) return;
-    const filters = { queryKey, exact: true };
+    const filters = { queryKey: keyOf(key), exact: true };
     // refetch alone deduplicates an initial fetch; explicit refresh replaces it.
-    void resourceClient.cancelQueries(filters).then(() => query.refetch());
-  };
+    void resourceClient.cancelQueries(filters).then(() => refetch());
+  }, [enabled, key, refetch]);
   return {
     data: enabled ? query.data : undefined,
     error: enabled ? query.error : null,
