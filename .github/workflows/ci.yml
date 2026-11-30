@@ -127,6 +127,7 @@ jobs:
             done
             curl -fsS "http://127.0.0.1:$port/" >/dev/null
           done
+          node --test scripts/browser-pairs.test.cjs
           node scripts/browser-comparison.cjs
       - name: Upload screenshots and measurements
         if: always()

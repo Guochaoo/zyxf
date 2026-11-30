@@ -3,6 +3,7 @@ const {createRequire}=require('node:module');
 const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
+const {pairedRows}=require('./browser-pairs.cjs');
 const checksDir=path.join(__dirname,'browser-checks');
 const checks=fs.existsSync(checksDir)?fs.readdirSync(checksDir).filter(name=>name.endsWith('.cjs')).sort().map(name=>require(path.join(checksDir,name))):[];
 function checkCandidate(record){
@@ -236,14 +237,15 @@ async function mobile(browser,label,url,reducedMotion){
     for(const size of [100,1000,5000]){
       summary.medians[size]={};
       for(const label of Object.keys(versions)){
-        const rows=records.filter(r=>r.size===size&&r.label===label);
-        const complete=rows.filter(r=>!r.failure).length;
+        const attempted=records.filter(r=>r.size===size&&r.label===label).length;
+        const rows=pairedRows(records,size,label);
+        const complete=rows.length;
         const metrics={};
         for(const name of new Set(rows.flatMap(r=>Object.keys(r.metrics)))){
           metrics[name]={};
           for(const key of Object.keys(rows.find(r=>r.metrics[name]).metrics[name]))metrics[name][key]=median(rows.map(r=>r.metrics[name]?.[key]));
         }
-        const v={samples:complete,attempted:rows.length,menuPanelMs:median(rows.map(r=>r.checks.menuPanelMs)),metrics};
+        const v={samples:complete,attempted,menuPanelMs:median(rows.map(r=>r.checks.menuPanelMs)),metrics};
         summary.medians[size][label]=v;
         lines.push('| '+[size,label,v.samples,v.menuPanelMs,v.metrics.hover50?.p95FrameMs,v.metrics.collapsedNavigation?.longTaskMs,v.metrics.fullGraph?.longTaskMs,v.metrics.reopenGraph?.elapsedMs].map(x=>x??'N/A').join(' | ')+' |');
       }
