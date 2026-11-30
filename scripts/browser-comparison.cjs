@@ -84,13 +84,26 @@ async function measure(page,metrics,name,fn){
       if(s.last!==null)s.frames.push(t-s.last);
       s.last=t;requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
+    // Establish a frame timestamp before the interaction can block the thread.
+    return new Promise(resolve=>requestAnimationFrame(t=>{
+      s.start=performance.now();
+      tick(t);
+      resolve();
+    }));
   });
   try{await fn();}finally{
-    const s=await page.evaluate(()=>{
+    const s=await page.evaluate(async()=>{
       const s=window.__browserSample;
-      s.active=false;s.observer?.disconnect();
-      return {frames:s.frames,tasks:s.tasks,supported:!!s.observer,elapsed:performance.now()-s.start};
+      const elapsed=performance.now()-s.start;
+      // Close the final frame interval even if the interaction finished before
+      // the next rAF. Do not include this measurement-only wait in elapsed.
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      s.active=false;
+      if(s.observer){
+        s.tasks.push(...s.observer.takeRecords().map(x=>x.duration));
+        s.observer.disconnect();
+      }
+      return {frames:s.frames,tasks:s.tasks,supported:!!s.observer,elapsed};
     });
     const a=[...s.frames].sort((x,y)=>x-y);
     metrics[name]={elapsedMs:round(s.elapsed),frameCount:a.length,
