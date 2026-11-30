@@ -98,3 +98,13 @@ describe('validated endpoint resolution', () => {
     ]) assert.equal(await resolveClientLlmConfig({...VALID,baseUrl}),null);
   });
 });
+
+
+test('rejects benchmarking and additional special-use CIDRs, including boundaries', async () => {
+  for (const host of ['198.18.0.0','198.19.255.255','[2001:2::]','[2001:2:0:ffff:ffff:ffff:ffff:ffff]','192.0.0.1','192.88.99.1','[2002::1]','[3fff::1]','[3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff]']) {
+    assert.equal(await resolveClientLlmConfig({...VALID,baseUrl:'https://'+host+'/v1'}),null,host);
+  }
+  for (const host of ['198.17.255.255','198.20.0.0','[2001:4860::8888]','8.8.8.8']) {
+    assert.ok(await resolveClientLlmConfig({...VALID,baseUrl:'https://'+host+'/v1'}),host);
+  }
+});

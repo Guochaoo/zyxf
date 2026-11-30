@@ -32,10 +32,18 @@ const MAX_MODEL_LEN = 100;
 
 // Client-provided destinations are resolved once and restricted to approved
 // public addresses. The actual HTTPS connection uses that same resolution.
+// Conservative application policy for special-use ranges missing from ipaddr.js 1.x.
+// IANA IPv4/IPv6 Special-Purpose Address Registries; reject special protocol space
+// even where a more specific anycast allocation might be globally reachable.
+const extraNonPublic = [
+  '192.0.0.0/24', '192.88.99.0/24', '198.18.0.0/15',
+  '2001::/23', '2002::/16', '3fff::/20',
+].map(cidr => ipaddr.parseCIDR(cidr));
 function publicAddress(value) {
   try {
     const addr = ipaddr.process(value);
-    return addr.range() === 'unicast' &&
+    return !extraNonPublic.some(([prefix, bits]) => addr.kind() === prefix.kind() && addr.match(prefix, bits)) &&
+      addr.range() === 'unicast' &&
       (addr.kind() === 'ipv4' || addr.match(ipaddr.parse('2000::'), 3));
   } catch {
     return false;
