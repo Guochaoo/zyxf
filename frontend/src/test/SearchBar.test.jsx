@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
 const searchMock = vi.fn();
@@ -85,6 +85,37 @@ describe('SearchBar 失败路径', () => {
     // 输入框右侧的按钮始终是「清除搜索」，loading 只改变图标
     await waitFor(() => expect(searchMock).toHaveBeenCalled());
     expect(screen.getByRole('button', { name: /清除/ })).toBeInTheDocument();
+  });
+
+  test('防抖期间不展示旧命中，关闭后迟到结果不重开候选框', async () => {
+    let finish;
+    searchMock.mockResolvedValueOnce({ folders: [{ id: 1, name: '旧目录' }], files: [] });
+    searchMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    renderBar();
+    fireEvent.change(input(), { target: { value: 'old' } });
+    await screen.findByText('旧目录');
+    fireEvent.change(input(), { target: { value: 'new' } });
+    expect(screen.queryByText('旧目录')).toBeNull();
+    await waitFor(() => expect(finish).toBeTypeOf('function'));
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    await act(async () => finish({ folders: [{ id: 2, name: '新目录' }], files: [] }));
+    expect(screen.queryByText('新目录')).toBeNull();
+    expect(document.querySelector('.rb-search-dropdown')).toBeNull();
+  });
+
+  test('方向键移动真实焦点，Escape 返回输入框并关闭', async () => {
+    searchMock.mockResolvedValue({ folders: [{ id: 1, name: '甲目录' }, { id: 2, name: '乙目录' }], files: [] });
+    renderBar();
+    fireEvent.change(input(), { target: { value: '目录' } });
+    const first = await screen.findByRole('button', { name: '甲目录' });
+    const second = screen.getByRole('button', { name: '乙目录' });
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expect(second).toHaveFocus();
+    fireEvent.keyDown(second, { key: 'Escape' });
+    expect(input()).toHaveFocus();
+    expect(document.querySelector('.rb-search-dropdown')).toBeNull();
   });
 
   test('渲染搜索命中结果且不再展示底部条数统计栏', async () => {

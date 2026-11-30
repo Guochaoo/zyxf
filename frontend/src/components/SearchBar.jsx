@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +21,7 @@ export default function SearchBar({ className = '' }) {
   const [debouncedQ, setDebouncedQ] = useState('');
   const [open, setOpen] = useState(false);
   const [dropdownRect, setDropdownRect] = useState(null);
+  const popupId = useId();
   const inputRef = useRef(null);
   const wrapRef = useRef(null);
   const dropdownRef = useRef(null);
@@ -36,7 +37,7 @@ export default function SearchBar({ className = '' }) {
   const { data: results, error: searchError, loading, reload } = useResource(
     `search:${debouncedQ}`,
     (_key, { signal }) => searchApi(debouncedQ, { signal }),
-    { enabled: debouncedQ.trim().length > 0, cache: false }
+    { enabled: open && q === debouncedQ && debouncedQ.trim().length > 0, cache: false }
   );
   const err = searchError ? errMsg(searchError, t('search.failed')) : '';
   const hasQuery = q.trim().length > 0;
@@ -45,7 +46,7 @@ export default function SearchBar({ className = '' }) {
     const v = e.target.value;
     setQ(v);
     // 有输入就展开候选框（AI 入口不依赖本地搜索结果，不必等请求回来）。
-    if (v.trim()) setOpen(true);
+    setOpen(Boolean(v.trim()));
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setDebouncedQ(v), 250);
   };
@@ -68,19 +69,10 @@ export default function SearchBar({ className = '' }) {
     aiReset();
   }, [q, aiReset]);
 
-  // 结果到达（或失败）时展开下拉；切换关键词后 results 变 undefined，下拉随
-  // 渲染条件自动收起——「发起新查询就扔掉旧命中」的语义由此保持。
-  useEffect(() => {
-    if (results || err) setOpen(true);
-  }, [results, err]);
-
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        inputRef.current?.blur();
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' &&
+          inputRef.current?.getClientRects().length && !document.querySelector('dialog[open]')) {
         e.preventDefault();
         inputRef.current?.focus();
       }
@@ -122,9 +114,49 @@ export default function SearchBar({ className = '' }) {
     };
   }, [open]);
 
-  useClickOutside(true, () => setOpen(false), wrapRef, dropdownRef);
+  useClickOutside(open, () => setOpen(false), wrapRef, dropdownRef);
+
+  // 搜索结果有独立下载按钮和 AI 操作，不是假装成 listbox 的单选项。
+  // 保留原生按钮及 Tab 顺序，方向键只在主要结果之间移动真实焦点。
+  const resultButtons = () => Array.from(dropdownRef.current?.querySelectorAll('[data-search-result]') || []);
+  const onSearchKey = (e) => {
+    if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      return;
+    }
+    if (!hasQuery || !['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) return;
+    const buttons = resultButtons();
+    if (!buttons.length) {
+      if (e.key !== 'Enter') setOpen(true);
+      return;
+    }
+    e.preventDefault();
+    if (e.key === 'Enter') buttons[0].click();
+    else buttons[e.key === 'ArrowDown' ? 0 : buttons.length - 1].focus();
+  };
+  const onPopupKey = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      inputRef.current?.focus();
+      setOpen(false);
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    const buttons = resultButtons();
+    const index = buttons.indexOf(document.activeElement);
+    if (index === -1) return;
+    e.preventDefault();
+    const next = index + (e.key === 'ArrowDown' ? 1 : -1);
+    if (next < 0) inputRef.current?.focus();
+    else buttons[Math.min(next, buttons.length - 1)]?.focus();
+  };
 
   const handleResult = (item) => {
+    clearTimeout(timerRef.current);
     setOpen(false);
     setQ('');
     setDebouncedQ('');
@@ -166,6 +198,9 @@ export default function SearchBar({ className = '' }) {
           type="text"
           value={q}
           onChange={onChange}
+          onKeyDown={onSearchKey}
+          aria-label={t('search.placeholder')}
+          aria-controls={open && hasQuery && dropdownRect ? popupId : undefined}
           onFocus={() => hasQuery && setOpen(true)}
           placeholder={t('search.placeholder')}
           className="w-full h-[34px] rounded-full border-0 bg-transparent py-0 pl-11 pr-10 text-sm text-slate-900 placeholder:text-slate-400 outline-hidden focus:outline-hidden focus:ring-0"
@@ -174,7 +209,7 @@ export default function SearchBar({ className = '' }) {
           <button
             type="button"
             onClick={clear}
-            aria-label={loading ? t('search.loadingAria') : t('search.clear')}
+            aria-label={t('search.clear')}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900"
           >
             {loading ? (
@@ -189,6 +224,10 @@ export default function SearchBar({ className = '' }) {
       {open && hasQuery && dropdownRect && createPortal(
         <div
           ref={dropdownRef}
+          id={popupId}
+          role="region"
+          aria-label={t('search.placeholder')}
+          onKeyDown={onPopupKey}
           className="rb-search-dropdown app-theme fixed z-[200] flex flex-col overflow-hidden min-h-0"
           style={{
             top: dropdownRect.top,
@@ -226,7 +265,7 @@ export default function SearchBar({ className = '' }) {
               </div>
             ) : total === 0 ? (
               // 请求在途时先不落「无匹配结果」——防抖 + 往返期间那句话会闪一下。
-              loading ? null : (
+              loading || q !== debouncedQ ? null : (
                 <div className="px-4 py-6 text-center text-sm text-slate-500">
                   {t('search.noResult')}
                 </div>
@@ -239,6 +278,8 @@ export default function SearchBar({ className = '' }) {
                     {results.folders.map((f) => (
                       <button
                         key={`d-${f.id}`}
+                        type="button"
+                        data-search-result
                         onClick={() => handleResult(f)}
                         className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
                       >
@@ -258,6 +299,7 @@ export default function SearchBar({ className = '' }) {
                       >
                         <button
                           type="button"
+                          data-search-result
                           onClick={() => handleResult(f)}
                           className="min-w-0 flex flex-1 items-center gap-3 py-2.5 pl-4 pr-1 text-left"
                         >
