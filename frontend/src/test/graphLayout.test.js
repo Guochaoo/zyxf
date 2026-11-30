@@ -52,3 +52,30 @@ describe('graph layout', () => {
     expect(nodes[0].x).toBeUndefined();
   });
 });
+
+
+test('unresponsive worker falls back once, ignores late messages and cancels deadline', () => {
+  vi.useFakeTimers();
+  const workers = [];
+  vi.stubGlobal('Worker', class {
+    constructor() { workers.push(this); }
+    postMessage() {}
+    terminate = vi.fn();
+  });
+  try {
+    const { nodes, links } = sample(), done = vi.fn();
+    const cancel = layoutInBackground(nodes, links, done);
+    const late = workers[0].onmessage;
+    vi.advanceTimersByTime(30000);
+    vi.runAllTimers();
+    expect(workers[0].terminate).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledTimes(1);
+    late({data: new Float64Array(nodes.length*4)});
+    expect(done).toHaveBeenCalledTimes(1);
+    cancel();
+    const stopped = vi.fn();
+    layoutInBackground(nodes, links, stopped)();
+    vi.runAllTimers();
+    expect(stopped).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
+});

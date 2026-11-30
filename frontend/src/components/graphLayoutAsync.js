@@ -1,13 +1,24 @@
 import { createGraphSimulation, capturePositions, layoutInput } from './graphLayout.js';
 
 const TICKS = 300;
+const WORKER_TIMEOUT_MS = 30_000;
 // Fall back to bounded batches if a worker cannot load (e.g. restrictive CSP).
 // One D3 tick is indivisible, but never run all 300 ticks in one UI task.
 export function layoutInBackground(nodes, links, done) {
-  let cancelled = false, worker, timer;
+  let cancelled = false, worker, timer, deadline;
+  let fallbackStarted = false;
+  function stopWorker() {
+    clearTimeout(deadline);
+    if (!worker) return;
+    const active = worker;
+    worker = undefined;
+    active.onmessage = active.onerror = active.onmessageerror = null;
+    active.terminate();
+  }
   const input = () => layoutInput(nodes, links);
   function fallback() {
-    if (cancelled) return;
+    if (cancelled || fallbackStarted) return;
+    fallbackStarted = true;
     const { nodes: copy, links: edges } = input();
     const sim = createGraphSimulation(copy, edges);
     let remaining = TICKS;
@@ -27,29 +38,30 @@ export function layoutInBackground(nodes, links, done) {
     if (typeof Worker === 'undefined') fallback();
     else {
       worker = new Worker(new URL('./graphLayout.worker.js', import.meta.url), { type: 'module' });
+      const active = worker;
       worker.onmessage = ({ data }) => {
-        worker.terminate();
-        worker = undefined;
-        if (cancelled) return;
+        if (cancelled || worker !== active) return;
+        stopWorker();
         if (data instanceof Float64Array && data.length === nodes.length * 4) done(data);
         else fallback();
       };
-      worker.onerror = event => {
-        event.preventDefault();
-        worker?.terminate();
-        worker = undefined;
+      const recover = event => {
+        event?.preventDefault?.();
+        if (cancelled || worker !== active) return;
+        stopWorker();
         fallback();
       };
+      worker.onerror = worker.onmessageerror = recover;
+      deadline = setTimeout(() => recover(), WORKER_TIMEOUT_MS);
       worker.postMessage(input());
     }
   } catch {
-    worker?.terminate();
-    worker = undefined;
+    stopWorker();
     fallback();
   }
   return () => {
     cancelled = true;
-    worker?.terminate();
+    stopWorker();
     clearTimeout(timer);
   };
 }
