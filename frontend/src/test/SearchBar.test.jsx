@@ -87,6 +87,18 @@ describe('SearchBar 失败路径', () => {
     expect(screen.getByRole('button', { name: /清除/ })).toBeInTheDocument();
   });
 
+  test('清除按钮有焦点时 Escape 关闭候选框但保留关键词', async () => {
+    searchMock.mockResolvedValue({ folders: [{ id: 1, name: '目录' }], files: [] });
+    renderBar();
+    fireEvent.change(input(), { target: { value: 'x' } });
+    await screen.findByText('目录');
+    const clear = screen.getByRole('button', { name: /清除/ });
+    clear.focus();
+    fireEvent.keyDown(clear, {key:'Escape'});
+    expect(document.querySelector('.rb-search-dropdown')).toBeNull();
+    expect(input()).toHaveValue('x');
+  });
+
   test('防抖期间不展示旧命中，关闭后迟到结果不重开候选框', async () => {
     let finish;
     searchMock.mockResolvedValueOnce({ folders: [{ id: 1, name: '旧目录' }], files: [] });

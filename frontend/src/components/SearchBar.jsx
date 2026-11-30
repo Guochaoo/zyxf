@@ -209,6 +209,7 @@ export default function SearchBar({ className = '' }) {
           <button
             type="button"
             onClick={clear}
+            onKeyDown={e => { if (e.key === 'Escape' && open) onSearchKey(e); }}
             aria-label={t('search.clear')}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900"
           >
