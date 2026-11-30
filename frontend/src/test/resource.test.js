@@ -42,32 +42,22 @@ describe('useResource：请求去重与竞态', () => {
     expect(signals[1].aborted).toBe(false);
   });
 
-  test('key 变化不中止旧请求——其结果落缓存，供返回导航即时呈现', async () => {
-    // 设计语义：切 key 只是不再订阅旧请求，并不取消它——旧 key 的响应落缓存，
-    // 返回导航才有「即时呈现」。真正的中止发生在同 key 请求被取代时（上一条用例）。
-    const resolvers = [];
-    const signals = [];
+  test('切换 key 时取消无订阅者的在途请求，且旧数据不串到新目录', async () => {
+    const resolvers = [], signals = [];
     const fetcher = vi.fn((_key, { signal }) => {
       signals.push(signal);
-      return new Promise((res) => resolvers.push(res));
+      return new Promise(resolve => resolvers.push(resolve));
     });
     const { result, rerender } = renderHook(({ id }) => useResource(`item:${id}`, fetcher), {
       initialProps: { id: 1 },
     });
     await waitFor(() => expect(signals.length).toBe(1));
-
     rerender({ id: 2 });
     await waitFor(() => expect(signals.length).toBe(2));
-    expect(signals[0].aborted).toBe(false);
-    expect(result.current.data).toBeUndefined(); // 新 key 尚无数据，不得串旧数据
-
-    // 旧请求落地后写入自己的缓存；切回同 key 即时呈现
-    await act(async () => { resolvers[0]('old-data'); });
-    rerender({ id: 1 });
-    await waitFor(() => expect(result.current.data).toBe('old-data'));
-
-    // 收尾：放掉第二个挂起请求，避免悬挂 promise
-    await act(async () => { resolvers[1]('new-data'); });
+    expect(signals[0].aborted).toBe(true);
+    expect(result.current.data).toBeUndefined();
+    await act(async () => { resolvers[0]('old-data'); resolvers[1]('new-data'); });
+    await waitFor(() => expect(result.current.data).toBe('new-data'));
   });
 });
 
