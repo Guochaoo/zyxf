@@ -146,6 +146,8 @@ app.get('/', async (c) => {
     files_added_7d,
     size_added_7d,
     series,
+    type_breakdown: typeRows,
+    type_total: typeTotalRow?.c ?? 0,
     types: {
       items: typeRows,
       total: typeTotalRow?.c ?? 0,

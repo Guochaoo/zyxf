@@ -120,6 +120,7 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.equal(typeof body.total_files, 'number');
     assert.equal(typeof body.total_downloads, 'number');
     assert.ok(Array.isArray(body.series));
+    assert.ok(Array.isArray(body.type_breakdown));
   });
 
   test('POST /api/auth/login rejects empty body', async () => {
