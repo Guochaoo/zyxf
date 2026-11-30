@@ -193,3 +193,20 @@ describe('review regressions', () => {
     expect(resourceClient.getQueryData(['resource','peer'])).toBe('shared');
   });
 });
+
+
+test('inline fetcher changes do not recreate reload; captured refresh uses latest fetcher for its original key', async () => {
+  const calls = [];
+  const {result,rerender} = renderHook(({id,version}) => useResource(id, key => { calls.push([key,version]); return Promise.resolve(version); }), {initialProps:{id:'A',version:1}});
+  await waitFor(() => expect(result.current.data).toBe(1));
+  const refreshA = result.current.reload;
+  rerender({id:'A',version:2});
+  expect(result.current.reload).toBe(refreshA);
+  act(() => refreshA());
+  await waitFor(() => expect(result.current.data).toBe(2));
+  rerender({id:'B',version:3});
+  await waitFor(() => expect(result.current.data).toBe(3));
+  act(() => refreshA());
+  await waitFor(() => expect(calls).toEqual([['A',1],['A',2],['B',3],['A',2]]));
+  expect(result.current.data).toBe(3);
+});

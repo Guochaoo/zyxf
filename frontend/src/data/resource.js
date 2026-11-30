@@ -1,6 +1,6 @@
 // Compatibility adapter: the query library owns cache, subscriptions and cancellation.
 import { QueryClient, useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useId } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo } from 'react';
 
 export const resourceClient = new QueryClient({
   defaultOptions: {
@@ -37,6 +37,10 @@ export function __resetResourceStore() {
 export function useResource(key, fetcher, {
   enabled = true, revalidateOnMount = true, cache = true,
 } = {}) {
+  // Each key has its own fetcher cell. Old callbacks keep the old key's cell,
+  // while renders of the same key update its fetcher without changing reload.
+  const fetcherCell = useMemo(() => ({ current: fetcher }), [key]);
+  useLayoutEffect(() => { fetcherCell.current = fetcher; }, [fetcherCell, fetcher]);
   const disabledId = useId();
   const queryKey = !enabled && !cache ? ['resource-disabled', disabledId] : keyOf(key);
   const query = useQuery({
@@ -65,10 +69,10 @@ export function useResource(key, fetcher, {
     const filters = { queryKey: keyOf(key), exact: true };
     // refetch alone deduplicates an initial fetch; explicit refresh replaces it.
     void resourceClient.cancelQueries(filters).then(() => resourceClient.fetchQuery({
-      queryKey: keyOf(key), queryFn: ({ signal }) => fetcher(key, { signal }),
+      queryKey: keyOf(key), queryFn: ({ signal }) => fetcherCell.current(key, { signal }),
       staleTime: 0, gcTime: cache ? 5 * 60 * 1000 : 0,
     })).catch(() => { /* errors are exposed through the query state */ });
-  }, [enabled, key, fetcher, cache]);
+  }, [enabled, key, fetcherCell, cache]);
   return {
     data: enabled ? query.data : undefined,
     error: enabled ? query.error : null,
