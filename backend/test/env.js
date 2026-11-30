@@ -5,6 +5,7 @@
 // 静态扫描常把这些字面量报成「硬编码凭据」——属误报；改名并不能消除标记，反而会破坏
 // 既有断言，故保持原样并在此显式声明。
 process.env.NODE_ENV = 'test';
+process.env.STORAGE_DRIVER = 'oss';
 process.env.DB_PATH = ':memory:';
 process.env.JWT_SECRET = 'test-secret-0123456789-0123456789';
 process.env.ADMIN_USER = 'admin';
