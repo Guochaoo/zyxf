@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Upload, X, Loader2 } from 'lucide-react';
 import { uploadFile } from '../api.js';
 import { errMsg, formatSize } from '../utils.js';
-import { useModalDialog } from '../hooks/useModalDialog.js';
+import ModalSurface from './ModalSurface.jsx';
 
 const CONCURRENCY = 3; // files upload in parallel; each is an independent OSS direct-upload
 
@@ -16,8 +16,6 @@ export default function UploadDialog({ folderId, onClose, onDone }) {
   const [files, setFiles] = useState([]); // {file, progress, status, error}
   const [busy, setBusy] = useState(false);
 
-  // 上传中不允许 Esc 关闭（会中断在途上传）；空闲时 Esc 关闭 + Tab 循环 + 焦点归还。
-  const panelRef = useModalDialog({ enabled: !busy, onClose });
 
   const addFiles = (list) =>
     setFiles((prev) => [
@@ -69,24 +67,19 @@ export default function UploadDialog({ folderId, onClose, onDone }) {
   };
 
   return (
-    <div
+    <ModalSurface
       className="fixed inset-0 bg-black/60 z-[80] flex items-center justify-center p-3 sm:p-4"
-      onClick={onClose}
+      onClose={onClose} label={t('upload.title')} dismissible={!busy}
     >
       <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('upload.title')}
         className="w-full max-w-lg max-h-[88vh] overflow-y-auto rb-card rounded-lg border-0 bg-white p-4 sm:p-5"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2 font-semibold">
             <Upload className="w-5 h-5" />
             {t('upload.title')}
           </div>
-          <button type="button" onClick={onClose} aria-label={t('upload.close')} className="p-1 rounded-sm hover:bg-slate-100">
+          <button type="button" disabled={busy} onClick={onClose} aria-label={t('upload.close')} className="p-1 rounded-sm hover:bg-slate-100">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -127,6 +120,7 @@ export default function UploadDialog({ folderId, onClose, onDone }) {
         <div className="mt-5 flex justify-end gap-2">
           <button
             onClick={onClose}
+            disabled={busy}
             className="text-sm px-3 py-1.5 rounded-[14px] hover:bg-slate-100"
           >
             {t('common.close')}
@@ -141,6 +135,6 @@ export default function UploadDialog({ folderId, onClose, onDone }) {
           </button>
         </div>
       </div>
-    </div>
+    </ModalSurface>
   );
 }

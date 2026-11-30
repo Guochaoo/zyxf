@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import ModalSurface from './ModalSurface.jsx';
 import { useTranslation } from 'react-i18next';
 import {
   BadgeCheck,
@@ -48,16 +49,6 @@ export default function NoticeModal() {
   const [agreed, setAgreed] = useState(readAgreed);
   const noticeItems = useMemo(() => t('notice.items', { returnObjects: true }), [t]);
 
-  // 同意前锁定页面滚动，配合全屏遮罩阻断一切站点操作。
-  useEffect(() => {
-    if (agreed) return undefined;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [agreed]);
-
   if (agreed) return null;
 
   const agree = () => {
@@ -67,7 +58,7 @@ export default function NoticeModal() {
   };
 
   return createPortal(
-    <div className="notice-backdrop rb-frost-backdrop" role="dialog" aria-modal="true" aria-label={t('notice.title')}>
+    <ModalSurface className="notice-backdrop rb-frost-backdrop" label={t('notice.title')} dismissible={false}>
       <div className="notice-card">
         <div className="notice-head">
           <h2 className="notice-title">{t('notice.title')}</h2>
@@ -98,7 +89,7 @@ export default function NoticeModal() {
           <p className="notice-caption">{t('notice.caption')}</p>
         </div>
       </div>
-    </div>,
+    </ModalSurface>,
     document.body,
   );
 }

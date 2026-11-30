@@ -3,13 +3,12 @@
 // 关闭后焦点归还触发者）。
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useModalDialog } from '../hooks/useModalDialog.js';
+import ModalSurface from './ModalSurface.jsx';
 
 export default function NamePromptDialog({ open, title, placeholder, initial = '', submitLabel, onSubmit, onClose, busy }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(initial);
   const wasOpen = useRef(false);
-  const panelRef = useModalDialog({ enabled: open, onClose });
 
   // 初值只在「打开」这一拍灌进去：组件关闭时不销毁 state，所以重开必须重置（否则残留上次
   // 输入）；反过来，打开期间父级改 initial 不该覆盖用户正在打的字（比如重命名目标或列表刷新）。
@@ -20,21 +19,16 @@ export default function NamePromptDialog({ open, title, placeholder, initial = '
 
   if (!open) return null;
   return (
-    <div
+    <ModalSurface
       className="fixed inset-0 z-[220] flex items-center justify-center bg-black/35 px-4"
-      onClick={onClose}
+      onClose={onClose} label={title} dismissible={!busy}
     >
       <form
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
         onSubmit={(e) => {
           e.preventDefault();
           // 校验只判「非空白」，提交时统一 trim：调用方（如 BrowsePage）不必再自己处理
           onSubmit(value.trim());
         }}
-        onClick={(e) => e.stopPropagation()}
         className="w-full max-w-sm rb-card rounded-lg bg-white p-4 text-slate-900"
       >
         <h2 className="text-base font-semibold">{title}</h2>
@@ -63,6 +57,6 @@ export default function NamePromptDialog({ open, title, placeholder, initial = '
           </button>
         </div>
       </form>
-    </div>
+    </ModalSurface>
   );
 }

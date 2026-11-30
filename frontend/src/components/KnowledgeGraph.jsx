@@ -1,3 +1,4 @@
+import ModalSurface from './ModalSurface.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -203,13 +204,12 @@ export default function KnowledgeGraph({ currentId = 0, className = '', onFullCh
       </div>
 
       {dialog && !empty && (
-        <div
+        <ModalSurface
           className="rb-frost-backdrop fixed inset-0 z-[150] flex items-center justify-center p-6 sm:p-10"
-          onClick={() => setDialog(null)}
+          label={t('kg.title')} onClose={() => setDialog(null)}
         >
           <div
             className="relative h-full max-h-[85vh] w-full max-w-[1200px] overflow-hidden rounded-[14px] bg-surface shadow-[rgba(0,0,0,0.12)_0_16px_48px]"
-            onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
@@ -227,7 +227,7 @@ export default function KnowledgeGraph({ currentId = 0, className = '', onFullCh
               height="100%"
             />
           </div>
-        </div>
+        </ModalSurface>
       )}
     </div>
   );

@@ -45,14 +45,13 @@ describe('ConfirmDialog', () => {
   test('点确认触发 onConfirm；点取消与遮罩触发 onClose；点弹窗内部不关闭', () => {
     const { onConfirm, onClose } = renderDialog();
 
-    fireEvent.click(screen.getByRole('alertdialog'));
+    fireEvent.click(screen.getByRole('alertdialog').firstElementChild);
     expect(onClose).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(onClose).toHaveBeenCalledTimes(1);
 
-    // 遮罩是 alertdialog 的父元素
-    fireEvent.click(screen.getByRole('alertdialog').parentElement);
+    fireEvent.click(screen.getByRole('alertdialog'));
     expect(onClose).toHaveBeenCalledTimes(2);
 
     fireEvent.click(screen.getByRole('button', { name: '删除' }));
@@ -67,7 +66,7 @@ describe('ConfirmDialog', () => {
 
   test('Esc 关闭（遮罩点击之外的退出方式）', () => {
     const { onClose } = renderDialog();
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent(screen.getByRole('alertdialog'), new Event('cancel', { cancelable: true }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
