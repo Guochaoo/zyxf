@@ -22,6 +22,8 @@ vi.mock('../utils.js', async (importOriginal) => {
 const pdfFile = { id: 7, name: 'test.pdf', ext: 'pdf', size: 1024 };
 const txtFile = { id: 8, name: 'notes.txt', ext: 'txt', size: 20 };
 const zipFile = { id: 9, name: 'pack.zip', ext: 'zip', size: 4096 };
+const imgFile = { id: 10, name: 'chart.png', ext: 'png', size: 2048 };
+const docFile = { id: 11, name: 'syllabus.docx', ext: 'docx', size: 10240 };
 const FIND = { timeout: 3000 };
 
 const okText = (text) => ({
@@ -131,5 +133,25 @@ describe('Preview：下载', () => {
     fireEvent.click(screen.getByTitle('关闭'));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Preview：图片类渲染', () => {
+  test('渲染图片而不是文本', async () => {
+    getFileUrlMock.mockResolvedValue({ url: 'https://oss.test/chart.png' });
+    render(<Preview file={imgFile} onClose={() => {}} />);
+    const img = await screen.findByAltText('chart.png', {}, FIND);
+    expect(img.tagName).toBe('IMG');
+    expect(img.getAttribute('src')).toBe('https://oss.test/chart.png');
+  });
+});
+
+describe('Preview：Office 类走微软在线预览', () => {
+  test('渲染微软 Office Web Viewer iframe', async () => {
+    getFileUrlMock.mockResolvedValue({ url: 'https://oss.test/syllabus.docx' });
+    render(<Preview file={docFile} onClose={() => {}} />);
+    const frame = await screen.findByTitle('syllabus.docx', {}, FIND);
+    expect(frame.tagName).toBe('IFRAME');
+    expect(frame.getAttribute('src')).toContain('view.officeapps.live.com');
   });
 });

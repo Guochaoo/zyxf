@@ -50,20 +50,29 @@ describe('isLargeFile', () => {
 });
 
 describe('getPreviewMode', () => {
-  test('browser-native types', () => {
+  test('支持的预览类型', () => {
     expect(getPreviewMode('pdf')).toBe('pdf');
     expect(getPreviewMode('.PDF')).toBe('pdf');
     expect(getPreviewMode('txt')).toBe('text');
+    expect(getPreviewMode('md')).toBe('text');
+    expect(getPreviewMode('py')).toBe('text');
+    expect(getPreviewMode('png')).toBe('image');
+    expect(getPreviewMode('jpg')).toBe('image');
+    expect(getPreviewMode('mp4')).toBe('video');
+    expect(getPreviewMode('mp3')).toBe('audio');
+    expect(getPreviewMode('docx')).toBe('office');
+    expect(getPreviewMode('pptx')).toBe('office');
+    expect(getPreviewMode('xlsx')).toBe('office');
   });
 
-  test('Office 与压缩包暂时仍然只能下载', () => {
-    for (const ext of ['docx', 'xlsx', 'pptx', 'wps', 'dps', 'et', 'csv', 'rtf', 'zip', 'rar']) {
+  test('压缩包与可执行程序只能下载', () => {
+    for (const ext of ['zip', 'rar', '7z', 'tar', 'gz', 'exe']) {
       expect(getPreviewMode(ext)).toBe('none');
     }
   });
 
   test('未知 / 空扩展名按不可预览处理', () => {
-    expect(getPreviewMode('exe')).toBe('none');
+    expect(getPreviewMode('unknownext123')).toBe('none');
     expect(getPreviewMode('')).toBe('none');
     expect(getPreviewMode(null)).toBe('none');
   });

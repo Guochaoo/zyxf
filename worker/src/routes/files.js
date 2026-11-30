@@ -5,6 +5,44 @@ import { buildUploadTarget, buildFileDownloadUrl, deleteStorageObject, copyStora
 
 const app = new Hono();
 
+const MIME_MAP = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+  bmp: 'image/bmp',
+  ico: 'image/x-icon',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  m4a: 'audio/mp4',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  json: 'application/json; charset=utf-8',
+};
+
+const TEXT_EXTS = new Set([
+  'txt', 'md', 'markdown', 'c', 'cpp', 'cc', 'cxx', 'h', 'hpp',
+  'py', 'java', 'js', 'jsx', 'ts', 'tsx', 'html', 'css', 'scss',
+  'sql', 'sh', 'bash', 'bat', 'cmd', 'tex', 'log', 'ini', 'conf', 'env', 'toml', 'yaml', 'yml', 'xml'
+]);
+
+function getContentType(ext) {
+  const e = (ext || '').toLowerCase();
+  if (MIME_MAP[e]) return MIME_MAP[e];
+  if (TEXT_EXTS.has(e)) return 'text/plain; charset=utf-8';
+  return 'application/octet-stream';
+}
+
 // 辅助：获取对象存储 Key
 async function calculateObjectKey(d1, folderId, filename, prefix = 'zyxf/') {
   const cleanSeg = (s) => String(s || '').normalize('NFC').replace(/[\\/\u0000-\u001f\u007f]/g, '-').trim().replace(/^\.+$/, '_');
@@ -194,16 +232,16 @@ app.get('/:id/raw', async (c) => {
     headers.set('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
     headers.set('Accept-Ranges', 'bytes');
 
-    // 确保 content-type 正确（PDF 预览必须为 application/pdf）
+    // 确保 content-type 正确
     const ext = (file.ext || '').toLowerCase();
     if (!headers.get('content-type') || headers.get('content-type') === 'application/octet-stream') {
-      if (ext === 'pdf') headers.set('content-type', 'application/pdf');
-      else if (ext === 'png') headers.set('content-type', 'image/png');
-      else if (ext === 'jpg' || ext === 'jpeg') headers.set('content-type', 'image/jpeg');
-      else if (ext === 'txt') headers.set('content-type', 'text/plain; charset=utf-8');
+      const detected = getContentType(ext);
+      if (detected !== 'application/octet-stream') {
+        headers.set('content-type', detected);
+      }
     }
 
-    const isDownload = c.req.query('download') === '1' || ['zip', 'rar', '7z', 'tar', 'gz'].includes(ext);
+    const isDownload = c.req.query('download') === '1' || ['zip', 'rar', '7z', 'tar', 'gz', 'exe'].includes(ext);
     const disposition = isDownload ? 'attachment' : 'inline';
     headers.set('content-disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name)}`);
 
