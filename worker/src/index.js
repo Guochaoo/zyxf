@@ -14,6 +14,14 @@ import syncRoutes from './routes/sync.js';
 const app = new Hono();
 
 // 1. 安全与通用中间件
+app.use('*', async (c, next) => {
+  await next();
+  if (c.req.path.includes('/raw')) {
+    c.res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    c.res.headers.delete('X-Frame-Options');
+    c.res.headers.delete('Cross-Origin-Opener-Policy');
+  }
+});
 app.use('*', secureHeaders());
 app.use('*', async (c, next) => {
   const origin = c.env.CORS_ORIGIN || '*';

@@ -162,10 +162,12 @@ app.get('/:id/url', async (c) => {
   const isDownload = c.req.query('download') === '1';
   let fullUrl = '';
 
-  // 在 Worker 一体化架构下，优先使用同源直出流式端点，零 CORS 且支持 PDF 分片快速预览
+  // 在 Worker 一体化架构下，优先使用同源直出流式端点，零 CORS 且支持 PDF 分片与微软 Office 预览（需带后缀）
   if (c.env.BUCKET || !c.env.R2_PUBLIC_BASE) {
     const origin = new URL(c.req.url).origin;
-    fullUrl = `${origin}/api/files/${file.id}/raw${isDownload ? '?download=1' : ''}`;
+    const safeExt = (file.ext || '').replace(/[^a-zA-Z0-9]/g, '');
+    const filenameSuffix = safeExt ? `/${file.id}.${safeExt}` : '';
+    fullUrl = `${origin}/api/files/${file.id}/raw${filenameSuffix}${isDownload ? '?download=1' : ''}`;
   } else {
     fullUrl = buildFileDownloadUrl(file.oss_key, c.env, file.id);
   }
@@ -195,7 +197,7 @@ app.get('/:id/url', async (c) => {
 });
 
 // 3.1 获取文件原生流（支持 R2 内网直出与 Range 分片预览）
-app.options('/:id/raw', (c) => {
+const handleRawOptions = (c) => {
   return new Response(null, {
     status: 204,
     headers: {
@@ -205,9 +207,12 @@ app.options('/:id/raw', (c) => {
       'Access-Control-Max-Age': '86400',
     },
   });
-});
+};
 
-app.get('/:id/raw', async (c) => {
+app.options('/:id/raw', handleRawOptions);
+app.options('/:id/raw/:filename', handleRawOptions);
+
+const handleRaw = async (c) => {
   const id = parseInt(c.req.param('id'), 10);
   if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
 
@@ -218,7 +223,6 @@ app.get('/:id/raw', async (c) => {
     const rangeHeader = c.req.header('range');
     const obj = await c.env.BUCKET.get(file.oss_key, {
       range: rangeHeader ? c.req.raw.headers : undefined,
-      onlyIf: c.req.raw.headers,
     });
     if (!obj) return c.json({ error: '对象在存储中不存在' }, 404);
 
@@ -231,6 +235,9 @@ app.get('/:id/raw', async (c) => {
     headers.set('Access-Control-Allow-Headers', 'Range, Content-Type');
     headers.set('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
     headers.set('Accept-Ranges', 'bytes');
+    headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    headers.delete('X-Frame-Options');
+    headers.delete('Cross-Origin-Opener-Policy');
 
     // 确保 content-type 正确
     const ext = (file.ext || '').toLowerCase();
@@ -241,12 +248,17 @@ app.get('/:id/raw', async (c) => {
       }
     }
 
+    if (!rangeHeader && obj.size) {
+      headers.set('content-length', String(obj.size));
+    }
+
     const isDownload = c.req.query('download') === '1' || ['zip', 'rar', '7z', 'tar', 'gz', 'exe'].includes(ext);
     const disposition = isDownload ? 'attachment' : 'inline';
     headers.set('content-disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name)}`);
 
+    const status = rangeHeader ? 206 : 200;
     return new Response(obj.body, {
-      status: obj.range ? 206 : 200,
+      status,
       headers,
     });
   }
@@ -256,7 +268,10 @@ app.get('/:id/raw', async (c) => {
     return c.redirect(url, 302);
   }
   return c.json({ error: '未绑定存储桶且未配置外部存储地址' }, 500);
-});
+};
+
+app.get('/:id/raw', handleRaw);
+app.get('/:id/raw/:filename', handleRaw);
 
 // 4. 重命名或移动文件
 app.patch('/:id', requireAdmin, async (c) => {
