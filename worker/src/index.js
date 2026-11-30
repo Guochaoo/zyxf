@@ -33,7 +33,7 @@ const healthHandler = (c) => c.json({ ok: true, time: Date.now(), runtime: 'clou
 app.get('/health', healthHandler);
 app.get('/api/health', healthHandler);
 
-// 4. 业务路由挂载（同时支持 /api/xxx 与 /xxx 方便不同路由策略）
+// 4. 业务路由挂载（/api/*）
 const api = new Hono();
 api.route('/auth', authRoutes);
 api.route('/folders', folderRoutes);
@@ -44,15 +44,20 @@ api.route('/chat', chatRoutes);
 api.route('/sync', syncRoutes);
 
 app.route('/api', api);
-app.route('/', api);
 
-// 5. 统一错误处理
+// 5. 静态资源兜底与统一错误处理
+app.notFound(async (c) => {
+  // 如果是非 /api 请求且绑定了 ASSETS 静态资产，则转交静态资产处理
+  if (!c.req.path.startsWith('/api') && c.env?.ASSETS) {
+    return c.env.ASSETS.fetch(c.req.raw);
+  }
+  return c.json({ error: 'not found' }, 404);
+});
+
 app.onError((err, c) => {
   console.error('Worker error:', err);
   const status = typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
   return c.json({ error: err.message || '内部服务器错误' }, status);
 });
-
-app.notFound((c) => c.json({ error: 'not found' }, 404));
 
 export default app;

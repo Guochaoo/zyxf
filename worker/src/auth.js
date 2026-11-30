@@ -1,5 +1,50 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { dbGet } from './db.js';
+
+const SCRYPT_PARAMS = { N: 32768, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
+const KEY_LEN = 32;
+const SALT_LEN = 16;
+
+const scryptAsync = (password, salt, opts) =>
+  new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, KEY_LEN, opts, (err, key) => (err ? reject(err) : resolve(key)));
+  });
+
+export async function hashPassword(password) {
+  const salt = crypto.randomBytes(SALT_LEN);
+  const key = await scryptAsync(password, salt, SCRYPT_PARAMS);
+  const { N, r, p } = SCRYPT_PARAMS;
+  return `scrypt$${N}$${r}$${p}$${salt.toString('base64')}$${key.toString('base64')}`;
+}
+
+export function isLegacyHash(hash) {
+  return typeof hash === 'string' && /^\$2[aby]\$/.test(hash);
+}
+
+export async function comparePassword(password, stored) {
+  if (typeof stored !== 'string' || !stored) return false;
+
+  if (isLegacyHash(stored)) {
+    return await bcrypt.compare(password, stored);
+  }
+
+  const parts = stored.split('$');
+  if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
+  const [, n, r, p, saltB64, keyB64] = parts;
+  try {
+    const key = await scryptAsync(password, Buffer.from(saltB64, 'base64'), {
+      N: Number(n),
+      r: Number(r),
+      p: Number(p),
+      maxmem: SCRYPT_PARAMS.maxmem,
+    });
+    const expected = Buffer.from(keyB64, 'base64');
+    return key.length === expected.length && crypto.timingSafeEqual(key, expected);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * JWT 实现：使用 WebCrypto 原生 HMAC-SHA256，无额外重量级依赖，与 Node 版 jsonwebtoken 兼容。
@@ -92,13 +137,6 @@ export async function verifyToken(token, secret) {
   }
 }
 
-export async function hashPassword(password) {
-  return bcrypt.hash(password, 10);
-}
-
-export async function comparePassword(password, hash) {
-  return bcrypt.compare(password, hash);
-}
 
 /**
  * 校验用户中间件：解析 Authorization: Bearer <token>

@@ -121,7 +121,13 @@ app.get('/:id/url', async (c) => {
   const file = await dbGet(c.env.DB, 'SELECT id, name, oss_key, ext, size FROM files WHERE id = ?', id);
   if (!file) return c.json({ error: '文件不存在' }, 404);
 
-  const url = buildFileDownloadUrl(file.oss_key, c.env);
+  const targetUrl = buildFileDownloadUrl(file.oss_key, c.env, file.id);
+  let fullUrl = targetUrl;
+  if (targetUrl.startsWith('/')) {
+    const origin = new URL(c.req.url).origin;
+    fullUrl = `${origin}${targetUrl}`;
+  }
+
   const clientIp = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for') || '';
   const ua = c.req.header('user-agent') || '';
 
@@ -143,7 +149,44 @@ app.get('/:id/url', async (c) => {
     // 单元测试或本地调用未注入 executionCtx 时静默忽略
   }
 
-  return c.json({ url, name: file.name, ext: file.ext, size: file.size });
+  return c.json({ url: fullUrl, name: file.name, ext: file.ext, size: file.size });
+});
+
+// 3.1 获取文件原生流（支持 R2 内网直出与 Range 分片预览）
+app.get('/:id/raw', async (c) => {
+  const id = parseInt(c.req.param('id'), 10);
+  if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
+
+  const file = await dbGet(c.env.DB, 'SELECT id, name, oss_key, ext, size FROM files WHERE id = ?', id);
+  if (!file) return c.json({ error: '文件不存在' }, 404);
+
+  if (c.env.BUCKET) {
+    const range = c.req.header('range');
+    const obj = await c.env.BUCKET.get(file.oss_key, {
+      range: range ? c.req.raw.headers : undefined,
+      onlyIf: c.req.raw.headers,
+    });
+    if (!obj) return c.json({ error: '对象在存储中不存在' }, 404);
+
+    const headers = new Headers();
+    obj.writeHttpMetadata(headers);
+    headers.set('etag', obj.httpEtag);
+    headers.set('cache-control', 'public, max-age=31536000, immutable');
+    const isDownload = c.req.query('download') === '1' || ['zip', 'rar', '7z', 'tar', 'gz'].includes(file.ext?.toLowerCase());
+    const disposition = isDownload ? 'attachment' : 'inline';
+    headers.set('content-disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name)}`);
+
+    return new Response(obj.body, {
+      status: obj.range ? 206 : 200,
+      headers,
+    });
+  }
+
+  const url = buildFileDownloadUrl(file.oss_key, c.env, file.id);
+  if (url && !url.startsWith('/')) {
+    return c.redirect(url, 302);
+  }
+  return c.json({ error: '未绑定存储桶且未配置外部存储地址' }, 500);
 });
 
 // 4. 重命名或移动文件

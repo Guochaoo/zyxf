@@ -15,9 +15,11 @@ export function getPublicBase(env) {
   return (raw || '').trim().replace(/\/+$/, '');
 }
 
-export function buildFileDownloadUrl(key, env) {
+export function buildFileDownloadUrl(key, env, fileId) {
   const base = getPublicBase(env);
-  if (!base) return '';
+  if (!base) {
+    return fileId ? `/api/files/${fileId}/raw` : '';
+  }
   const encodedKey = key.split('/').map(encodeURIComponent).join('/');
   return `${base}/${encodedKey}`;
 }
@@ -33,8 +35,8 @@ export async function buildUploadTarget(key, env, { expiresSec = 900 } = {}) {
   if (isR2) {
     const accountId = env.R2_ACCOUNT_ID;
     const accessKeyId = env.R2_ACCESS_KEY_ID;
-    const secretAccessKey = env.R2_SECRET_ACCESS_KEY;
-    const bucket = env.R2_BUCKET || (env.BUCKET ? 'zyxf-storage' : '');
+    const secretAccessKey = env.R2_SECRET_ACCESS_KEY || env.R2_ACCESS_KEY_SECRET;
+    const bucket = env.R2_BUCKET || 'zyxf';
 
     if (!accountId || !accessKeyId || !secretAccessKey) {
       // 如果未配置 R2 S3 凭据，尝试通过公共下载域预填
