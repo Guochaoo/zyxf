@@ -238,7 +238,7 @@
 - **AI 搜索配置（内容区右栏）**：顶部是**配置来源二选一**（自绘 radio，纵向排列：「使用服务器配置」/「使用自定义配置」；未选 1px `--line-strong` 环，选中 `--ink` 环 + 实心点；选中只换颜色不改字重，避免文字跳动）。选服务器配置时**整块隐藏四个字段**，只显示 server 提示
 - **字段顺序**：API 地址 → API 协议 → API Key → 模型；分组靠留白（块间距 20px / 字段间距 14px / 标签到输入框 6px），不套底色块；**除 API 地址给通用示例 `https://api.example.com/v1` 外，其余字段不给占位文字**（占位易被误读成已填值）
 - **保存校验**：选「自定义配置」时，API 地址 / API Key / 模型**三项 trim 后都非空**才写入 localStorage——半份配置 `useAiSearch` 根本不会下发，存下来等于没配置（口径与 `modeOf` / `hasClientCfg` 一致）。**校验只在提交时开始**：打开弹窗、刚切到自定义配置时都不标红、不提示；点过「保存」而仍缺项时，**不写存储**，表单下方出现一行 `--red` 提示（`role="alert"`）、缺的字段标签标红（`aria-invalid` + `aria-describedby` 指回该提示），标红随填写实时收敛、三项补齐即自动消失，切换配置来源则整体撤回。协议有默认值，不参与校验；「使用服务器配置」下保存 = 清掉本地存储，不受校验影响
-- **输入框 / 下拉**：浅灰底 #F5F5F5（暗色 `var(--field)`）、无细线描边、**聚焦也不加光晕 / 描边**；协议用**自绘下拉**（触发按钮 + Level 3 浮层，与「外观」页语言下拉共用 `.settings-popover` / `.settings-popover-option`；**不用原生 `<select>`**，它的 option 列表由系统绘制，跟不上暗色与无界风格）。字段容器用 `div` 而非 `label`——否则 label 会把点击转发给触发器，让整行都可点；命名靠触发器的 `aria-label`
+- **输入框 / 下拉**：保留灰底与主题变量。语言及协议共享原生 select，选项由系统绘制，保留键盘、焦点与触屏选择能力；焦点环清晰可见。
 - **协议名用官方叫法**：`OpenAI Chat Completions` / `OpenAI Responses` / `Anthropic Messages`，与 id `openai-completions` / `openai-responses` / `anthropic-messages` 一一对应
 - **操作条 `.settings-actions`**：右栏**底部固定条**（在滚动区之外，钉在右下角），次级 `rb-btn-ghost`（圆角对齐 14px）+ 主 `rb-btn-dark`；「保存」在服务器配置下会清掉本地存储，「恢复默认设置」= 回到服务器配置 + 清空
 - 配置存 localStorage，请求时随 body 下发覆盖服务端 env（服务端已配置时不再下发用户 Key）
@@ -359,10 +359,10 @@
 | Inset（Level 1） | `--inset` #f7f8f9 底（`bg-inset`），无阴影 | 图表绘图区、今日曲线区、目录树激活项、聊天引用胶囊底 |
 | Card（Level 2） | `.rb-card` 四层栈（§2） | 上传 / 重命名弹窗；**Dashboard 与浏览页卡片是 `bg-surface` 无阴影**（无界） |
 | Raised（Level 2b） | `shadow-btn` | 提拉胶囊、刷新按钮、聊天引用胶囊、活跃分段项 |
-| Popover（Level 3） | 纯投影、**无任何描边 / 光晕**：rgba(0,0,0,.06) 0 4px 10px + rgba(0,0,0,.12) 0 12px 32px | 设置弹窗内的下拉浮层（`.settings-popover` / `.settings-popover-option`：语言菜单 `.settings-lang-menu`、协议下拉 `.settings-select-menu`） |
+| Popover（Level 3） | 纯投影、**无任何描边 / 光晕**：rgba(0,0,0,.06) 0 4px 10px + rgba(0,0,0,.12) 0 12px 32px | 其他自定义浮层；设置中的语言和协议使用原生 select |
 | Modal（Level 3） | 0 1px 2px rgba(0,0,0,.04) + 0 28px 64px -20px rgba(0,0,0,.28) | 设置弹窗卡片（16px 圆角）与「使用须知」卡片（520px / 14px 圆角）共用同一套浮起阴影 |
 | Input hairline | `var(--line-strong)` 0 0 0 1px，**聚焦态同款**（不加蓝色光晕） | 表单控件（CSS 里内联，不是 token） |
-| Focus（无障碍） | 2px solid hsla(212, 100%, 48%, 1) + 2px offset | 只给按钮 / 链接 / `[role=button]`；`input/textarea/select` 无聚焦效果（无界，见 §2 与 issue #56） |
+| Focus（无障碍） | 2px solid hsla(212, 100%, 48%, 1) + 2px offset | 按钮 / 链接 / `[role=button]` 与设置原生 `select`；其他输入框沿用现有样式（无界，见 §2 与 issue #56） |
 
 > 注：**有两处阴影不在本系统的 token 体系里**——`Toast` 的 rgba(149,157,165,.2) 0 8px 24px（沿用 uiverse 通知卡样式，主行 15px/700 也是三档字重之外的例外，见 §3）与 `FloatingPill` 的 Tailwind 默认 `shadow-md`。要用阴影请优先 `shadow-btn` / `.rb-card` / Level 3 那三套。
 >
@@ -384,11 +384,11 @@
 ### 禁止
 - **不要在源码里硬编码中文文案**——`test/i18n.test.js` 会失败；新增文案必须同时补 `zh.js` 与 `en.js`
 - 不要指望 `.app-theme` 里的 `bg-brand-*` 渲染成蓝色（已被全局改成 `var(--ink)`）；需要品牌蓝请用 `text-brand-*`
-- 不要给表单控件加焦点描边 / 光晕（无界：聚焦态 = 常驻态；可访问性权衡见 issue #56）
+- 其他表单控件沿用现有无界样式；设置原生 `select` 必须保留清晰焦点环（可访问性见 issue #56）
 - 不要把表单控件的 hairline 写成 `rgba(0,0,0,.08)`——那是 ghost 按钮的值，表单控件用的是 `var(--line-strong)`（rgba(23,23,23,.14)）
 - 不要给 Dashboard 卡片加阴影或描边（无界），也不要画全宽分割线
 - 不要在 Dashboard 之外随手引入新的强调色；彩色只允许出现在语义位（错误、文件族别、大小胶囊、类型分布）与 §2 记录的三处自有配色（导航菜单 / 关于我们页 / AI 搜索卡），别新增第四处
-- 不要用原生 `<select>` 做设置项下拉（跟不上暗色主题与无界风格），用 `.settings-popover`
+- 语言与协议使用原生 `<select>`，闭合控件适配主题，选项由系统绘制
 - 不要把主按钮做成 pill——胶囊只给徽章、建议 chip、分段控件与提拉按钮
 - 不要随手加 >0.1 不透明度的重投影：系统的海拔语汇只有 §6 那几套。现有带大投影的都是浮层 / 弹窗类（设置弹窗与使用须知的 64px 那层、图谱全屏的 48px、浮层与图表提示的 32px / 24px，以及历史遗留的 Toast 与 `FloatingPill`，见 §6 注）
 - 本项目没有营销截图区：关于页的案例图是唯一的图片场景（直角、无边框、无圆角），不要引入带边框 / 圆角的截图排版
@@ -423,12 +423,12 @@
 - 按钮圆角 **14px**（主 / 工具栏）、ghost 与表单控件默认 6px（登录页输入框 14px、设置弹窗输入框 10px）、卡片 `rounded-card` 12px、浏览页卡片 `rounded-[14px]`、内嵌面板 `rounded-control` 10px
 - 阴影：弹窗 `.rb-card` · 提拉胶囊 `shadow-btn` · 浮层 Level 3（§6）· Dashboard 卡片**无阴影**
 - 数据色：下载 `--accent` #3d9aff · 上传 `--orange` #f68f3c · 今日 / 错误 `--red` #ee5c61 · 存储 `--green` #3fae6b
-- 焦点环 hsla(212,100%,48%,1)，只给按钮 / 链接；表单控件聚焦无视觉
+- 焦点环 hsla(212,100%,48%,1)，按钮 / 链接与设置原生 select 保留清晰焦点
 
 ### 示例提示词（按本项目写）
 - 「做一个统计卡片：`rounded-card bg-surface p-3`，标题行 = 14px 彩色圆底徽章（`IconBadge`，内含 `size-2` 的 lucide 图标、`strokeWidth={3}`）+ 13px/600 标题（下载热力图那种紧凑标题行才用 12px/500），主数值 17px/600 + `tabular-nums`，绘图区 `rounded-control bg-inset`。」
 - 「做一个工具栏按钮：`rb-toolbar-btn`（34px 高、白底、`--ink-2` 文字、14px 圆角、13px/500），hover 叠 1px 环 + 2px 极浅投影。」
-- 「做一个设置项下拉：触发按钮 + `.settings-popover` 浮层（Level 3 双层投影、无描边），不用原生 `<select>`；选项 13px/500、圆角 8px、hover `bg-hover`。」
+- 「做一个设置项下拉：共享原生 `<select>`，保留主题样式、系统选项和键盘焦点环。」
 - 「做一个拖拽移动失败时浮现的错误胶囊（`FloatingPill`）：中性版是 `bg-black/5` + `black/10` 细边 + 全圆角；错误版换成语义红（`text-red` + #fef2f2 底 + #fecaca 边），约 4 秒后自动消失。」
 - 「做一个下载热力图卡片：GitHub 式周列 × 7 行、5 档蓝色 ramp（`var(--field)` → `var(--accent)`）、格子 12–22px / 间隙 5px、无边框白面板、标题行带蓝色徽章与「少 ▫▫▫▫▫ 多」图例、tooltip 在格子上方（顶部行翻到下方）。」
 
@@ -437,7 +437,7 @@
 2. 新增文案是否同时补了 `zh.js` 与 `en.js`，源码里没有硬编码中文？
 3. 暗色主题下是否仍然成立（是否只消费了 token，没写死 `#fff` / `#f5f5f5`）？
 4. 是否遵守无界：卡片没有描边 / 阴影，分隔靠留白与表面色，细线只用在该用的地方？
-5. 表单控件是否避免了聚焦描边 / 光晕？按钮 / 链接是否保留了 Focus Blue 焦点环？
+5. 按钮 / 链接与设置原生 select 是否保留了 Focus Blue 焦点环？其他控件是否沿用现有样式？
 6. 断点是否只用 640 / 768 / 1100（加必要的 `max-[480px]` 特例）？`lg` 以下是否有合理回退？
 7. 键盘与读屏：新交互元素是否可 Tab、有 `aria-label` / `aria-pressed`？
 8. 用 Tailwind 的任意值类名时，**不要用模板字符串插值拼类名**（Tailwind 静态扫描扫不到，样式会静默失效——现有 BUG-94 就是这么来的）。
