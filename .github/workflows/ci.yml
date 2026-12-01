@@ -74,3 +74,65 @@ jobs:
           test -s dist/index.html
           test "$(find dist/assets -name '*.js' | wc -l)" -gt 0
           test "$(find dist/assets -name '*.css' | wc -l)" -gt 0
+
+  browser-comparison:
+    name: Browser comparison (${{ matrix.browser }})
+    if: github.event_name == 'pull_request'
+    # Playwright 1.56.1 supports Ubuntu 24.04; ubuntu-latest may change.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            baseline/frontend/package-lock.json
+      - name: Build both revisions
+        run: |
+          (cd baseline/frontend && npm ci --no-audit --no-fund && npm run build)
+          (cd frontend && npm ci --no-audit --no-fund && npm run build)
+      - name: Install browser test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/zyxf-browser" --no-save --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/zyxf-browser/node_modules/.bin/playwright" install --with-deps ${{ matrix.browser }}
+      - name: Compare production builds
+        env:
+          BROWSER: ${{ matrix.browser }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+          PW_ROOT: ${{ runner.temp }}/zyxf-browser
+        run: |
+          mkdir -p browser-results
+          (cd baseline/frontend && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort) >browser-results/baseline-server.log 2>&1 &
+          (cd frontend && npm run preview -- --host 127.0.0.1 --port 4174 --strictPort) >browser-results/candidate-server.log 2>&1 &
+          trap 'jobs -pr | xargs -r kill' EXIT
+          for port in 4173 4174; do
+            for i in $(seq 1 60); do
+              if curl -fsS "http://127.0.0.1:$port/" >/dev/null; then break; fi
+              sleep 1
+            done
+            curl -fsS "http://127.0.0.1:$port/" >/dev/null
+          done
+          node --test scripts/browser-pairs.test.cjs
+          node scripts/browser-comparison.cjs
+      - name: Upload screenshots and measurements
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: browser-comparison-${{ matrix.browser }}
+          path: browser-results/
+          if-no-files-found: warn
