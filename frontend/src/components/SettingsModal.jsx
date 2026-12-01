@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import ModalSurface from './ModalSurface.jsx';
 import { useTranslation } from 'react-i18next';
 import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Monitor, Moon, Palette, Sun, X } from 'lucide-react';
 import { loadLlmCfg, saveLlmCfg, clearLlmCfg } from '../llmConfig.js';
@@ -197,25 +198,6 @@ export default function SettingsModal({
     }
   }, [open]);
 
-  // 打开时锁定页面滚动，配合遮罩阻断背景操作。
-  useEffect(() => {
-    if (!open) return undefined;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
   if (!open) return null;
 
   const saveAi = () => {
@@ -246,14 +228,8 @@ export default function SettingsModal({
   const currentLabel = navItems.find((n) => n.id === section)?.label ?? '';
 
   return createPortal(
-    <div
-      className="settings-backdrop rb-frost-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('settings.title')}
-      onClick={onClose}
-    >
-      <div className="settings-card" onClick={(e) => e.stopPropagation()}>
+    <ModalSurface className="settings-backdrop rb-frost-backdrop" label={t('settings.title')} onClose={onClose}>
+      <div className="settings-card">
         <div className="settings-layout">
           {/* 左栏（手机端 = 顶部条 + 设置列表）：关闭 / 返回 + 标题 + 垂直导航 */}
           <aside className="settings-sidebar">
@@ -474,7 +450,7 @@ export default function SettingsModal({
           )}
         </div>
       </div>
-    </div>,
+    </ModalSurface>,
     document.body
   );
 }

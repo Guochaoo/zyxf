@@ -429,6 +429,9 @@ const en = {
     hint: 'Click to choose a file, or drag it here',
     close: 'Close',
     start: 'Start upload',
+    cancel: 'Stop upload',
+    cancelled: 'Stopped',
+    uncertain: 'Upload outcome is unknown. Close, refresh and check the file before retrying.',
   },
   preview: {
     aria: 'File preview',

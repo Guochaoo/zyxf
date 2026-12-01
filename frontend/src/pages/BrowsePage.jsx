@@ -57,6 +57,7 @@ export default function BrowsePage() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState(null);
   const [renameValue, setRenameValue] = useState('');
+  const [renameError, setRenameError] = useState('');
   const [renaming, setRenaming] = useState(false);
   // IMPROVE-53：原生 prompt/confirm/alert 换成站内弹窗 + Toast。
   const [createOpen, setCreateOpen] = useState(false);
@@ -136,6 +137,7 @@ export default function BrowsePage() {
   }, [confirmTarget, runAdmin, t]);
 
   const openRenameDialog = useCallback((item) => {
+    setRenameError('');
     setRenameTarget(item);
     setRenameValue(item.name);
   }, []);
@@ -162,12 +164,13 @@ export default function BrowsePage() {
 
   const submitRenameDialog = async (e) => {
     e.preventDefault();
-    if (!renameTarget) return;
+    if (!renameTarget || renaming) return;
     const name = renameValue.trim();
     if (!name || name === renameTarget.name) {
       closeRenameDialog();
       return;
     }
+    setRenameError('');
     setRenaming(true);
     try {
       if (renameTarget.type === 'folder') {
@@ -180,7 +183,7 @@ export default function BrowsePage() {
       setRenameValue('');
       refresh();
     } catch (err) {
-      showError(errMsg(err, t('browse.renameError')));
+      setRenameError(errMsg(err, t('browse.renameError')));
     } finally {
       setRenaming(false);
     }
@@ -325,7 +328,8 @@ export default function BrowsePage() {
       <RenameDialog
         target={renameTarget}
         value={renameValue}
-        onValueChange={setRenameValue}
+        error={renameError}
+        onValueChange={value => { setRenameError(''); setRenameValue(value); }}
         onSubmit={submitRenameDialog}
         onClose={closeRenameDialog}
         renaming={renaming}

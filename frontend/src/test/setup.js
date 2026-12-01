@@ -39,3 +39,10 @@ beforeEach(() => {
 
 // Unmount renders between tests (RTL only auto-registers this with globals).
 afterEach(() => cleanup());
+
+// jsdom versions without the native dialog API need only its open/close state.
+// Focus traversal, top-layer isolation and Escape dispatch are browser tests.
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+}

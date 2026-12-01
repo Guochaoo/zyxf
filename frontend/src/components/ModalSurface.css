@@ -1,0 +1,17 @@
+/* The full-screen dialog is the existing visual overlay, with its card as child.
+   The native backdrop itself is transparent to avoid painting two overlays. */
+dialog.native-modal {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  color: inherit;
+  overflow: hidden;
+}
+dialog.native-modal:not([open]) { display: none; }
+dialog.native-modal::backdrop { background: transparent; }
+body:has(dialog.native-modal[open]) { overflow: hidden; }

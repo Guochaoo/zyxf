@@ -12,7 +12,7 @@ import {
   LARGE_FILE_THRESHOLD,
 } from '../../utils.js';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
-import { useModalDialog } from '../../hooks/useModalDialog.js';
+import ModalSurface from '../ModalSurface.jsx';
 import PdfViewer from './PdfViewer.jsx';
 import TextViewer from './TextViewer.jsx';
 import PreviewUnavailable from './PreviewUnavailable.jsx';
@@ -78,23 +78,16 @@ export default function Preview({ file, onClose }) {
 
   // 只有「不能预览、必须整份下载」时才提醒移动端流量；PDF 是流式阅读，不必提示。
   const largeFileWarn = isMobile && mode === 'none' && isLargeFile(file.size);
-  // Esc 关闭 + Tab 在预览框内循环 + 关闭后焦点归还给列表行（原先 Esc 无效）
-  const panelRef = useModalDialog({ onClose });
 
   const linkError = link.error ? errMsg(link.error, t('preview.urlFailed')) : '';
 
   const overlay = (
-    <div
+    <ModalSurface
       className="fixed inset-0 bg-black/60 z-[120] flex items-stretch justify-center p-0 sm:items-center sm:p-4"
-      onClick={onClose}
+      onClose={onClose} label={t('preview.aria')}
     >
       <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('preview.aria')}
         className="bg-surface w-full h-full min-h-[100dvh] flex flex-col overflow-hidden sm:h-[85vh] sm:min-h-0 sm:max-w-5xl sm:rounded-xl"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar */}
         <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2.5 border-b border-line sm:px-4 sm:py-3">
@@ -166,7 +159,7 @@ export default function Preview({ file, onClose }) {
           )}
         </div>
       </div>
-    </div>
+    </ModalSurface>
   );
 
   return createPortal(overlay, document.body);
