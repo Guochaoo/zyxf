@@ -114,12 +114,7 @@
   outline: none;
 }
 
-/* ---- GitHub Star 按钮（wrapper 锚定，gsap 驱动从开关下方流出/流回）----
-   终位 left = 100% - 面板宽 + 2em，与面板条目（资料库…）左缘同源对齐
-   （面板宽引用 --sm-panel-w，断点变化自动同步）；top 12px 与开关垂直持平。
-   关闭态 opacity 0 + pointer-events none + tabIndex -1（组件按 active 切换）；
-   打开时 gsap 时间线驱动 x + opacity 从开关按钮下方流出，关闭时流回。
-   z-index 15：面板(10) 之上、header(20) 之下——滑出起点藏在开关后面。 */
+/* GitHub button remains aligned with the panel content. */
 .sm-gh-star {
   position: absolute;
   top: 12px;
@@ -268,7 +263,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  will-change: transform;
 }
 
 .sm-panel-itemWrap {
@@ -286,12 +280,8 @@
   background: currentColor;
   border-radius: 2px;
   transform: translate(-50%, -50%);
-  will-change: transform;
 }
 
-/* IMPROVE-52：gsap 改为首次交互才加载，竖线的 90° 旋转此前纯靠 JS 预置——
-   不预取时按钮图标会退化成两条重叠横线。给 CSS 默认值保证 gsap 就位前后视觉一致；
-   gsap 加载后以内联 transform 接管（读到的初始旋转同为 90°），时间线照常驱动。 */
 .sm-icon-line-v {
   transform: translate(-50%, -50%) rotate(90deg);
 }
@@ -303,9 +293,6 @@
   width: var(--sm-panel-w);
   height: 100%;
   background: var(--surface);
-  /* BUG-111：前缀必须写在前，否则生产构建会丢掉无前缀那条，面板毛玻璃失效 */
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
   /* 面板本身不滚动：横向内边距与滚动都交给 .sm-panel-inner，底部账号条作为
@@ -673,7 +660,6 @@ button.sm-account-action {
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
-  will-change: transform;
   transform-origin: 50% 100%;
 }
 
@@ -759,5 +745,55 @@ button.sm-account-action {
   [data-position='left'] .sm-prelayers {
     left: 0;
     right: auto;
+  }
+}
+
+/* One open state controls all reversible transitions. */
+.staggered-menu-wrapper { --sm-offscreen: 100%; --sm-ease: cubic-bezier(.22, 1, .36, 1); }
+.staggered-menu-wrapper[data-position='left'] { --sm-offscreen: -100%; }
+.sm-prelayers { opacity: 1; }
+.sm-prelayer, .staggered-menu-panel {
+  opacity: 1;
+  transform: translateX(var(--sm-offscreen));
+  transition: transform 300ms var(--sm-ease);
+}
+.staggered-menu-panel { pointer-events: none; }
+.staggered-menu-wrapper[data-open] .sm-prelayer {
+  transform: translateX(0);
+  transition-delay: var(--sm-delay, 0ms);
+}
+.staggered-menu-wrapper[data-open] .staggered-menu-panel {
+  transform: translateX(0);
+  transition-delay: 80ms;
+  pointer-events: auto;
+}
+.sm-panel-itemLabel {
+  transform: translateY(110%) rotate(5deg);
+  transition: transform 240ms var(--sm-ease);
+}
+.staggered-menu-wrapper[data-open] .sm-panel-itemLabel {
+  transform: translateY(0) rotate(0);
+  transition-delay: var(--sm-item-delay, 90ms);
+}
+.staggered-menu-wrapper[data-open] .sm-panel-item::after { opacity: 1; }
+.sm-icon { transition: transform 260ms var(--sm-ease); }
+.staggered-menu-wrapper[data-open] .sm-icon { transform: rotate(135deg); }
+.sm-gh-star {
+  transform: translateX(24px);
+  transition: transform 260ms var(--sm-ease), opacity 200ms ease, background 200ms, box-shadow 200ms;
+}
+.staggered-menu-wrapper[data-open] .sm-gh-star {
+  transform: translateX(0);
+  opacity: 1;
+  transition-delay: 80ms, 80ms, 0ms, 0ms;
+}
+.sm-toggle:focus-visible, .sm-account-go:focus-visible, .sm-account-action:focus-visible, .sm-socials-link:focus-visible {
+  outline: 2px solid var(--sm-accent, #5227ff);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .staggered-menu-wrapper *, .staggered-menu-wrapper *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

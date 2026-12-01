@@ -384,9 +384,6 @@ export default function App() {
           account={account}
           displaySocials
           displayItemNumbering={false}
-          menuButtonColor="#ffffff"
-          openMenuButtonColor="#ffffff"
-          changeMenuColorOnOpen
           accentColor="#5227FF"
           colors={['#B497CF', '#5227FF']}
           isFixed

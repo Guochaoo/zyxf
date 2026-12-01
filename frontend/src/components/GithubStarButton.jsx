@@ -8,7 +8,7 @@ import { forwardRef, useEffect, useState } from 'react';
 const REPO_URL = 'https://github.com/Guochaoo/zyxf';
 const REPO_API = 'https://api.github.com/repos/Guochaoo/zyxf';
 
-// 模块级缓存：组件常驻渲染，挂载即请求一次，反复开合菜单不重复发；失败不缓存。
+// 模块级缓存：组件常驻渲染，首次打开时请求，反复开合菜单不重复发；失败不缓存。
 let starsCache = null;
 
 // 测试隔离用：清空模块级 star 数缓存。
@@ -20,7 +20,7 @@ const GithubStarButton = forwardRef(function GithubStarButton({ active }, ref) {
   const [stars, setStars] = useState(starsCache);
 
   useEffect(() => {
-    if (starsCache !== null) return undefined;
+    if (!active || starsCache !== null) return undefined;
     const ctrl = new AbortController();
     fetch(REPO_API, { signal: ctrl.signal, headers: { Accept: 'application/vnd.github+json' } })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
@@ -32,7 +32,7 @@ const GithubStarButton = forwardRef(function GithubStarButton({ active }, ref) {
       })
       .catch(() => {}); // 拉不到就只显示按钮本体，数字块保持隐藏
     return () => ctrl.abort();
-  }, []);
+  }, [active]);
 
   return (
     <a

@@ -104,7 +104,9 @@ describe('StaggeredMenu GitHub Star 按钮', () => {
     expect(star.closest('.staggered-menu-wrapper')).not.toBeNull();
     expect(star.getAttribute('href')).toBe('https://github.com/Guochaoo/zyxf');
     expect(star.getAttribute('target')).toBe('_blank');
-    await waitFor(() => expect(document.querySelector('.sm-gh-star-num').textContent).toBe('7'));
+    expect(fetch).not.toHaveBeenCalled();
+    document.querySelector('.sm-toggle').click();
+    await waitFor(() => expect(document.querySelector('.sm-gh-star-num')?.textContent).toBe('7'));
   });
 
   test('关闭态 tabIndex -1 且 aria-hidden，打开后可聚焦', async () => {
@@ -122,82 +124,32 @@ describe('StaggeredMenu GitHub Star 按钮', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
     renderMenu();
     expect(document.querySelector('.sm-gh-star')).not.toBeNull();
-    await new Promise((r) => setTimeout(r, 50));
+    document.querySelector('.sm-toggle').click();
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(document.querySelector('.sm-gh-star-num')).toBeNull();
   });
 });
 
-// BUG-106 回归：gsap 加载后开关按钮的每次 hover（pointerover 被 React 合成为
-// onPointerEnter）都会触发 ensureGsap→preparePanel。菜单开着时若不跳过预置，
-// 面板会被打回屏外、图标/文字复位，而 React 开合态不变——遮罩留存、面板消失。
-describe('StaggeredMenu 菜单开着时 hover 开关不重置面板（BUG-106）', () => {
-  test('打开动画完成后再次 hover 开关，面板仍在原位', async () => {
-    const toggle = () => document.querySelector('.sm-toggle');
-    const panel = () => document.getElementById('staggered-menu-panel');
-
+describe('菜单状态与可访问性', () => {
+  test('快速开关不依赖异步动画初始化', async () => {
     renderMenu();
-    // 复刻真实交互：悬停触发 gsap 预取（此时关闭态，预置合法），再点击打开。
-    toggle().dispatchEvent(new Event('pointerover', { bubbles: true }));
-    toggle().click();
-    // jsdom 里真实 gsap 用 rAF 实时驱动，等打开时间线跑完（全程约 1.9s）。
-    await new Promise((r) => setTimeout(r, 2500));
-    const t0 = panel().style.transform;
-    expect(t0).not.toBe('');
-
-    toggle().dispatchEvent(new Event('pointerover', { bubbles: true }));
-    await new Promise((r) => setTimeout(r, 150));
-
-    expect(panel().style.transform).toBe(t0);
-    expect(panel().style.opacity).toBe('1');
-  }, 15000);
-});
-
-// 手机首访复刻：gsap chunk 还在下载时用户就点了开关。此时 pointerdown/click 已经把
-// openRef 置为 true，迟到的 preparePanel 被 BUG-106 的守卫跳过，preLayerElsRef 始终为空；
-// 打开时间线自己回查了预层元素，关闭时间线若照着空 ref 走，预层色带就留在屏上关不掉。
-describe('StaggeredMenu 首次点击遇 gsap 迟到，关闭不漏预层色带', () => {
-  test('打开时兜底取回的预层，关闭时同样被推回屏外', async () => {
-    const xPercent = (el) => Number(window.gsap.getProperty(el, 'xPercent'));
-    const layers = () => Array.from(document.querySelectorAll('.sm-prelayer'));
-
-    renderMenu();
-    // 手机上的一次 tap：pointerdown 启动 gsap chunk 下载，click 在同一帧内就把菜单置为
-    // 打开态——chunk 落地时 preparePanel 已被守卫跳过，preLayerElsRef 至此为空。
     const toggle = document.querySelector('.sm-toggle');
-    toggle.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    toggle.click();
-    await new Promise((r) => setTimeout(r, 2800));
-    expect(xPercent(layers()[0])).toBe(0);
+    const wrapper = document.querySelector('.staggered-menu-wrapper');
+    for (const expected of [true, false, true, false]) {
+      toggle.click();
+      await waitFor(() => expect(wrapper.hasAttribute('data-open')).toBe(expected));
+      expect(toggle.getAttribute('aria-expanded')).toBe(String(expected));
+    }
+    expect(toggleText()).toBe('菜单');
+  });
 
-    document.querySelector('.sm-toggle').click(); // 关
-    await new Promise((r) => setTimeout(r, 1000));
-
-    expect(xPercent(document.getElementById('staggered-menu-panel'))).toBe(100);
-    layers().forEach((el) => expect(xPercent(el)).toBe(100));
-  }, 20000);
-});
-
-// BUG-110 回归：preparePanel 曾把 textInner 的 yPercent 归零——开合一轮后
-// textLines[0] 是「关闭」，关闭态下悬停开关（未点击）会把可见文字打回「关闭」，
-// 与 aria/图标（关闭态应为「菜单」+ 加号）错位。
-describe('StaggeredMenu 关闭后悬停开关文字不复位（BUG-110）', () => {
-  test('开→关一轮后 hover 开关，文字 transform 不被重置', async () => {
-    const toggle = () => document.querySelector('.sm-toggle');
-    const inner = () => document.querySelector('.sm-toggle-textInner');
-
+  test('Escape closes menu and restores focus', async () => {
     renderMenu();
-    // 复刻真实交互：悬停先触发 gsap 预取（否则首次 click 时 animateText 拿不到
-    // gsap 实例，文字 transform 不会被写入），再开→关一轮。
-    toggle().dispatchEvent(new Event('pointerover', { bubbles: true }));
-    toggle().click(); // 开
-    await new Promise((r) => setTimeout(r, 2600));
-    toggle().click(); // 关
-    await new Promise((r) => setTimeout(r, 1200));
-    const t0 = inner().style.transform;
-    expect(t0).not.toBe('');
-
-    toggle().dispatchEvent(new Event('pointerover', { bubbles: true }));
-    await new Promise((r) => setTimeout(r, 150));
-    expect(inner().style.transform).toBe(t0);
-  }, 15000);
+    const toggle = document.querySelector('.sm-toggle');
+    toggle.click();
+    await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('true'));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'));
+    expect(document.activeElement).toBe(toggle);
+  });
 });
