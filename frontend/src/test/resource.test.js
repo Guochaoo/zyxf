@@ -4,7 +4,7 @@
 // revalidateOnMount:false、cache:false、invalidateResource、错误与恢复、enabled:false。
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { useResource, invalidateResource, __resetResourceStore } from '../data/resource.js';
+import { useResource, invalidateResource, __resetResourceStore, resourceClient } from '../data/resource.js';
 
 beforeEach(() => {
   __resetResourceStore();
@@ -42,32 +42,22 @@ describe('useResource：请求去重与竞态', () => {
     expect(signals[1].aborted).toBe(false);
   });
 
-  test('key 变化不中止旧请求——其结果落缓存，供返回导航即时呈现', async () => {
-    // 设计语义：切 key 只是不再订阅旧请求，并不取消它——旧 key 的响应落缓存，
-    // 返回导航才有「即时呈现」。真正的中止发生在同 key 请求被取代时（上一条用例）。
-    const resolvers = [];
-    const signals = [];
+  test('切换 key 时取消无订阅者的在途请求，且旧数据不串到新目录', async () => {
+    const resolvers = [], signals = [];
     const fetcher = vi.fn((_key, { signal }) => {
       signals.push(signal);
-      return new Promise((res) => resolvers.push(res));
+      return new Promise(resolve => resolvers.push(resolve));
     });
     const { result, rerender } = renderHook(({ id }) => useResource(`item:${id}`, fetcher), {
       initialProps: { id: 1 },
     });
     await waitFor(() => expect(signals.length).toBe(1));
-
     rerender({ id: 2 });
     await waitFor(() => expect(signals.length).toBe(2));
-    expect(signals[0].aborted).toBe(false);
-    expect(result.current.data).toBeUndefined(); // 新 key 尚无数据，不得串旧数据
-
-    // 旧请求落地后写入自己的缓存；切回同 key 即时呈现
-    await act(async () => { resolvers[0]('old-data'); });
-    rerender({ id: 1 });
-    await waitFor(() => expect(result.current.data).toBe('old-data'));
-
-    // 收尾：放掉第二个挂起请求，避免悬挂 promise
-    await act(async () => { resolvers[1]('new-data'); });
+    expect(signals[0].aborted).toBe(true);
+    expect(result.current.data).toBeUndefined();
+    await act(async () => { resolvers[0]('old-data'); resolvers[1]('new-data'); });
+    await waitFor(() => expect(result.current.data).toBe('new-data'));
   });
 });
 
@@ -164,4 +154,59 @@ describe('useResource：错误与恢复', () => {
     await waitFor(() => expect(result.current.data).toBe('ok'));
     expect(result.current.error).toBeNull();
   });
+});
+
+
+describe('review regressions', () => {
+  test('captured refresh uses original key even after navigation', async () => {
+    const fetcher = vi.fn(key => Promise.resolve(key));
+    const { result, rerender } = renderHook(({ id }) => useResource(id, fetcher), { initialProps: { id: 'A' } });
+    await waitFor(() => expect(result.current.data).toBe('A'));
+    const refreshA = result.current.reload;
+    rerender({ id: 'B' });
+    await waitFor(() => expect(result.current.data).toBe('B'));
+    act(() => refreshA());
+    await waitFor(() => expect(fetcher.mock.calls.map(c => c[0])).toEqual(['A','B','A']));
+    expect(result.current.data).toBe('B');
+  });
+  test('cache:false clears last disabled observer before reopening same key', async () => {
+    let finish;
+    const fetcher = vi.fn().mockResolvedValueOnce('old').mockImplementation(() => new Promise(r => { finish = r; }));
+    const { result, rerender } = renderHook(({ enabled }) => useResource('same', fetcher, { enabled, cache:false }), { initialProps:{ enabled:true } });
+    await waitFor(() => expect(result.current.data).toBe('old'));
+    rerender({ enabled:false });
+    await waitFor(() => expect(resourceClient.getQueryData(['resource','same'])).toBeUndefined());
+    rerender({ enabled:true });
+    expect(result.current.data).toBeUndefined();
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    await act(async () => finish('new'));
+    await waitFor(() => expect(result.current.data).toBe('new'));
+  });
+  test('disabling one zero-cache observer preserves an active peer', async () => {
+    const fetcher = vi.fn().mockResolvedValue('shared');
+    const a = renderHook(({ enabled }) => useResource('peer', fetcher, { enabled, cache:false }), { initialProps:{ enabled:true } });
+    const b = renderHook(() => useResource('peer', fetcher, { cache:false }));
+    await waitFor(() => expect(b.result.current.data).toBe('shared'));
+    a.rerender({enabled:false});
+    await act(async () => {});
+    expect(b.result.current.data).toBe('shared');
+    expect(resourceClient.getQueryData(['resource','peer'])).toBe('shared');
+  });
+});
+
+
+test('inline fetcher changes do not recreate reload; captured refresh uses latest fetcher for its original key', async () => {
+  const calls = [];
+  const {result,rerender} = renderHook(({id,version}) => useResource(id, key => { calls.push([key,version]); return Promise.resolve(version); }), {initialProps:{id:'A',version:1}});
+  await waitFor(() => expect(result.current.data).toBe(1));
+  const refreshA = result.current.reload;
+  rerender({id:'A',version:2});
+  expect(result.current.reload).toBe(refreshA);
+  act(() => refreshA());
+  await waitFor(() => expect(result.current.data).toBe(2));
+  rerender({id:'B',version:3});
+  await waitFor(() => expect(result.current.data).toBe(3));
+  act(() => refreshA());
+  await waitFor(() => expect(calls).toEqual([['A',1],['A',2],['B',3],['A',2]]));
+  expect(result.current.data).toBe(3);
 });
