@@ -1,5 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import dns from 'node:dns';
 import { resolveClientLlmConfig } from '../src/llm.js';
 
 const VALID = { apiKey: 'k', model: 'm' };
@@ -69,4 +70,41 @@ describe('BUG-20: resolveClientLlmConfig SSRF hardening', () => {
     const ok = await resolveClientLlmConfig({ ...VALID, baseUrl: 'https://[2606:4700:4700::1111]/v1' });
     assert.ok(ok, '全局单播 2000::/3 应放行');
   });
+});
+
+
+describe('validated endpoint resolution', () => {
+  test('DNS failure and empty results fail closed', async (t) => {
+    const lookup = t.mock.method(dns.promises, 'lookup', async () => { throw new Error('test DNS failure'); });
+    assert.equal(await resolveClientLlmConfig({...VALID, baseUrl:'https://fixture.example/v1'}), null);
+    lookup.mock.mockImplementation(async () => []);
+    assert.equal(await resolveClientLlmConfig({...VALID, baseUrl:'https://fixture.example/v1'}), null);
+  });
+
+  test('rejects mixed non-public DNS results and accepts public-only results', async (t) => {
+    const lookup = t.mock.method(dns.promises, 'lookup', async () => [
+      {address:'8.8.8.8',family:4},{address:'192.168.0.1',family:4},
+    ]);
+    assert.equal(await resolveClientLlmConfig({...VALID,baseUrl:'https://fixture.example/v1'}),null);
+    lookup.mock.mockImplementation(async () => [{address:'8.8.8.8',family:4}]);
+    assert.ok(await resolveClientLlmConfig({...VALID,baseUrl:'https://fixture.example/v1'}));
+  });
+
+  test('rejects unsupported URL components and special-purpose addresses', async () => {
+    for (const baseUrl of [
+      'https://8.8.8.8/v1?extra=1', 'https://8.8.8.8/v1#x',
+      'https://user@8.8.8.8/v1', 'https://224.0.0.1/v1',
+      'https://[2001:db8::1]/v1',
+    ]) assert.equal(await resolveClientLlmConfig({...VALID,baseUrl}),null);
+  });
+});
+
+
+test('rejects benchmarking and additional special-use CIDRs, including boundaries', async () => {
+  for (const host of ['198.18.0.0','198.19.255.255','[2001:2::]','[2001:2:0:ffff:ffff:ffff:ffff:ffff]','192.0.0.1','192.88.99.1','[2002::1]','[3fff::1]','[3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff]']) {
+    assert.equal(await resolveClientLlmConfig({...VALID,baseUrl:'https://'+host+'/v1'}),null,host);
+  }
+  for (const host of ['198.17.255.255','198.20.0.0','[2001:4860::8888]','8.8.8.8']) {
+    assert.ok(await resolveClientLlmConfig({...VALID,baseUrl:'https://'+host+'/v1'}),host);
+  }
 });
