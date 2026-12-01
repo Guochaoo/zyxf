@@ -25,10 +25,13 @@ export default function GlideList({
     if (!bar || !box || !row) return;
     const boxRect = box.getBoundingClientRect();
     const rowRect = row.getBoundingClientRect();
-    bar.style.top = `${rowRect.top - boxRect.top + offsetY}px`;
-    bar.style.left = `${rowRect.left - boxRect.left}px`;
-    bar.style.width = `${rowRect.width}px`;
-    bar.style.height = `${rowRect.height}px`;
+    const x = rowRect.left - boxRect.left + box.scrollLeft - box.clientLeft;
+    const y = rowRect.top - boxRect.top + box.scrollTop - box.clientTop + offsetY;
+    bar.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    const width = `${rowRect.width}px`;
+    const height = `${rowRect.height}px`;
+    if (bar.style.width !== width) bar.style.width = width;
+    if (bar.style.height !== height) bar.style.height = height;
   };
 
   const moveTo = (row) => {
@@ -39,7 +42,11 @@ export default function GlideList({
 
   const onMouseOver = (e) => {
     const row = e.target.closest?.(rowSelector);
-    if (row && boxRef.current?.contains(row) && row !== hoveredRef.current) moveTo(row);
+    if (row && boxRef.current?.contains(row)) {
+      if (row !== hoveredRef.current) moveTo(row);
+    } else {
+      onMouseLeave();
+    }
   };
 
   const onMouseLeave = () => {
@@ -52,7 +59,9 @@ export default function GlideList({
     const box = boxRef.current;
     if (!box) return;
     const recompute = () => {
-      if (hoveredRef.current) place(hoveredRef.current);
+      const row = hoveredRef.current;
+      if (row && box.contains(row)) place(row);
+      else if (row) onMouseLeave();
     };
     const ro = new ResizeObserver(recompute);
     ro.observe(box);
@@ -66,13 +75,12 @@ export default function GlideList({
       className={`relative isolate ${className}`}
       onMouseOver={onMouseOver}
       onMouseLeave={onMouseLeave}
-      onScroll={() => hoveredRef.current && place(hoveredRef.current)}
       {...rest}
     >
       <span
         ref={barRef}
         aria-hidden
-        className={`pointer-events-none absolute -z-10 rounded-[6px] transition-[top,left,width,height,opacity] duration-[180ms] ${highlightClassName}`}
+        className={`pointer-events-none absolute -z-10 rounded-[6px] transition-[transform,opacity] duration-[180ms] motion-reduce:transition-none ${highlightClassName}`}
         style={{
           top: 0,
           left: 0,

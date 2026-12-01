@@ -322,6 +322,9 @@ a:focus-visible,
   padding: 1.5px;
   background: var(--rb-ai-rainbow);
   background-size: 300% 100%;
+}
+
+.rb-ai-card--loading {
   animation: rb-ai-flow 6s linear infinite;
 }
 
@@ -723,4 +726,8 @@ input[type='password']::-ms-clear {
    统一在此处理，避免各组件重复写 prefers-color-scheme 或 data-theme 覆盖。 */
 [data-theme='dark'] .rb-frost-backdrop {
   background: rgba(0, 0, 0, 0.46);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-ai-card--loading, .rb-ai-card__halo { animation: none; }
 }
