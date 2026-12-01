@@ -69,7 +69,11 @@ describe('SSE 切分', () => {
   });
 
   test('末尾无换行的最后一行由 end() 兜住', () => {
-    assert.deepEqual(collectPayloads(['data: {"a":1}\ndata: [DONE]']), ['{"a":1}', '[DONE]']);
+    assert.deepEqual(collectPayloads(['data: {"a":1}\n\ndata: [DONE]']), ['{"a":1}', '[DONE]']);
+  });
+
+  test('多行 data 属于同一个事件，CRLF 及注释按 SSE 规范处理', () => {
+    assert.deepEqual(collectPayloads([': ping\r\ndata: {"a":\r','\ndata: 1}\r\n\r\n']), ['{"a":\n1}']);
   });
 
   test('非 data: 行（event:/注释）被跳过', () => {
@@ -461,4 +465,40 @@ describe('请求组装（线上形状）', () => {
       },
     ]);
   });
+});
+
+
+describe('SSE resource limits', () => {
+  test('rejects a large unfinished multi-line event before dispatch', () => {
+    const s = createSseSplitter({ maxEventBytes: 24, maxStreamBytes: 200 });
+    assert.deepEqual(s.push('data: x\n'), []);
+    assert.deepEqual(s.push('data: y\n'), []);
+    assert.throws(() => s.push('data: zzz\n'), { status: 502 });
+    assert.throws(() => s.end(), { status: 502 });
+  });
+  test('counts UTF-8 bytes and bounds a partial line', () => {
+    const s = createSseSplitter({ maxEventBytes: 12, maxStreamBytes: 100 });
+    assert.throws(() => s.push('data: 中文字'), { status: 502 });
+  });
+  test('resets event budget at split CRLF separators but bounds total stream', () => {
+    const s = createSseSplitter({ maxEventBytes: 16, maxStreamBytes: 32 });
+    assert.deepEqual(s.push('data: a\r\n\r'), []);
+    assert.deepEqual(s.push('\ndata: b\r\n\r\n'), ['a','b']);
+    assert.throws(() => s.push('data: c\r\n\r\n'), { status: 502 });
+  });
+});
+
+
+test('event budget counts both CRLF bytes including split blank separator', () => {
+  const exact = createSseSplitter({maxEventBytes:11});
+  assert.deepEqual(exact.push('data: a\r\n\r'), []);
+  assert.deepEqual(exact.push('\ndata: b\r\n\r\n'), ['a','b']);
+  const short = createSseSplitter({maxEventBytes:10});
+  assert.deepEqual(short.push('data: a\r\n\r'), []);
+  assert.throws(() => short.push('\n'), {status:502});
+  const partial = createSseSplitter({maxEventBytes:12});
+  partial.push('data:x\r\n');
+  assert.throws(() => partial.push('data:'), {status:502});
+  const lf = createSseSplitter({maxEventBytes:9});
+  assert.deepEqual(lf.push('data: a\n\n'), ['a']);
 });

@@ -1,3 +1,4 @@
+import { createParser } from 'eventsource-parser';
 import axios from 'axios';
 import { getToken, clearToken } from './ui.js';
 import i18n from './i18n/index.js';
@@ -44,7 +45,7 @@ export async function getChatStatus() {
 }
 
 /**
- * AI 聊天（SSE 流式）。axios 不支持流式响应，用原生 fetch 逐行解析。
+ * AI 聊天（SSE 流式）。axios 不支持流式响应，用原生 fetch 与 SSE 事件解析器。
  * 事件回调：onDelta（文本增量）、onFiles（引用的文件列表）。
  * llm 为可选的客户端配置 { apiKey, baseUrl, model }（前端设置面板，自带 Key）。
  * 用 AbortSignal 中止；非 2xx 抛 Error（message 为后端中文提示）。
@@ -75,26 +76,30 @@ export async function chatStream(messages, { onDelta, onFiles, signal, llm } = {
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  let buffer = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let nl;
-    while ((nl = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, nl).trim();
-      buffer = buffer.slice(nl + 1);
-      if (!line.startsWith('data:')) continue;
+  let completed = false;
+  let reachedEof = false;
+  const parser = createParser({
+    onEvent({ data }) {
       let event;
-      try {
-        event = JSON.parse(line.slice(5).trim());
-      } catch {
-        continue;
-      }
+      try { event = JSON.parse(data); } catch { return; }
       if (event.type === 'delta') onDelta?.(event.text);
       else if (event.type === 'files') onFiles?.(event.files);
       else if (event.type === 'error') throw new Error(event.message || i18n.t('aiSearch.err'));
+      else if (event.type === 'done') completed = true;
+    },
+  });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) { reachedEof = true; break; }
+      parser.feed(decoder.decode(value, { stream: true }));
     }
+    parser.feed(decoder.decode());
+    // The local server always emits complete SSE events, including done.
+    if (!completed) throw new Error(i18n.t('aiSearch.err'));
+  } finally {
+    if (!reachedEof) await reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }
 
