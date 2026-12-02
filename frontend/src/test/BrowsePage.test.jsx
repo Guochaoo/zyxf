@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, createEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, createEvent, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { setToken } from '../ui.js';
 
@@ -155,11 +155,64 @@ describe('BrowsePage', () => {
     await screen.findByText('物理.pdf');
     expect(listFolderMock).toHaveBeenLastCalledWith(0, 'manual', 'asc', expect.anything());
 
-    fireEvent.click(screen.getByRole('button', { name: /名称/ }));
+    fireEvent.click(screen.getByRole('button', { name: '名称' }));
     await waitFor(() => expect(listFolderMock).toHaveBeenLastCalledWith(0, 'name', 'asc', expect.anything()));
 
-    fireEvent.click(screen.getByRole('button', { name: /名称/ }));
+    fireEvent.click(screen.getByRole('button', { name: '名称' }));
     await waitFor(() => expect(listFolderMock).toHaveBeenLastCalledWith(0, 'name', 'desc', expect.anything()));
+  });
+
+  test('表头与工具栏共享排序，支持所有列与返回默认', async () => {
+    renderPage();
+    await screen.findByText('物理.pdf');
+    for (const [label, field] of [['名称', 'name'], ['大小', 'size'], ['修改时间', 'created_at']]) {
+      fireEvent.click(screen.getByRole('button', { name: `按${label}排序（未选中）` }));
+      await waitFor(() => expect(listFolderMock).toHaveBeenLastCalledWith(0, field, 'asc', expect.anything()));
+      const asc = await screen.findByRole('button', { name: `按${label}排序（升序）` });
+      expect(asc).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(asc);
+      await waitFor(() => expect(listFolderMock).toHaveBeenLastCalledWith(0, field, 'desc', expect.anything()));
+      expect(await screen.findByRole('button', { name: `按${label}排序（降序）` })).toHaveAttribute('aria-pressed', 'true');
+    }
+    fireEvent.click(screen.getByRole('button', { name: '默认' }));
+    await waitFor(() => expect(listFolderMock).toHaveBeenLastCalledWith(0, 'manual', 'asc', expect.anything()));
+    expect(await screen.findByRole('button', { name: '按名称排序（未选中）' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('未缓存排序加载期间及完成后保留同一表头按钮和焦点', async () => {
+    renderPage();
+    await screen.findByText('物理.pdf');
+    const button = screen.getByRole('button', { name: '按大小排序（未选中）' });
+    let resolveSort;
+    listFolderMock.mockImplementationOnce(() => new Promise((resolve) => { resolveSort = resolve; }));
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() => expect(resolveSort).toBeTypeOf('function'));
+    expect(rows()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: '按大小排序（升序）' })).toBe(button);
+    expect(button).toHaveFocus();
+
+    await act(async () => { resolveSort(MANUAL_PAYLOAD); });
+    await screen.findByText('物理.pdf');
+    expect(screen.getByRole('button', { name: '按大小排序（升序）' })).toBe(button);
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    await waitFor(() => expect(listFolderMock).toHaveBeenLastCalledWith(0, 'size', 'desc', expect.anything()));
+    expect(button).toHaveFocus();
+  });
+
+  test('排序请求失败后仍能从表头重新选择排序', async () => {
+    renderPage();
+    await screen.findByText('物理.pdf');
+    const button = screen.getByRole('button', { name: '按大小排序（未选中）' });
+    listFolderMock.mockRejectedValueOnce({ response: { data: { error: '排序请求失败' } } });
+    button.focus();
+    fireEvent.click(button);
+    expect(await screen.findByText('排序请求失败')).toBeInTheDocument();
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    await screen.findByText('物理.pdf');
+    expect(button).toHaveFocus();
   });
 
   test('访客看不到管理入口', async () => {

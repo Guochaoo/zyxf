@@ -2,7 +2,7 @@
 // 负责「当前文件夹 + 当前排序」这一次数据请求，以及刷新与排序切换；
 // 返回的 data 原样透传后端契约（manual 模式额外含合并视图 items，见 BUG-27）。
 // IMPROVE-54：请求去重/取消/缓存下沉到 data/resource.js——返回导航命中缓存
-// 即时呈现（后台静默 revalidate），排序切换仍整页 loading（不同 key）。
+// 即时呈现（后台静默 revalidate），未缓存排序切换仍加载列表内容（不同 key），表头由容器独立保留。
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listFolder } from '../../api.js';

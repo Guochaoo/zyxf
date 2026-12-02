@@ -5,7 +5,7 @@
 // 使拖拽经过无关行时它们整体跳过重渲染。
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, PenLine, Trash } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, PenLine, Trash } from 'lucide-react';
 import { BsGripVertical } from 'react-icons/bs';
 import FileIcon from '../../components/FileIcon.jsx';
 import GlideList from '../../components/GlideList.jsx';
@@ -59,16 +59,6 @@ export default function ItemList({
 
   return (
     <GlideList as="ul" highlightClassName="bg-hover">
-      <li className="rb-table-heading hidden sm:flex items-center gap-2 px-4 py-2 text-xs text-slate-500 bg-field">
-        {isAdmin && <span className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0" />}
-        <span className="flex-1 flex items-center gap-2 min-w-0">
-          <span className="w-5 h-5 shrink-0" />
-          <span>{t('browse.colName')}</span>
-        </span>
-        <span className="w-24 text-right">{t('browse.colSize')}</span>
-        <span className="w-28 text-right">{t('browse.colModified')}</span>
-        <span className={`${actionWidthClass} text-right`}>{t('browse.colAction')}</span>
-      </li>
       {ordered.map((item) => {
         const isFolder = item.type === 'folder';
         const isSelf = dragging?.type === item.type && dragging.id === item.id;
@@ -106,6 +96,43 @@ export default function ItemList({
         );
       })}
     </GlideList>
+  );
+}
+
+// 表头独立于请求结果挂载：换排序、加载、空目录或请求失败时均保留按钮焦点。
+export function ItemListHeader({ sort, order, onSort, isAdmin }) {
+  const { t } = useTranslation();
+  const actionWidthClass = isAdmin ? 'w-28' : 'w-16';
+  return (
+    <div className="rb-table-heading hidden sm:flex items-center gap-2 px-4 py-2 text-xs text-slate-500 bg-field">
+      {isAdmin && <span className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0" />}
+      <span className="flex-1 flex items-center gap-2 min-w-0">
+        <span className="w-5 h-5 shrink-0" />
+        <SortHeader field="name" label={t('browse.colName')} sort={sort} order={order} onSort={onSort} />
+      </span>
+      <span className="w-24 shrink-0 text-right"><SortHeader field="size" label={t('browse.colSize')} sort={sort} order={order} onSort={onSort} /></span>
+      <span className="w-28 shrink-0 text-right"><SortHeader field="created_at" label={t('browse.colModified')} sort={sort} order={order} onSort={onSort} /></span>
+      <span className={`${actionWidthClass} text-right`}>{t('browse.colAction')}</span>
+    </div>
+  );
+}
+
+// 表头与工具栏共用容器中的排序状态。
+function SortHeader({ field, label, sort, order, onSort }) {
+  const { t } = useTranslation();
+  const active = sort === field;
+  const Arrow = order === 'desc' ? ArrowDown : ArrowUp;
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      aria-label={t('browse.sortColumn', { column: label, direction: active ? t(order === 'desc' ? 'browse.sortDescending' : 'browse.sortAscending') : t('browse.sortInactive') })}
+      onClick={() => onSort(field)}
+      className="inline-flex max-w-full items-center gap-1 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+    >
+      <span>{label}</span>
+      {active && <Arrow aria-hidden="true" className="size-3 shrink-0" />}
+    </button>
   );
 }
 
