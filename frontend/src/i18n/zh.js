@@ -141,6 +141,8 @@ const zh = {
     heatmapLegendLow: '少',
     heatmapLegendHigh: '多',
     vsYesterday: 'vs 昨日',
+    bothZero: '今日与昨日均为 0',
+    noComparisonBase: '昨日为 0，暂无可比基数',
     // 热力图月份轴：按下标取用（1 月 = 下标 0），避免各处自行拼「N月」。
     monthShort: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
   },

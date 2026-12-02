@@ -23,9 +23,13 @@ import { Card, CardHeader, Empty } from './Dashboard/primitives.jsx';
 const toPoints = (rows, key) =>
   densifyBySpline(rows.map((d) => ({ time: d.ts / 1000, value: d[key], date: d.date })));
 
-/* week-over-week percent change */
-const pctChange = (cur, prev) =>
-  prev > 0 ? ((cur - prev) / prev) * 100 : cur > 0 ? 100 : 0;
+/* Relative change is undefined when yesterday's count is zero. */
+export const pctChange = (cur, prev) =>
+  prev > 0 ? ((cur - prev) / prev) * 100 : null;
+
+const comparisonText = (t, cur, prev) => prev > 0
+  ? t('dashboard.vsYesterday')
+  : cur === 0 ? t('dashboard.bothZero') : t('dashboard.noComparisonBase');
 
 /* allocation segment palette — all solid so the white icon badges stay
    readable on every segment (orange → accent → green → red → violet → teal) */
@@ -175,7 +179,7 @@ export default function DashboardPage() {
         footer: t('dashboard.todayDl', { count: stats.today_downloads }),
         totalText: t('dashboard.totalDl', { count: stats.total_downloads ?? 0 }),
         delta: dlDod,
-        vsText: t('dashboard.vsYesterday'),
+        vsText: comparisonText(t, stats.today_downloads, stats.yesterday_downloads),
         formatValue: (v) => `${Math.round(v)} ${t('dashboard.times')}`,
         icon: <ArrowDown className="size-2" strokeWidth={3} />,
       },
@@ -187,7 +191,7 @@ export default function DashboardPage() {
         thresholdText: t('dashboard.peak', { count: insights.peakUp }),
         footer: t('dashboard.todayUp', { count: insights.todayUp }),
         delta: insights.dodUp,
-        vsText: t('dashboard.vsYesterday'),
+        vsText: comparisonText(t, insights.todayUp, stats.series?.at(-2)?.uploads ?? 0),
         formatValue: (v) => `${Math.round(v)} ${t('dashboard.times')}`,
         icon: <ArrowUp className="size-2" strokeWidth={3} />,
       },

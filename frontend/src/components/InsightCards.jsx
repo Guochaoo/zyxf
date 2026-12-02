@@ -200,7 +200,11 @@ export function AnomalyCard({ title, metrics, className = '' }) {
         <span className="text-[17px] font-semibold tracking-[-0.01em] text-ink tabular-nums">
           {m.footer}
         </span>
-        <SubLabel tone={m.delta >= 0 ? 'green' : 'red'}>{formatPercent(m.delta)}</SubLabel>
+        {m.delta == null ? (
+          <span className="text-[11.5px] text-ink-3">—</span>
+        ) : (
+          <SubLabel tone={m.delta >= 0 ? 'green' : 'red'}>{formatPercent(m.delta)}</SubLabel>
+        )}
         <span className="text-[11px] text-ink-3">{m.vsText}</span>
         {/* 累计值只在提供该口径的指标上出现（上传没有可靠的累计口径），靠 ml-auto 贴右 */}
         {m.totalText && (

@@ -139,6 +139,8 @@ const en = {
     heatmapLegendLow: 'Less',
     heatmapLegendHigh: 'More',
     vsYesterday: 'vs yesterday',
+    bothZero: 'Both today and yesterday: 0',
+    noComparisonBase: 'Yesterday: 0; no comparison baseline',
     // 热力图月份轴：按下标取用（Jan = index 0），替代原 '9m'（易误读为 9 months）。
     monthShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   },
