@@ -5,7 +5,7 @@
 // 使拖拽经过无关行时它们整体跳过重渲染。
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, PenLine, Trash } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, PenLine, Trash } from 'lucide-react';
 import { BsGripVertical } from 'react-icons/bs';
 import FileIcon from '../../components/FileIcon.jsx';
 import GlideList from '../../components/GlideList.jsx';
@@ -14,6 +14,9 @@ import { RowAction } from './primitives.jsx';
 
 export default function ItemList({
   data,
+  sort,
+  order,
+  onSort,
   isAdmin,
   dragging,
   dropZone,
@@ -63,10 +66,10 @@ export default function ItemList({
         {isAdmin && <span className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0" />}
         <span className="flex-1 flex items-center gap-2 min-w-0">
           <span className="w-5 h-5 shrink-0" />
-          <span>{t('browse.colName')}</span>
+          <SortHeader field="name" label={t('browse.colName')} sort={sort} order={order} onSort={onSort} />
         </span>
-        <span className="w-24 text-right">{t('browse.colSize')}</span>
-        <span className="w-28 text-right">{t('browse.colModified')}</span>
+        <span className="w-24 shrink-0 text-right"><SortHeader field="size" label={t('browse.colSize')} sort={sort} order={order} onSort={onSort} /></span>
+        <span className="w-28 shrink-0 text-right"><SortHeader field="created_at" label={t('browse.colModified')} sort={sort} order={order} onSort={onSort} /></span>
         <span className={`${actionWidthClass} text-right`}>{t('browse.colAction')}</span>
       </li>
       {ordered.map((item) => {
@@ -106,6 +109,25 @@ export default function ItemList({
         );
       })}
     </GlideList>
+  );
+}
+
+// 表头与工具栏共用容器中的排序状态。
+function SortHeader({ field, label, sort, order, onSort }) {
+  const { t } = useTranslation();
+  const active = sort === field;
+  const Arrow = order === 'desc' ? ArrowDown : ArrowUp;
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      aria-label={t('browse.sortColumn', { column: label, direction: active ? t(order === 'desc' ? 'browse.sortDescending' : 'browse.sortAscending') : t('browse.sortInactive') })}
+      onClick={() => onSort(field)}
+      className="inline-flex max-w-full items-center gap-1 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+    >
+      <span>{label}</span>
+      {active && <Arrow aria-hidden="true" className="size-3 shrink-0" />}
+    </button>
   );
 }
 

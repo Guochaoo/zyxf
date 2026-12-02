@@ -168,7 +168,7 @@
 - **图表舞台**：`.insight-chart-stage` + `.insight-chart-cursor`（1px 竖线）+ `.insight-chart-tooltip`（圆角 10px、11px 文字、`min-width: 132px`、双层投影）；liveline 自带的悬浮气泡被 CSS 隐藏，只用自绘提示
 
 ### 文件列表（资料库中列）
-- **表头行**：`bg-field`（#efefef）灰底、12px、文字被 `.rb-table-heading` 强制为 `var(--ink)`；窄屏隐藏（`hidden sm:flex`）
+- **表头行**：`bg-field`（#efefef）灰底、12px、文字被 `.rb-table-heading` 强制为 `var(--ink)`；窄屏隐藏（`hidden sm:flex`）；名称、大小、修改时间为可聚焦的排序按钮，显示当前排序方向，与工具栏共用排序状态，窄屏仍使用工具栏
 - **行**：`px-3 sm:px-4 py-3 sm:py-2.5`，hover 由 **GlideList 滑动高亮条**表达，色值 `bg-hover` = rgba(23,23,23,.05)；**没有分隔线**，也没有描边
 - **行反馈**：按下 `active:scale-[0.98]`（**按在行内操作按钮上时不缩放**，原因见下条）；键盘焦点 `focus-visible:ring-2 ring-inset ring-ink/30`
 - **日期 / 元信息**：12px `slate-400`（#808080）

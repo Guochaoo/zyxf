@@ -276,6 +276,9 @@ export default function BrowsePage() {
         ) : (
           <ItemList
             data={data}
+            sort={sort}
+            order={order}
+            onSort={toggleSort}
             isAdmin={isAdmin}
             dragging={dragging}
             dropZone={dropZone}
