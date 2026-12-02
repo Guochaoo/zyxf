@@ -14,9 +14,6 @@ import { RowAction } from './primitives.jsx';
 
 export default function ItemList({
   data,
-  sort,
-  order,
-  onSort,
   isAdmin,
   dragging,
   dropZone,
@@ -62,16 +59,6 @@ export default function ItemList({
 
   return (
     <GlideList as="ul" highlightClassName="bg-hover">
-      <li className="rb-table-heading hidden sm:flex items-center gap-2 px-4 py-2 text-xs text-slate-500 bg-field">
-        {isAdmin && <span className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0" />}
-        <span className="flex-1 flex items-center gap-2 min-w-0">
-          <span className="w-5 h-5 shrink-0" />
-          <SortHeader field="name" label={t('browse.colName')} sort={sort} order={order} onSort={onSort} />
-        </span>
-        <span className="w-24 shrink-0 text-right"><SortHeader field="size" label={t('browse.colSize')} sort={sort} order={order} onSort={onSort} /></span>
-        <span className="w-28 shrink-0 text-right"><SortHeader field="created_at" label={t('browse.colModified')} sort={sort} order={order} onSort={onSort} /></span>
-        <span className={`${actionWidthClass} text-right`}>{t('browse.colAction')}</span>
-      </li>
       {ordered.map((item) => {
         const isFolder = item.type === 'folder';
         const isSelf = dragging?.type === item.type && dragging.id === item.id;
@@ -109,6 +96,24 @@ export default function ItemList({
         );
       })}
     </GlideList>
+  );
+}
+
+// 表头独立于请求结果挂载：换排序、加载、空目录或请求失败时均保留按钮焦点。
+export function ItemListHeader({ sort, order, onSort, isAdmin }) {
+  const { t } = useTranslation();
+  const actionWidthClass = isAdmin ? 'w-28' : 'w-16';
+  return (
+    <div className="rb-table-heading hidden sm:flex items-center gap-2 px-4 py-2 text-xs text-slate-500 bg-field">
+      {isAdmin && <span className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0" />}
+      <span className="flex-1 flex items-center gap-2 min-w-0">
+        <span className="w-5 h-5 shrink-0" />
+        <SortHeader field="name" label={t('browse.colName')} sort={sort} order={order} onSort={onSort} />
+      </span>
+      <span className="w-24 shrink-0 text-right"><SortHeader field="size" label={t('browse.colSize')} sort={sort} order={order} onSort={onSort} /></span>
+      <span className="w-28 shrink-0 text-right"><SortHeader field="created_at" label={t('browse.colModified')} sort={sort} order={order} onSort={onSort} /></span>
+      <span className={`${actionWidthClass} text-right`}>{t('browse.colAction')}</span>
+    </div>
   );
 }
 

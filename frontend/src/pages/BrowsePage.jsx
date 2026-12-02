@@ -26,7 +26,7 @@ import { downloadAndAlert, errMsg, notifyFoldersChanged } from '../utils.js';
 import { useFolderContents } from './Browse/useFolderContents.js';
 import { useItemDragDrop } from './Browse/useItemDragDrop.js';
 import { useOssSync } from './Browse/useOssSync.js';
-import ItemList from './Browse/ItemList.jsx';
+import ItemList, { ItemListHeader } from './Browse/ItemList.jsx';
 import RenameDialog from './Browse/RenameDialog.jsx';
 import SortControl from './Browse/SortControl.jsx';
 import { FloatingPill, ToolbarIconButton } from './Browse/primitives.jsx';
@@ -267,6 +267,7 @@ export default function BrowsePage() {
           graph renders in the App right column only on browse routes at the
           lg breakpoint (isBrowse && isLg); it is never inline below the list. */}
       <div className="bg-surface rounded-[14px] overflow-hidden">
+        <ItemListHeader sort={sort} order={order} onSort={toggleSort} isAdmin={isAdmin} />
         {loading ? (
           <div className="py-16 flex items-center justify-center text-slate-400">
             <Loader2 className="w-5 h-5 animate-spin mr-2 text-slate-400" /> {t('common.loading')}
@@ -276,9 +277,6 @@ export default function BrowsePage() {
         ) : (
           <ItemList
             data={data}
-            sort={sort}
-            order={order}
-            onSort={toggleSort}
             isAdmin={isAdmin}
             dragging={dragging}
             dropZone={dropZone}
