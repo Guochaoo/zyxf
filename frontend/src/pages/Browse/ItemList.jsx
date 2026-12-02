@@ -241,7 +241,7 @@ const Row = memo(function Row({
       )}
       <span className="flex-1 flex items-center gap-2 min-w-0">
         <FileIcon type={item.type} ext={item.ext} />
-        <span className="min-w-0 truncate">{item.name}</span>
+        <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]" title={item.name}>{item.name}</span>
       </span>
       <span className="hidden sm:flex w-24 justify-end">
         {SizeChip(item.size, tone)}
