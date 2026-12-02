@@ -133,6 +133,19 @@ describe('BrowsePage', () => {
     ]);
   });
 
+  test('长文件名保留完整文字并允许换行，不影响点击预览', async () => {
+    const name = '高等数学期末考试复习资料及答案'.repeat(8) + '.pdf';
+    const file = { ...MANUAL_PAYLOAD.files[0], name };
+    listFolderMock.mockResolvedValue({ ...MANUAL_PAYLOAD, files: [file], items: [file] });
+    renderPage();
+    const label = await screen.findByText(name);
+    expect(label).toHaveAttribute('title', name);
+    expect(label.className).toContain('[overflow-wrap:anywhere]');
+    expect(label.className).not.toContain('truncate');
+    fireEvent.click(label);
+    expect(await screen.findByTestId('preview')).toBeInTheDocument();
+  });
+
   test('空文件夹显示空状态', async () => {
     listFolderMock.mockResolvedValue({
       folder: { id: 0, name: '首页', parent_id: null },
