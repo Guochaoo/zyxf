@@ -74,3 +74,20 @@ jobs:
           test -s dist/index.html
           test "$(find dist/assets -name '*.js' | wc -l)" -gt 0
           test "$(find dist/assets -name '*.css' | wc -l)" -gt 0
+
+  worker-test:
+    name: Worker tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      # worker/src/routes/{search,chat}.js 复用 backend/src/{searchMatch,llmProtocols}.js，
+      # Node ESM 解析 pinyin-pro 需在 backend/node_modules 下可见。
+      - run: npm --prefix backend ci --omit=dev --no-audit --no-fund
+      - run: npm --prefix worker ci --no-audit --no-fund
+      - run: npm --prefix worker audit --omit=dev --audit-level=high
+      - run: npm --prefix worker test

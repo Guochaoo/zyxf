@@ -4,7 +4,7 @@ import { Router } from 'express';
 import path from 'node:path';
 import { db, prepareOnce } from '../db.js';
 import { requireAdmin } from '../auth.js';
-import { buildPostPolicy, deleteOssObjectIfExists, fileUrl } from '../oss.js';
+import { buildUploadTarget, deleteOssObjectIfExists, fileUrl } from '../storage.js';
 import { purgeFileKeys } from '../esaPurge.js';
 import { mimeOf } from '../mime.js';
 import { isUniqueError, folderExists, nextSortOrder } from '../dbHelpers.js';
@@ -48,14 +48,14 @@ function getFileOr404(req, res) {
   return file;
 }
 
-// Step 1: ask backend for a signed upload policy
-router.post('/upload-url', requireAdmin, (req, res) => {
+// Step 1: ask backend for a direct-upload target (OSS PostObject policy / R2 presigned PUT)
+router.post('/upload-url', requireAdmin, wrapAsync(async (req, res) => {
   const { filename, folder_id } = req.body || {};
   const v = validateUploadInput(filename, folder_id);
   if (v.error) return res.status(v.status || 400).json({ error: v.error });
   const key = objectKeyForFile(db, v.pid, v.trimmed);
-  res.json({ ...buildPostPolicy({ key }), ext: `.${v.ext}` });
-});
+  res.json({ ...(await buildUploadTarget({ key })), ext: `.${v.ext}` });
+}));
 
 // Step 2: after the browser uploads to OSS, register metadata
 router.post('/', requireAdmin, wrapAsync(async (req, res) => {

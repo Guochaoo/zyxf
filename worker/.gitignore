@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+.dev.vars
+*.sql.gz
+*.b64
+data-import.sql
+prod-export.sql
+!schema.sql

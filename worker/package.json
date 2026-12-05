@@ -1,0 +1,28 @@
+{
+  "name": "zyxf-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "node --test test/worker.test.js",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "migrate:local": "wrangler d1 execute DB --local --file=schema.sql",
+    "migrate:remote": "wrangler d1 execute DB --remote --file=schema.sql",
+    "export:data": "node scripts/export-sqlite.mjs ../backend/data.db data-import.sql"
+  },
+  "dependencies": {
+    "aws4fetch": "^1.0.20",
+    "bcryptjs": "^3.0.3",
+    "hono": "^4.6.14",
+    "pinyin-pro": "^3.29.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.1"
+  },
+  "allowScripts": {
+    "workerd@1.20261127.1": true,
+    "esbuild@0.28.2": true
+  }
+}

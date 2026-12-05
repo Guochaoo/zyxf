@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import path from 'node:path';
 import { db, transaction } from '../db.js';
-import { listOssObjects } from '../oss.js';
+import { listOssObjects } from '../storage.js';
 import { buildFolderIndex, makeSortOrderCursor } from '../dbHelpers.js';
 import { tieredLimiter } from '../limiter.js';
 import { cleanObjectSegment, ossPrefix, placeholderKeyForFolderFromMap } from '../storagePath.js';

@@ -2,7 +2,8 @@ import axios from 'axios';
 import { getToken, clearToken } from './ui.js';
 import i18n from './i18n/index.js';
 
-const api = axios.create({ baseURL: '/api' });
+export const API_BASE = (import.meta.env?.VITE_API_BASE || '/api').replace(/\/+$/, '');
+const api = axios.create({ baseURL: API_BASE });
 
 api.interceptors.request.use((config) => {
   const token = getToken();
@@ -51,7 +52,7 @@ export async function getChatStatus() {
  */
 export async function chatStream(messages, { onDelta, onFiles, signal, llm } = {}) {
   const token = getToken();
-  const res = await fetch('/api/chat', {
+  const res = await fetch(`${API_BASE}/chat`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -202,26 +203,36 @@ export async function search(q, { signal } = {}) {
   return data;
 }
 
-// Direct-to-OSS upload using a presigned PostObject policy.
+// Direct-to-storage upload. Two shapes, decided by the backend's upload target:
+// - OSS: PostObject policy (multipart POST to `host`)
+// - R2:  presigned PUT (`method === 'PUT'`) with the raw body
 export async function uploadFile({ file, folderId, onProgress }) {
   const { data: policy } = await api.post('/files/upload-url', {
     filename: file.name,
     folder_id: folderId || null,
   });
 
-  const form = new FormData();
-  form.append('key', policy.key);
-  form.append('policy', policy.policy);
-  form.append('OSSAccessKeyId', policy.OSSAccessKeyId);
-  form.append('success_action_status', policy.success_action_status);
-  form.append('signature', policy.signature);
-  form.append('file', file);
+  const reportProgress = (e) => {
+    if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
+  };
 
-  await axios.post(policy.host, form, {
-    onUploadProgress: (e) => {
-      if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
-    },
-  });
+  if (policy.method === 'PUT') {
+    // R2：签名只覆盖 host，Content-Type 不参与签名，可以按文件真实类型发。
+    await axios.put(policy.url, file, {
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      onUploadProgress: reportProgress,
+    });
+  } else {
+    const form = new FormData();
+    form.append('key', policy.key);
+    form.append('policy', policy.policy);
+    form.append('OSSAccessKeyId', policy.OSSAccessKeyId);
+    form.append('success_action_status', policy.success_action_status);
+    form.append('signature', policy.signature);
+    form.append('file', file);
+
+    await axios.post(policy.host, form, { onUploadProgress: reportProgress });
+  }
 
   try {
     const { data } = await api.post('/files', {

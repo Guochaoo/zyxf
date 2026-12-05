@@ -9,7 +9,7 @@
 - **资料管理**：文件夹任意嵌套；按名称、大小、时间排序，升降序可切换；拖拽 / 点击上传（前端直传 OSS）；后端提供面包屑数据（前端当前未在 UI 展示）
 - **智能搜索**：名称子串、汉字缩写（搜「高数」命中「高等数学」）、拼音全拼与首字母（`gaoshu` / `gdsx`）、所在文件夹路径命中；名称命中排在路径命中之前，结果标注所属文件夹
 - **AI 搜索**（可选）：搜索候选框顶部常驻「AI 搜索更多结果」入口，点一下即用当前关键词做一次 AI 检索——LLM 按需调用智能检索，命中的资料以可点击条目列在卡片里（跳转 / 预览），**不展示 LLM 正文**（只有一句固定说明）；查找中卡片四周为彩虹流光泛光。支持三种上游协议（OpenAI Chat Completions / OpenAI Responses / Anthropic Messages），浏览器端配置或服务器端 env 配置均可；游客限流、管理员豁免
-- **在线查看**：PDF 在浮层内用浏览器自带阅读器打开，TXT 按纯文本渲染（UTF-8 / GB18030 自动识别，超长文本截断并引导下载）；Word / PPT / Excel / 压缩包仍提示下载。实现走浏览器原生能力，不依赖任何按次计费的预览服务（原先的阿里云 IMM WebOffice 已下线）
+- **全格式在线查看**：PDF 在浮层内用浏览器自带阅读器打开；代码 / 纯文本 / Markdown（支持 C/C++、Python、Java、JS/TS、SQL、TeX、YAML 等 30+ 种格式）按纯文本优雅渲染；图片类（PNG、JPG、WebP、GIF、SVG 等）支持缩放、旋转、拖拽平移；音视频（MP4、WebM、MP3、WAV、OGG 等）支持浏览器原生流式播放；Office 文档（Word / PPT / Excel）通过微软官方 Office Web Viewer 在线免下载预览；压缩包及二进制可执行文件提示安全下载。全套实现零按次计费成本，无商业预览服务依赖
 - **下载**：点列表条目打开浮层，一键下载原文件
 - **知识图谱**：按目录连接关系的力导向图，点击节点跳转到对应文件夹或打开文件浮层，支持全库视图与当前文件夹邻域放大
 - **统计面板**（`/dashboard`）：近一年 GitHub 式下载热力图、文件类型分布、下载 / 占用排行、今日上传下载动态与累计下载量
@@ -26,9 +26,9 @@
 | 后端 | Node.js ≥ 24.15 · Express 5 · node:sqlite | SQLite 为 Node 24 内置模块（WAL 模式），无原生编译依赖；24.15 是测试用的 `mock.module({ exports })` 的下界 |
 | 后端安全 | jsonwebtoken（JWT）· bcryptjs · helmet · express-rate-limit | 生产启动时强校验 `JWT_SECRET` / `ADMIN_PASSWORD` / `CORS_ORIGIN` |
 | 搜索辅助 | pinyin-pro | 拼音全拼 / 首字母 / 汉字缩写匹配 |
-| 云服务（阿里云） | OSS · DirectMail | 文件前端直传 OSS（后端仅签名）；注册验证码邮件 |
-| AI（可选） | OpenAI `/chat/completions` · OpenAI `/responses` · Anthropic `/messages` | 三种上游协议，均支持 SSE 流式 + 工具调用 |
-| 部署 | systemd · nginx · certbot（ZeroSSL） | 前端在 GitHub Actions 上构建，服务器只跑后端 + 托管产物；nginx 反代 `/api`（见 [docs/DEPLOY.md](docs/DEPLOY.md)） |
+| 云服务 | Cloudflare Workers · D1 · R2 · Workers AI · 阿里云 DirectMail | 边缘一体化部署（Workers Static Assets + Hono + D1 + R2），注册验证码走阿里云 DirectMail（本地/自建部署亦兼容 Node + SQLite + OSS，见 `backend/`） |
+| AI | Cloudflare Workers AI（`@cf/zai-org/glm-4.7-flash`） | 免 API Key 原生绑定，支持工具调用与 SSE 流式检索；亦支持前端自带 Key（OpenAI / Responses / Anthropic 协议） |
+| 部署 | Cloudflare Workers（生产） / systemd + nginx（自建） | 生产环境运行于 Cloudflare（见 [worker/README.md](worker/README.md)）；原阿里云轻量服务器部署指南保留于 [docs/DEPLOY.md](docs/DEPLOY.md) |
 
 ## 快速开始
 

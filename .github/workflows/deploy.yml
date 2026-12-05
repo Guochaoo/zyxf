@@ -1,10 +1,8 @@
 name: Deploy to Server
 
+# 2026-12 起主站 zyxf.top 已迁至 Cloudflare Workers（见 worker/README.md），
+# 不再在 push 到 main 时自动部署到阿里云轻量服务器；仅保留手动触发以备冷回滚。
 on:
-  push:
-    branches: [main]
-  # 手工重跑：只改了服务器状态（或想复跑一次部署）时不必再制造一个提交。
-  # 手工触发时判定不出「动了哪些文件」，按最保守的「前端要重建」处理。
   workflow_dispatch:
 
 # 同一次生产部署串行化：两次 push 挨得近时两个 job 会并发在同一台服务器上执行

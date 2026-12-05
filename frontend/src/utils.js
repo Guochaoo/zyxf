@@ -72,13 +72,49 @@ export function isLargeFile(size) {
 }
 
 // 能在浏览器里直接看、不必下载的类型。
-//   pdf  → 内嵌签名 URL，用浏览器自带阅读器
-//   text → 取到本地按纯文本渲染（编码与截断在 TextViewer 里处理）
-// 其余（Office / 压缩包 / 未知）仍走下载提示；Office 若要在线看需服务端转 PDF。
+//   pdf    → 浏览器自带 PDF 阅读器
+//   text   → 纯文本 / 代码 / Markdown 渲染
+//   image  → 图片自适应缩放查看
+//   audio  → 原生音频播放器
+//   video  → 原生视频播放器
+//   office → 微软官方 Office Web Viewer
+//   none   → 压缩包或二进制可执行文件，提示下载
 export function getPreviewMode(ext) {
   const e = normalizeExt(ext);
+  if (!e) return 'none';
   if (e === 'pdf') return 'pdf';
-  if (e === 'txt') return 'text';
+
+  // 纯文本、代码、配置与 Markdown
+  if ([
+    'txt', 'md', 'markdown',
+    'c', 'cpp', 'cc', 'cxx', 'h', 'hpp',
+    'py', 'java', 'js', 'jsx', 'ts', 'tsx',
+    'json', 'yaml', 'yml', 'xml', 'html', 'css', 'scss', 'less',
+    'sql', 'sh', 'bash', 'bat', 'cmd', 'tex', 'log', 'ini', 'conf', 'env', 'toml'
+  ].includes(e)) {
+    return 'text';
+  }
+
+  // 图片类
+  if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp', 'ico'].includes(e)) {
+    return 'image';
+  }
+
+  // 音频类
+  if (['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac'].includes(e)) {
+    return 'audio';
+  }
+
+  // 视频类
+  if (['mp4', 'webm', 'ogv', 'mov'].includes(e)) {
+    return 'video';
+  }
+
+  // 微软 Office 类
+  if (['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'].includes(e)) {
+    return 'office';
+  }
+
   return 'none';
 }
 

@@ -1,5 +1,7 @@
 # 部署到阿里云轻量应用服务器（systemd + nginx）
 
+> **⚠️ 架构更新（2026-12）**：`zyxf.top` 主站与 `www.zyxf.top` 现已迁移至 **Cloudflare 一体化架构**（Workers Static Assets + Hono + D1 + R2 + Workers AI，详见 [worker/README.md](../worker/README.md)），阿里云轻量服务器上的 `zyxf.service` 与 `zyxf-backup.timer` 已停用，`.github/workflows/deploy.yml` 已改为仅手动触发；目前仅保留阿里云 DirectMail（注册发验证码）及 `dzhz.zyxf.top`（`oss://xjtu-toolbox-dzhz`）等过渡资源。下文保留原阿里云部署记录作为冷回滚与历史参考。
+
 > 后端用 **systemd** 托管（`deploy/zyxf.service`），前端构建产物由 **nginx** 托管并反代 `/api`，HTTPS 用 **ZeroSSL**（certbot + nginx 插件，HTTP-01，见第 5 节）。
 > 服务器上**没有面板**：nginx、Node 24、certbot 全部是系统级安装（2026-09-12 起宝塔已彻底卸载）。
 >
@@ -211,7 +213,7 @@ sudo -u www test -w /opt/zyxf/backend && echo "backend writable" || echo "not wr
 sudo -u www node -e "const{DatabaseSync}=require('node:sqlite');new DatabaseSync('/opt/zyxf/backend/data.db').exec('PRAGMA journal_mode=WAL');console.log('db open ok')"
 ```
 
-> ⚠️ `.env` 含密钥，属主交给 `www` 后建议 `chmod 600 /opt/zyxf/.env`（`www` 能读即可）。
+> ⚠️ `.env` 含密钥，属主交给 `www` 后建议 `chown www:www /opt/zyxf/.env && chmod 600`（`www` 能读即可）。**漏了 chown 只改权限**的典型症状是启动报 `Missing env: OSS_BUCKET`——变量明明写在文件里，实际是 `www` 读不到文件；2026-11-23 用 root 重写 `.env` 时踩过一次（部署因此失败并自动回滚）。
 > ⚠️ 之后每次用 root 上传/解压代码（尤其 `tar` 带 `--same-owner` 或覆盖 `backend/`）都要**重跑第 2 步**，否则属主被改回 root，故障会在下次重启时复现。
 
 ### 2.2 OSS 凭证：单独一个 RAM 用户 + 最小权限策略
@@ -795,17 +797,24 @@ curl -sI https://zyxf.top/dzhz | grep -i location                              #
 
 为什么不再「服务器自己探自己」：2026-11-22 上线的自建探针（`zyxf-probe.timer` + `backend/scripts/status-probe.mjs`）跑在**被监控的那台机器**上——整机宕机时它一起停，只能靠心跳 + FlashDuty 无事件检测兜底（最长 15 分钟才发现），而且它测的是「服务器能不能访问自己」，看不到用户侧可达性。UptimeRobot 从境外探测节点发起请求，机器全挂也照测，自带状态页与邮件告警。自建探针与 FlashDuty 状态页联动已于 2026-11-23 拆除（服务器上执行了 `systemctl disable --now zyxf-probe.timer`，脚本与 systemd 单元从仓库删除，需要时翻 git 历史）。
 
-监控项（tag `zyxf`，告警发到 2066803627@qq.com，间隔 300 s / 超时 15 s / 勾选 `checkSSLErrors`）：
+监控项（tag `zyxf`，告警发到 2066803627@qq.com，间隔 300 s / 超时 15 s / 勾选 `checkSSLErrors` / 告警阈值 `threshold: 1` 分钟）：
 
 | 名称 | 类型 | 目标 | 判定 |
 |---|---|---|---|
-| ZYXF 主站 | HTTP HEAD | `https://zyxf.top` | 2xx/3xx |
-| ZYXF API | Keyword | `https://zyxf.top/api/health` | 正文含 `"ok":true` |
-| ZYXF 资料下载（OSS） | HTTP HEAD | `https://oss.zyxf.top/zyxf/ACM/DP.pptx` | 2xx/3xx |
-| 岱宗盒子（dzhz） | HTTP HEAD | `https://dzhz.zyxf.top/` | 2xx/3xx |
-| App 更新清单 | Keyword | `https://dzhz.zyxf.top/xjtu-toolbox/stable.json` | 正文含 `"versionName"` |
+| 仲英学辅页面 | Keyword GET | `https://zyxf.top/` | 正文含 `id="root"` |
+| 仲英学辅API服务 | Keyword GET | `https://zyxf.top/api/health` | 正文含 `"ok":true` |
+| 仲英学辅资料下载服务 | HTTP HEAD | `https://oss.zyxf.top/zyxf/ACM/DP.pptx` | 2xx/3xx |
+| 岱宗盒子网页 | Keyword GET | `https://dzhz.zyxf.top/` | 正文含 `id="root"` |
+| 岱宗盒子更新服务 | Keyword GET | `https://dzhz.zyxf.top/xjtu-toolbox/stable.json` | 正文含 `"versionName"` |
+| 岱宗盒子下载服务 | HTTP HEAD | `https://dzhz.zyxf.top/xjtu-toolbox/apk/latest/app-release.apk` | 2xx/3xx |
 
-状态页按「状态优先」排序（`StatusUpDownPaused`），5 个监控项与上表一一对应；改监控项或状态页 URL 时，同步改 `frontend/src/App.jsx` 的 `STATUS_URL` 与 `frontend/src/test/App.test.jsx` 里的断言。
+状态页按「状态优先」排序（`StatusUpDownPaused`），6 个监控项与上表一一对应；改监控项或状态页 URL 时，同步改 `frontend/src/App.jsx` 的 `STATUS_URL` 与 `frontend/src/test/App.test.jsx` 里的断言。
+
+三条取舍（2026-11-23 调整，都是实测过的决定）：
+
+- **页面两条用 Keyword 而不是 HEAD**：HEAD 只证明「有响应」，抓不到「200 但内容不是我们的首页」——回源打错主机、ESA 缓存串门、维护页返回 200 都属于这类。`id="root"` 是 `index.html` 里 React 的挂载点，构建产物必然带。但它**抓不到白屏**（chunk 丢失时 index.html 完好），那是无头浏览器的活。
+- **告警阈值 1 分钟**：探测点在北美，跨境偶发一次 15 s 超时很正常；阈值 0 会在第一次失败就发信。阈值只延迟**邮件**，DOWN 判定与状态页变红仍是即时的。
+- **下载服务那条永远用 HEAD**：`apk/latest/app-release.apk` 是 8.5 MB，HEAD 每次只取响应头（约 1.7 KB，每月 15 MB 量级）；一旦改成 GET 做内容校验，就是 8.5 MB × 288 次/天 ≈ **73 GB/月**，OSS 外网流出每月 20–35 元。`latest` 是稳定路径，发版换版本号不用改监控。
 
 用 agent 维护：本机 DSH 装了配置型 bundle `.dsh/plugins/mcp-uptimerobot`（包名 `@local/dsh-mcp-uptimerobot`），把官方远程 MCP `https://mcp.uptimerobot.com/mcp` 接进会话，工具名形如 `mcp__uptimerobot__create-monitor`。认证是 Bearer API Key，密钥存 `~/.dsh/.credentials.yaml` 的 `refs.UPTIMEROBOT_API_KEY`，bundle 的 patch 里只写 `${credential:UPTIMEROBOT_API_KEY}`（配合 `expandTemplates: true`，日志会脱敏）——**密钥不进仓库**（`.dsh/` 已被 `.gitignore` 忽略）。
 
@@ -813,8 +822,51 @@ curl -sI https://zyxf.top/dzhz | grep -i location                              #
 
 > 下载监控指向一个具体对象，**那个文件被删了就会误报**；换文件时在控制台把该监控项的 URL 改成新对象。
 >
+> 资料下载 / 更新清单 / APK 三条都依赖 OSS，OSS 全域故障时会**同时发 3 封邮件、状态页 3 个组件一起变红**——免费版没有监控组，无法折叠，接受这个噪音换「一眼看出是 OSS 挂了」。
+>
+> 这 6 条**都不覆盖写路径**：后端 RAM 的 AK 过期/策略误改会让上传全挂，而下载（走 ESA 的 STS）一切正常、监控全绿。要补这个盲区得给 `/api/health` 加 `?deep=1`（`SELECT 1 FROM folders LIMIT 1` + `oss:ListObjects` 探测；注意策略里已无 `oss:GetObject`，不能用 HeadObject），并要求结果缓存 ≥ 60 s，避免公开端点变成 OSS 调用放大器。
+>
 > 监控是外部服务，改这里不需要部署；只有站内菜单链接（`STATUS_URL`）属于前端改动，要发版才会变。
 
+#### 4.2.9 对象存储驱动：阿里云 OSS / Cloudflare R2（实验，2026-11-24）
+
+`STORAGE_DRIVER` 决定后端用哪套对象存储，业务代码不感知：
+
+| | `oss`（默认，现网） | `r2` |
+|---|---|---|
+| 浏览器直传 | **PostObject** 表单（后端签 policy + HMAC-SHA1） | **presigned PUT**（后端签 SigV4 URL，前端 `PUT` 原始字节） |
+| 下载 URL | ESA 下载域 + **私有同账号回源**（边缘用 STS） | `R2_PUBLIC_BASE`：r2.dev 开发域或绑定的自定义域名 |
+| 列目录 | `ListObjects`（marker 分页） | `ListObjectsV2`（continuation-token 分页） |
+| 删除后刷边缘缓存 | `PurgeCaches`（`esaPurge.js`） | 无对应能力——R2 侧要自己在 CF 里配缓存规则 |
+| 鉴权 | AK/SK（RAM 用户，最小权限） | R2 S3 兼容 token（只给目标桶读写） |
+| 出口流量费 | 外网流出按 GB 计费 | **免费** |
+
+代码位置：`backend/src/storage.js`（门面，按 `STORAGE_DRIVER` 分发）、`backend/src/storage/r2.js`（R2 驱动，`aws4fetch` 签 SigV4）、`backend/src/oss.js`（OSS 驱动）。
+
+```env
+STORAGE_DRIVER=r2
+R2_ACCOUNT_ID=<账号 ID>
+R2_BUCKET=<桶名>
+R2_ACCESS_KEY_ID=<R2 API Token 的 Access Key ID>
+R2_ACCESS_KEY_SECRET=<对应 Secret>
+R2_PUBLIC_BASE=https://pub-xxxx.r2.dev   # 或 https://r2.example.com
+```
+
+迁移步骤（按顺序，前两步不碰生产）：
+
+1. R2 建桶 → 开 **Public Development URL**（或绑定自定义域）→ 建 API Token（Object Read & Write，限定该桶）；
+2. 配 R2 桶的 **CORS**：`AllowedOrigins` 填站点源、`AllowedMethods` 至少 `GET,PUT,HEAD`、`AllowedHeaders` 含 `content-type`（presigned PUT 的预检会用到）；
+3. 本地 `STORAGE_DRIVER=r2` 起后端，跑一次上传 → 下载 → 改名 → 删除；
+4. 把 OSS 桶里的对象按同样的 key 灌进 R2（`rclone` 一次即可）；
+5. 线上切 `STORAGE_DRIVER=r2` 并重启；下载域名指向 `R2_PUBLIC_BASE`。
+
+回滚：把 `STORAGE_DRIVER` 改回 `oss` 并重启，代码不需要改——两套驱动并存。
+
+**R2 驱动目前没有等价物的三件事**（换过去要有心理准备）：
+
+- **没有 PostObject**：前端已改成按 `method === 'PUT'` 分支；如果以后要支持「表单直传 + 回调」，R2 给不了；
+- **没有边缘私有回源**：R2 的公开读就是真公开（或靠预签名 URL），少了一层「AK 泄露也读不走文件」的保护；
+- **没有对应 ESA 的缓存刷新**：删除/改名后旧 URL 仍可能被 CF 缓存住，得在 Cloudflare 侧配缓存规则或自己调 purge API。
 #### 线上踩过的坑（已固化在模板里，改配置时别弄丢）
 
 - **刷新任何前端路由都是 404**（`/folder/6`、`/dashboard`、`/about`、`/settings`）：缺 `location / { try_files $uri $uri/ /index.html; }`（BUG-97）。dist/ 里没有这些文件，必须交给 index.html 由前端路由接管。
