@@ -24,7 +24,7 @@ zyxf/
 │   └── test/
 ├── frontend/              # React 前端（Vite + TailwindCSS）
 │   ├── src/
-│   │   ├── pages/         # BrowsePage / DashboardPage / AuthPage（登录+注册） / AboutPage / DisclosurePage（公示栏） / DzhzPage（岱宗盒子） / DzhzLegalPage（/dzhz/legal 用户协议与隐私政策） / DzhzLicensePage（/dzhz/license 开源协议）
+│   │   ├── pages/         # BrowsePage / DashboardPage / AuthPage（登录） / AboutPage / DisclosurePage（公示栏）
 │   │   │                  #   页面级子模块：pages/Browse/、pages/Dashboard/（容器 + 数据 hook + 纯展示件）、
 │   │   │                  #   pages/Disclosure/（公示页结构性数据 + 投稿邮箱，展示文案在 i18n 的 disclosure 段）、
 │   │   │                  #   pages/Dzhz/（deepseek.com/harness 的临时 1:1 复刻：content.html + base.css + Hero 着色器/滚动脚本）
@@ -88,9 +88,10 @@ cd frontend && npm install && npm run dev
 ### 2.2 开发中
 - **提交频率由 agent 自行判断**：既不要在很长一段时间不 commit（避免改动大量积压、难以 review），也不要每个小改动都 commit（避免碎片化）。以「一个逻辑完整、可独立 review 的增量」为粒度做一次 commit。
 
-### 2.3 提交与合并
+### 2.3 提交、合并与自动部署
 - 完成改动后：提交到本地 `dev` → **push 到远程 `dev`**。
 - 仅当人类明确要求时，才从 `dev` 提交 PR 到 **`main`**，审核后合并进生产分支。
+- **线上部署一律由远程仓库推送触发 Cloudflare Workers Builds 自动完成**：对于修改的代码必须先提交并推送到远程仓库，由 Cloudflare 自动构建发布，**严禁未推送代码就直接在本地执行 `wrangler deploy` 手动上线**（避免线上运行版本与仓库脱节）。
 
 ### 2.4 外网访问与代理
 - 访问 GitHub（push / pull）、npm registry、外网 API 等出现**连接超时 / 连接被重置**时，先判断是否为网络可达性问题（如 `curl -sI https://github.com` 超时），再尝试走本地代理，而不是反复重试或直接判定失败。

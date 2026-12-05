@@ -16,7 +16,6 @@ vi.mock('../api.js', () => ({
   default: { get: (...a) => apiGetMock(...a), post: vi.fn() },
   TOKEN_KEY: 'zyxf_token',
   login: vi.fn(),
-  register: vi.fn(),
   listFolder: (...a) => listFolderMock(...a),
   syncOss: (...a) => syncOssMock(...a),
   reorderItems: (...a) => reorderItemsMock(...a),

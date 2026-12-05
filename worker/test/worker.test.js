@@ -139,9 +139,9 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.equal(res.status, 400);
   });
 
-  test('POST /api/auth/register/code returns 503 when mail is not configured', async () => {
+  test('POST /api/auth/register returns 404 after registration removal', async () => {
     const res = await app.request(
-      '/api/auth/register/code',
+      '/api/auth/register',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -149,7 +149,7 @@ describe('Cloudflare Worker API Integration Tests', () => {
       },
       mockEnv
     );
-    assert.equal(res.status, 503);
+    assert.equal(res.status, 404);
   });
 
   test('Legacy /dzhz and /games routes redirect or return 410', async () => {
