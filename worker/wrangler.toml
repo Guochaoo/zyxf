@@ -31,6 +31,10 @@ bucket_name = "zyxf"
 [ai]
 binding = "AI"
 
+# 显式别名：../backend/src/searchMatch.js 位于 worker 外，Workers Builds CI 仅安装 worker 依赖
+[alias]
+"pinyin-pro" = "./node_modules/pinyin-pro"
+
 [vars]
 JWT_EXPIRES_IN = "7d"
 DOWNLOAD_LOG_RETENTION_DAYS = "400"
