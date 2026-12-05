@@ -347,9 +347,7 @@ export default function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/disclosure" element={<DisclosurePage />} />
               <Route path="/about" element={<AboutPage />} />
-              {/* /login 与 /register 渲染同一 AuthPage 实例：切换不重挂载，仅表单区过渡 */}
               <Route path="/login" element={<AuthPage />} />
-              <Route path="/register" element={<AuthPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

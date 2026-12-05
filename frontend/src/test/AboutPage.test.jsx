@@ -23,7 +23,6 @@ vi.mock('../api.js', () => ({
   default: { get: (...args) => apiGetMock(...args), post: vi.fn() },
   TOKEN_KEY: 'zyxf_token',
   login: vi.fn(),
-  register: vi.fn(),
 }));
 
 const { TOKEN_KEY } = await import('../api.js');

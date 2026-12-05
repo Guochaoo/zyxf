@@ -186,10 +186,8 @@ describe('i18n 字典一致性', () => {
 
   test('英文提交按钮加载态不再是「前两字 + ing…」拼出的坏词', () => {
     expect(en.auth.loginLoading).toBe('Signing in…');
-    expect(en.auth.registerLoading).toBe('Registering…');
-    // 旧实现会产出 Siing… / Reing…
+    // 旧实现会产出 Siing…
     expect(en.auth.loginLoading).not.toMatch(/Siing/);
-    expect(en.auth.registerLoading).not.toMatch(/Reing/);
   });
 
   // 英文界面不该出现中文：源码里的中文只能来自字典或注释。

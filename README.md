@@ -26,7 +26,7 @@
 | 后端 | Node.js ≥ 24.15 · Express 5 · node:sqlite | SQLite 为 Node 24 内置模块（WAL 模式），无原生编译依赖；24.15 是测试用的 `mock.module({ exports })` 的下界 |
 | 后端安全 | jsonwebtoken（JWT）· bcryptjs · helmet · express-rate-limit | 生产启动时强校验 `JWT_SECRET` / `ADMIN_PASSWORD` / `CORS_ORIGIN` |
 | 搜索辅助 | pinyin-pro | 拼音全拼 / 首字母 / 汉字缩写匹配 |
-| 云服务 | Cloudflare Workers · D1 · R2 · Workers AI · 阿里云 DirectMail | 边缘一体化部署（Workers Static Assets + Hono + D1 + R2），注册验证码走阿里云 DirectMail（本地/自建部署亦兼容 Node + SQLite + OSS，见 `backend/`） |
+| 云服务 | Cloudflare Workers · D1 · R2 · Workers AI | 边缘一体化部署（Workers Static Assets + Hono + D1 + R2；本地/自建部署亦兼容 Node + SQLite + OSS，见 `backend/`） |
 | AI | Cloudflare Workers AI（`@cf/zai-org/glm-4.7-flash`） | 免 API Key 原生绑定，支持工具调用与 SSE 流式检索；亦支持前端自带 Key（OpenAI / Responses / Anthropic 协议） |
 | 部署 | Cloudflare Workers（生产） / systemd + nginx（自建） | 生产环境运行于 Cloudflare（见 [worker/README.md](worker/README.md)）；原阿里云轻量服务器部署指南保留于 [docs/DEPLOY.md](docs/DEPLOY.md) |
 
@@ -89,7 +89,7 @@ zyxf/
 │   └── test/
 ├── frontend/              # React 前端
 │   ├── src/
-│   │   ├── pages/         # BrowsePage / DashboardPage / AuthPage（登录+注册） / AboutPage / DisclosurePage（公示栏） / DzhzPage（岱宗盒子） / DzhzLegalPage（/dzhz/legal 用户协议与隐私政策） / DzhzLicensePage（/dzhz/license 开源协议）
+│   │   ├── pages/         # BrowsePage / DashboardPage / AuthPage（登录） / AboutPage / DisclosurePage（公示栏）
 │   │   │                  #   页面级子模块：pages/Browse/、pages/Dashboard/、pages/Disclosure/（结构性数据 + 投稿邮箱）、
 │   │   │                  #   pages/Dzhz/（/dzhz 临时复刻页：content.html + base.css + WebGL/滚动脚本；legalContent.json 是 App 的 EULA 正文、gpl-3.0.txt 是 GPL 原文；图片在 public/dzhz-assets/）
 │   │   ├── components/    # 文件列表 / 预览 / 知识图谱 / AI 搜索卡 / 菜单等
