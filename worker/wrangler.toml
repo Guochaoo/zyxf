@@ -6,8 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 
 # 生产域名绑定（Workers Custom Domains）
 routes = [
-  { pattern = "zyxf.top", custom_domain = true },
-  { pattern = "www.zyxf.top", custom_domain = true }
+  { pattern = "zyxf.top", custom_domain = true }
 ]
 
 # Workers Static Assets 前端一体化托管
