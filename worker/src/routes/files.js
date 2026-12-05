@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { dbAll, dbGet, dbRun } from '../db.js';
 import { requireAdmin } from '../auth.js';
-import { buildUploadTarget, buildFileDownloadUrl, deleteStorageObject, copyStorageObject } from '../storage.js';
+import { buildUploadTarget, buildFileDownloadUrl, getPublicBase, deleteStorageObject, copyStorageObject } from '../storage.js';
+import { invalidateLibraryCaches } from '../cache.js';
 
 const app = new Hono();
 
@@ -90,7 +91,7 @@ app.post('/upload-url', requireAdmin, async (c) => {
 
   if (dup) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
 
-  const prefix = c.env.OSS_KEY_PREFIX || c.env.R2_KEY_PREFIX || 'zyxf/';
+  const prefix = c.env.R2_KEY_PREFIX || c.env.OSS_KEY_PREFIX || 'zyxf/';
   const key = await calculateObjectKey(c.env.DB, folderId, filename, prefix);
 
   const target = await buildUploadTarget(key, c.env);
@@ -134,6 +135,7 @@ app.post('/', requireAdmin, async (c) => {
 
   const newId = res.lastInsertRowid;
   await dbRun(c.env.DB, 'UPDATE files SET sort_order = ? WHERE id = ?', newId, newId);
+  await invalidateLibraryCaches(c);
 
   return c.json(
     {
@@ -160,16 +162,18 @@ app.get('/:id/url', async (c) => {
   if (!file) return c.json({ error: '文件不存在' }, 404);
 
   const isDownload = c.req.query('download') === '1';
+  const publicBase = getPublicBase(c.env);
   let fullUrl = '';
 
-  // 在 Worker 一体化架构下，优先使用同源直出流式端点，零 CORS 且支持 PDF 分片与微软 Office 预览（需带后缀）
-  if (c.env.BUCKET || !c.env.R2_PUBLIC_BASE) {
+  // 配置了 R2 自定义域（如 https://dl.zyxf.top）时优先边缘直出以节省 Worker CPU 与子请求；
+  // 未配置公共下载域时回落到同源 /api/files/:id/raw 流式直出。
+  if (publicBase) {
+    fullUrl = buildFileDownloadUrl(file.oss_key, c.env, file.id);
+  } else {
     const origin = new URL(c.req.url).origin;
     const safeExt = (file.ext || '').replace(/[^a-zA-Z0-9]/g, '');
     const filenameSuffix = safeExt ? `/${file.id}.${safeExt}` : '';
     fullUrl = `${origin}/api/files/${file.id}/raw${filenameSuffix}${isDownload ? '?download=1' : ''}`;
-  } else {
-    fullUrl = buildFileDownloadUrl(file.oss_key, c.env, file.id);
   }
 
   const clientIp = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for') || '';
@@ -302,7 +306,7 @@ app.patch('/:id', requireAdmin, async (c) => {
 
   if (dup) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
 
-  const prefix = c.env.OSS_KEY_PREFIX || c.env.R2_KEY_PREFIX || 'zyxf/';
+  const prefix = c.env.R2_KEY_PREFIX || c.env.OSS_KEY_PREFIX || 'zyxf/';
   const newKey = await calculateObjectKey(c.env.DB, newFolderId, newName, prefix);
 
   // 如果 Key 变化，尝试在底层存储执行复制与删除
@@ -327,6 +331,7 @@ app.patch('/:id', requireAdmin, async (c) => {
     ext,
     id
   );
+  await invalidateLibraryCaches(c);
 
   return c.json({ id, name: newName, folder_id: newFolderId, oss_key: newKey, ext });
 });
@@ -343,6 +348,7 @@ app.delete('/:id', requireAdmin, async (c) => {
   await deleteStorageObject(file.oss_key, c.env).catch(() => {});
   // 从数据库中删除
   await dbRun(c.env.DB, 'DELETE FROM files WHERE id = ?', id);
+  await invalidateLibraryCaches(c);
 
   return c.json({ ok: true, removed: id });
 });

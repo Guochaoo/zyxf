@@ -1,6 +1,6 @@
 import { describe, test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import app from '../src/index.js';
+import { app, scheduled } from '../src/index.js';
 import { listStorageObjects } from '../src/storage.js';
 import { isSafeLlmBaseUrl } from '../src/routes/chat.js';
 import { signToken } from '../src/auth.js';
@@ -99,12 +99,17 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.ok(Array.isArray(body.files));
   });
 
-  test('GET /api/files/10/url returns download url', async () => {
+  test('GET /api/files/10/url uses R2_PUBLIC_BASE when configured and falls back to /raw', async () => {
     const res = await app.request('/api/files/10/url', {}, mockEnv);
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.ok(body.url.includes('/api/files/10/raw') || body.url.includes('https://r2.test'));
+    assert.equal(body.url, 'https://r2.test/zyxf/%E9%AB%98%E6%95%B0/%E9%AB%98%E6%95%B0%E8%AE%B2%E4%B9%89.pdf');
     assert.equal(body.name, '高数讲义.pdf');
+
+    const fallbackRes = await app.request('/api/files/10/url', {}, { ...mockEnv, R2_PUBLIC_BASE: '' });
+    assert.equal(fallbackRes.status, 200);
+    const fallbackBody = await fallbackRes.json();
+    assert.ok(fallbackBody.url.includes('/api/files/10/raw/10.pdf'));
   });
 
   test('GET /api/search?q=高数 matches items', async () => {
@@ -299,5 +304,86 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.ok(sseText.includes('"type":"files"'), sseText);
     assert.ok(sseText.includes('"name":"高数"'), sseText);
     assert.ok(sseText.includes('"type":"done"'), sseText);
+  });
+
+  test('Edge Cache caches tree/stats reads and invalidates on write', async () => {
+    const store = new Map();
+    const origCaches = globalThis.caches;
+    globalThis.caches = {
+      default: {
+        async match(key) {
+          const hit = store.get(String(key));
+          return hit ? hit.clone() : undefined;
+        },
+        async put(key, res) {
+          store.set(String(key), res.clone());
+        },
+        async delete(key) {
+          return store.delete(String(key));
+        },
+      },
+    };
+
+    try {
+      const missTree = await app.request('/api/folders/tree', {}, mockEnv);
+      assert.equal(missTree.status, 200);
+      assert.equal(missTree.headers.get('X-Cache'), 'MISS');
+      assert.equal(missTree.headers.get('Cache-Control'), 'no-cache');
+
+      const hitTree = await app.request('/api/folders/tree', {}, mockEnv);
+      assert.equal(hitTree.status, 200);
+      assert.equal(hitTree.headers.get('X-Cache'), 'HIT');
+      assert.equal((await hitTree.json()).tree[0].name, '高数');
+
+      const missStats = await app.request('/api/stats', {}, mockEnv);
+      assert.equal(missStats.status, 200);
+      assert.equal(missStats.headers.get('X-Cache'), 'MISS');
+
+      const hitStats = await app.request('/api/stats?range=30', {}, mockEnv);
+      assert.equal(hitStats.status, 200);
+      assert.equal(hitStats.headers.get('X-Cache'), 'HIT');
+
+      const token = await signToken(
+        { id: 1, username: 'admin', role: 'admin', epoch: 0 },
+        mockEnv.JWT_SECRET
+      );
+      const delRes = await app.request(
+        '/api/files/10',
+        { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } },
+        mockEnv
+      );
+      assert.equal(delRes.status, 200);
+
+      const afterDeleteTree = await app.request('/api/folders/tree', {}, mockEnv);
+      assert.equal(afterDeleteTree.headers.get('X-Cache'), 'MISS');
+    } finally {
+      globalThis.caches = origCaches;
+    }
+  });
+
+  test('scheduled prunes expired download_logs by DOWNLOAD_LOG_RETENTION_DAYS', async () => {
+    const calls = [];
+    const pruneEnv = {
+      DOWNLOAD_LOG_RETENTION_DAYS: '30',
+      DB: {
+        prepare(sql) {
+          return {
+            bind(...params) {
+              calls.push({ sql, params });
+              return this;
+            },
+            async run() {
+              return { meta: { changes: 2 } };
+            },
+          };
+        },
+      },
+    };
+    const before = Date.now();
+    await scheduled({}, pruneEnv);
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0].sql.includes('DELETE FROM download_logs'));
+    const cutoff = calls[0].params[0];
+    assert.ok(cutoff <= before - 29 * 86400000 && cutoff >= before - 31 * 86400000);
   });
 });

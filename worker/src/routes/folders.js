@@ -1,12 +1,15 @@
 import { Hono } from 'hono';
 import { dbAll, dbGet, dbRun, dbBatch } from '../db.js';
 import { requireAdmin } from '../auth.js';
-import { putEmptyStorageObject, deleteStorageObject } from '../storage.js';
+import { readEdgeCache, respondWithEdgeCache, invalidateLibraryCaches } from '../cache.js';
 
 const app = new Hono();
 
 // 获取整棵目录树（供前端侧边栏与完整导航使用，格式与 Node 版 getFolderTreePayload 一致）
 app.get('/tree', async (c) => {
+  const cached = await readEdgeCache(c, '/api/folders/tree');
+  if (cached) return cached;
+
   const folders = await dbAll(c.env.DB, 'SELECT id, name, parent_id, sort_order FROM folders');
   const files = await dbAll(c.env.DB, 'SELECT id, name, ext, size, folder_id, sort_order FROM files');
 
@@ -54,7 +57,7 @@ app.get('/tree', async (c) => {
   };
 
   const rootFiles = (filesOf.get(null) || []).slice().sort(cellCompare).map(nodeFiles);
-  return c.json({ tree: build(null), files: rootFiles });
+  return respondWithEdgeCache(c, '/api/folders/tree', { tree: build(null), files: rootFiles }, 60);
 });
 
 // 辅助函数：通过递归 CTE 计算一组文件夹的后代文件累计总大小
@@ -215,6 +218,7 @@ app.post('/', requireAdmin, async (c) => {
 
   const newId = res.lastInsertRowid;
   await dbRun(c.env.DB, 'UPDATE folders SET sort_order = ? WHERE id = ?', newId, newId);
+  await invalidateLibraryCaches(c);
 
   return c.json({ id: newId, name, parent_id: parentId, created_at: now, sort_order: newId }, 201);
 });
@@ -259,6 +263,7 @@ app.patch('/:id', requireAdmin, async (c) => {
   if (dup) return c.json({ error: '同级目录下已存在同名文件夹' }, 409);
 
   await dbRun(c.env.DB, 'UPDATE folders SET name = ?, parent_id = ? WHERE id = ?', newName, newParentId, id);
+  await invalidateLibraryCaches(c);
 
   return c.json({ id, name: newName, parent_id: newParentId });
 });
@@ -282,6 +287,7 @@ app.post('/reorder', requireAdmin, async (c) => {
   if (statements.length > 0) {
     await dbBatch(c.env.DB, statements);
   }
+  await invalidateLibraryCaches(c);
 
   return c.json({ ok: true });
 });
@@ -296,6 +302,7 @@ app.delete('/:id', requireAdmin, async (c) => {
 
   // 级联删除由数据库外键约束或手动级联处理
   await dbRun(c.env.DB, 'DELETE FROM folders WHERE id = ?', id);
+  await invalidateLibraryCaches(c);
 
   return c.json({ ok: true, removed: id });
 });

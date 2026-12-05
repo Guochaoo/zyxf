@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { authMiddleware } from './auth.js';
+import { dbRun } from './db.js';
 
 import authRoutes from './routes/auth.js';
 import folderRoutes from './routes/folders.js';
@@ -79,4 +80,17 @@ app.onError((err, c) => {
   return c.json({ error: err.message || '内部服务器错误' }, status);
 });
 
-export default app;
+export async function scheduled(_event, env) {
+  if (!env?.DB) return;
+  const rawDays = Number(env.DOWNLOAD_LOG_RETENTION_DAYS);
+  const retentionDays = Number.isFinite(rawDays) && rawDays > 0 ? rawDays : 400;
+  const cutoff = Date.now() - retentionDays * 86400000;
+  await dbRun(env.DB, 'DELETE FROM download_logs WHERE downloaded_at < ?', cutoff);
+}
+
+export { app };
+
+export default {
+  fetch: app.fetch,
+  scheduled,
+};
