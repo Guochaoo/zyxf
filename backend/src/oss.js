@@ -23,16 +23,19 @@ export function ossClient() {
 
 // ---- cached module-level constants (env vars are static at runtime) ----
 
-const _ossPublicHost = (() => {
+// 懒计算：`STORAGE_DRIVER=r2` 时本模块仍会被 import（facade 静态转发），
+// 模块加载期就 envOrThrow 会让 R2 部署直接起不来。
+let _ossPublicHost = null;
+
+function ossPublicHost() {
+  if (_ossPublicHost) return _ossPublicHost;
   const ep = process.env.OSS_ENDPOINT;
   if (ep) {
     const trimmed = ep.replace(/\/+$/, '');
-    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    _ossPublicHost = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  } else {
+    _ossPublicHost = `https://${envOrThrow('OSS_BUCKET')}.${envOrThrow('OSS_REGION')}.aliyuncs.com`;
   }
-  return `https://${envOrThrow('OSS_BUCKET')}.${envOrThrow('OSS_REGION')}.aliyuncs.com`;
-})();
-
-function ossPublicHost() {
   return _ossPublicHost;
 }
 

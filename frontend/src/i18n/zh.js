@@ -1,6 +1,6 @@
 // 简体中文文案基准。
 // i18next 字典：key 分层按域组织（app / menu / browse / auth / dashboard / about /
-// disclosure / dzhzLegal / dzhzLicense / settings / aiSearch / kg / search / tree / notice / toast /
+// disclosure / settings / aiSearch / kg / search / tree / notice / toast /
 // upload / preview / footer / common）。
 const zh = {
   app: {
@@ -40,16 +40,6 @@ const zh = {
     login: '登录',
     logout: '退出登录',
     currentAccount: '当前账户',
-  },
-  dzhzLegal: {
-    back: '返回岱宗盒子',
-    title: '用户协议与隐私政策',
-    meta: '协议版本：v{{version}}',
-    intro:
-      '本页与 App 内「设置 → 关于 → 用户协议与隐私政策」的正文一致，协议更新后以应用内展示的版本为准，继续使用本应用即视为接受修改后的条款。',
-  },
-  dzhzLicense: {
-    title: '开源协议',
   },
   browse: {
     defaultSort: '默认',
@@ -449,6 +439,18 @@ const zh = {
     downloadFile: '下载文件',
     largeFileHint: '文件较大（>{{size}}），建议在 WiFi 下下载',
     downloadFailedHint: '下载失败，请关闭后重新打开',
+    zoomIn: '放大',
+    zoomOut: '缩小',
+    rotate: '旋转',
+    reset: '重置',
+    imageFailed: '图片加载失败',
+    mediaFailed: '媒体加载失败，当前浏览器可能不支持此编码',
+    audioUnsupported: '您的浏览器不支持音频播放',
+    videoUnsupported: '您的浏览器不支持视频播放',
+    officePoweredBy: '使用 Microsoft Office Web Viewer 在线预览',
+    openInNewTab: '新标签页打开',
+    directDownload: '直接下载',
+    officeLoading: '正在连接微软文档服务渲染预览…',
   },
   // 页脚署名条（与 ICP 备案号同行）。字体署名是 OPPO Sans 授权的硬性要求：条件 1
   // 「prominent notice」+ 条件 4「retain the copyright notice and this Agreement」，

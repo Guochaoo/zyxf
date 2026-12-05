@@ -1,6 +1,6 @@
 import RPCClient from '@alicloud/pop-core';
 import { envStr } from './env.js';
-import { fileUrl } from './oss.js';
+import { fileUrl } from './storage.js';
 
 /**
  * 刷新 ESA 边缘缓存（`PurgeCaches`）。

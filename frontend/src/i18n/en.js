@@ -38,16 +38,6 @@ const en = {
     logout: 'Sign out',
     currentAccount: 'Current account',
   },
-  dzhzLegal: {
-    back: 'Back to Daizong Box',
-    title: 'User Agreement & Privacy Policy',
-    meta: 'Agreement version: v{{version}}',
-    intro:
-      'This page matches the text under “Settings → About → User Agreement & Privacy Policy” in the app. If the agreement is updated, the version shown in the app prevails. The legal text below is currently available in Chinese only.',
-  },
-  dzhzLicense: {
-    title: 'Open Source License',
-  },
   browse: {
     defaultSort: 'Default',
     name: 'Name',
@@ -455,6 +445,18 @@ const en = {
     downloadFile: 'Download file',
     largeFileHint: 'This file is large (>{{size}}). Download it over WiFi.',
     downloadFailedHint: 'Download failed. Close and reopen the preview.',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    rotate: 'Rotate',
+    reset: 'Reset',
+    imageFailed: 'Failed to load image',
+    mediaFailed: 'Failed to load media, browser might not support this codec',
+    audioUnsupported: 'Your browser does not support audio playback',
+    videoUnsupported: 'Your browser does not support video playback',
+    officePoweredBy: 'Preview powered by Microsoft Office Web Viewer',
+    openInNewTab: 'Open in new tab',
+    directDownload: 'Direct download',
+    officeLoading: 'Connecting to Microsoft Office service…',
   },
   // Footer attribution strip (same line as the ICP filing number). Crediting the
   // typeface is required by the OPPO Sans licence — condition 1 "prominent notice"

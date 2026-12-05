@@ -15,6 +15,9 @@ import useMediaQuery from '../../hooks/useMediaQuery.js';
 import { useModalDialog } from '../../hooks/useModalDialog.js';
 import PdfViewer from './PdfViewer.jsx';
 import TextViewer from './TextViewer.jsx';
+import ImageViewer from './ImageViewer.jsx';
+import MediaViewer from './MediaViewer.jsx';
+import OfficeViewer from './OfficeViewer.jsx';
 import PreviewUnavailable from './PreviewUnavailable.jsx';
 
 /**
@@ -160,8 +163,18 @@ export default function Preview({ file, onClose }) {
           {mode !== 'none' && !link.loading && !linkError && link.url && (
             mode === 'pdf' ? (
               <PdfViewer url={link.url} name={file.name} onDownload={download} />
-            ) : (
+            ) : mode === 'text' ? (
               <TextViewer url={link.url} onDownload={download} />
+            ) : mode === 'image' ? (
+              <ImageViewer url={link.url} name={file.name} onDownload={download} />
+            ) : mode === 'video' ? (
+              <MediaViewer url={link.url} name={file.name} isAudio={false} onDownload={download} />
+            ) : mode === 'audio' ? (
+              <MediaViewer url={link.url} name={file.name} isAudio={true} onDownload={download} />
+            ) : mode === 'office' ? (
+              <OfficeViewer url={link.url} name={file.name} onDownload={download} />
+            ) : (
+              <PreviewUnavailable onDownload={download} />
             )
           )}
         </div>
