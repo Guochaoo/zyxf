@@ -15,13 +15,16 @@ export function getPublicBase(env) {
   return (raw || '').trim().replace(/\/+$/, '');
 }
 
+export function encodeKey(key) {
+  return String(key).split('/').map(encodeURIComponent).join('/');
+}
+
 export function buildFileDownloadUrl(key, env, fileId) {
   const base = getPublicBase(env);
   if (!base) {
     return fileId ? `/api/files/${fileId}/raw` : '';
   }
-  const encodedKey = key.split('/').map(encodeURIComponent).join('/');
-  return `${base}/${encodedKey}`;
+  return `${base}/${encodeKey(key)}`;
 }
 
 /**
@@ -55,8 +58,10 @@ export async function buildUploadTarget(key, env, { expiresSec = 900 } = {}) {
       region: 'auto',
     });
 
-    const endpoint = `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${key.split('/').map(encodeURIComponent).join('/')}`;
-    const signed = await aws.sign(new Request(endpoint, { method: 'PUT' }), {
+    const endpoint = `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${encodeKey(key)}`;
+    const url = new URL(endpoint);
+    url.searchParams.set('X-Amz-Expires', String(expiresSec));
+    const signed = await aws.sign(new Request(url.toString(), { method: 'PUT' }), {
       aws: { signQuery: true, datetime: new Date().toISOString() },
     });
 
@@ -64,6 +69,7 @@ export async function buildUploadTarget(key, env, { expiresSec = 900 } = {}) {
       method: 'PUT',
       url: signed.url,
       key,
+      expiresSec,
     };
   }
 
@@ -156,16 +162,29 @@ export async function copyStorageObject(fromKey, toKey, env) {
 }
 
 /**
- * 列出所有对象
+ * 列出所有对象（支持 cursor 分页，排除 .preview/ 影子目录）
  */
 export async function listStorageObjects(env, prefix = '') {
-  if (env.BUCKET) {
-    const list = await env.BUCKET.list({ prefix });
-    return list.objects.map((o) => ({
-      key: o.key,
-      size: o.size,
-      lastModified: o.uploaded,
-    }));
-  }
-  return [];
+  if (!env.BUCKET) return [];
+  const cleanPrefix = (prefix || '').replace(/^\/+|\/+$/g, '');
+  const previewPrefix = cleanPrefix ? `${cleanPrefix}/.preview/` : '.preview/';
+  const out = [];
+  let cursor;
+  do {
+    const list = await env.BUCKET.list({
+      prefix,
+      ...(cursor ? { cursor } : {}),
+    });
+    for (const o of list.objects || []) {
+      if (!o.key.startsWith(previewPrefix)) {
+        out.push({
+          key: o.key,
+          size: o.size,
+          lastModified: o.uploaded,
+        });
+      }
+    }
+    cursor = list.truncated ? list.cursor : undefined;
+  } while (cursor);
+  return out;
 }

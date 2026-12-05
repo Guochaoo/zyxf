@@ -1,5 +1,7 @@
 # 部署到阿里云轻量应用服务器（systemd + nginx）
 
+> **⚠️ 架构更新（2026-12）**：`zyxf.top` 主站与 `www.zyxf.top` 现已迁移至 **Cloudflare 一体化架构**（Workers Static Assets + Hono + D1 + R2 + Workers AI，详见 [worker/README.md](../worker/README.md)），阿里云轻量服务器上的 `zyxf.service` 与 `zyxf-backup.timer` 已停用，`.github/workflows/deploy.yml` 已改为仅手动触发；目前仅保留阿里云 DirectMail（注册发验证码）及 `dzhz.zyxf.top`（`oss://xjtu-toolbox-dzhz`）等过渡资源。下文保留原阿里云部署记录作为冷回滚与历史参考。
+
 > 后端用 **systemd** 托管（`deploy/zyxf.service`），前端构建产物由 **nginx** 托管并反代 `/api`，HTTPS 用 **ZeroSSL**（certbot + nginx 插件，HTTP-01，见第 5 节）。
 > 服务器上**没有面板**：nginx、Node 24、certbot 全部是系统级安装（2026-09-12 起宝塔已彻底卸载）。
 >

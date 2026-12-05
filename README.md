@@ -26,9 +26,9 @@
 | 后端 | Node.js ≥ 24.15 · Express 5 · node:sqlite | SQLite 为 Node 24 内置模块（WAL 模式），无原生编译依赖；24.15 是测试用的 `mock.module({ exports })` 的下界 |
 | 后端安全 | jsonwebtoken（JWT）· bcryptjs · helmet · express-rate-limit | 生产启动时强校验 `JWT_SECRET` / `ADMIN_PASSWORD` / `CORS_ORIGIN` |
 | 搜索辅助 | pinyin-pro | 拼音全拼 / 首字母 / 汉字缩写匹配 |
-| 云服务（阿里云） | OSS · DirectMail | 文件前端直传 OSS（后端仅签名）；注册验证码邮件 |
-| AI（可选） | OpenAI `/chat/completions` · OpenAI `/responses` · Anthropic `/messages` | 三种上游协议，均支持 SSE 流式 + 工具调用 |
-| 部署 | systemd · nginx · certbot（ZeroSSL） | 前端在 GitHub Actions 上构建，服务器只跑后端 + 托管产物；nginx 反代 `/api`（见 [docs/DEPLOY.md](docs/DEPLOY.md)） |
+| 云服务 | Cloudflare Workers · D1 · R2 · Workers AI · 阿里云 DirectMail | 边缘一体化部署（Workers Static Assets + Hono + D1 + R2），注册验证码走阿里云 DirectMail（本地/自建部署亦兼容 Node + SQLite + OSS，见 `backend/`） |
+| AI | Cloudflare Workers AI（`@cf/zai-org/glm-4.7-flash`） | 免 API Key 原生绑定，支持工具调用与 SSE 流式检索；亦支持前端自带 Key（OpenAI / Responses / Anthropic 协议） |
+| 部署 | Cloudflare Workers（生产） / systemd + nginx（自建） | 生产环境运行于 Cloudflare（见 [worker/README.md](worker/README.md)）；原阿里云轻量服务器部署指南保留于 [docs/DEPLOY.md](docs/DEPLOY.md) |
 
 ## 快速开始
 

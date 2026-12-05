@@ -1,6 +1,9 @@
 import { describe, test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../src/index.js';
+import { listStorageObjects } from '../src/storage.js';
+import { isSafeLlmBaseUrl } from '../src/routes/chat.js';
+import { signToken } from '../src/auth.js';
 
 describe('Cloudflare Worker API Integration Tests', () => {
   // 模拟 D1 数据库及环境变量，验证 Worker 代码的逻辑正确性
@@ -134,5 +137,167 @@ describe('Cloudflare Worker API Integration Tests', () => {
       mockEnv
     );
     assert.equal(res.status, 400);
+  });
+
+  test('POST /api/auth/register/code returns 503 when mail is not configured', async () => {
+    const res = await app.request(
+      '/api/auth/register/code',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'student@xjtu.edu.cn' }),
+      },
+      mockEnv
+    );
+    assert.equal(res.status, 503);
+  });
+
+  test('Legacy /dzhz and /games routes redirect or return 410', async () => {
+    const dzhzRoot = await app.request('/dzhz', {}, mockEnv);
+    assert.equal(dzhzRoot.status, 301);
+    assert.equal(dzhzRoot.headers.get('location'), 'https://dzhz.top/');
+
+    const dzhzLegal = await app.request('/dzhz/legal?v=1', {}, mockEnv);
+    assert.equal(dzhzLegal.status, 301);
+    assert.equal(dzhzLegal.headers.get('location'), 'https://dzhz.top/dzhz/legal?v=1');
+
+    const gamesRes = await app.request('/games/health', {}, mockEnv);
+    assert.equal(gamesRes.status, 410);
+    const gamesBody = await gamesRes.json();
+    assert.ok(gamesBody.error);
+  });
+
+  test('listStorageObjects paginates with cursor and filters .preview/', async () => {
+    const calls = [];
+    const pagedEnv = {
+      BUCKET: {
+        async list({ prefix, cursor }) {
+          calls.push({ prefix, cursor });
+          if (!cursor) {
+            return {
+              objects: [
+                { key: 'zyxf/a.pdf', size: 10 },
+                { key: 'zyxf/.preview/a.pdf', size: 5 },
+              ],
+              truncated: true,
+              cursor: 'page-2',
+            };
+          }
+          return {
+            objects: [{ key: 'zyxf/b.pdf', size: 20 }],
+            truncated: false,
+          };
+        },
+      },
+    };
+    const res = await listStorageObjects(pagedEnv, 'zyxf/');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].cursor, 'page-2');
+    assert.deepEqual(
+      res.map((o) => o.key),
+      ['zyxf/a.pdf', 'zyxf/b.pdf']
+    );
+  });
+
+  test('authMiddleware accepts legacy epoch claim from Node JWT', async () => {
+    const token = await signToken(
+      { id: 1, username: 'admin', role: 'admin', epoch: 0 },
+      mockEnv.JWT_SECRET
+    );
+    const res = await app.request(
+      '/api/auth/me',
+      { headers: { Authorization: `Bearer ${token}` } },
+      mockEnv
+    );
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.user?.username, 'admin');
+  });
+
+  test('AI chat status, SSRF guard, and tool-calling files event', async () => {
+    assert.equal(isSafeLlmBaseUrl('https://api.openai.com/v1'), true);
+    assert.equal(isSafeLlmBaseUrl('http://api.openai.com/v1'), false);
+    assert.equal(isSafeLlmBaseUrl('https://127.0.0.1/v1'), false);
+    assert.equal(isSafeLlmBaseUrl('https://169.254.169.254/latest'), false);
+    assert.equal(isSafeLlmBaseUrl('https://localhost/v1'), false);
+
+    const statusOff = await app.request('/api/chat/status', {}, mockEnv);
+    assert.equal((await statusOff.json()).enabled, false);
+
+    // 未登录使用自带 Key 时返回 401
+    const unauth = await app.request(
+      '/api/chat',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [{ role: 'user', content: '高数' }],
+          llm: { apiKey: 'k', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+        }),
+      },
+      mockEnv
+    );
+    assert.equal(unauth.status, 401);
+
+    // 服务端绑定 Workers AI 时跑一轮工具调用 + 【文件1】引用解析
+    let callNum = 0;
+    const aiEnv = {
+      ...mockEnv,
+      WORKERS_AI_MODEL: '@cf/zai-org/glm-4.7-flash',
+      AI: {
+        async run(model, input) {
+          callNum += 1;
+          assert.equal(model, '@cf/zai-org/glm-4.7-flash');
+          if (callNum === 1) {
+            assert.ok(Array.isArray(input.tools) && input.tools.length === 1);
+            return {
+              choices: [
+                {
+                  message: {
+                    role: 'assistant',
+                    content: null,
+                    tool_calls: [
+                      {
+                        id: 'tc_1',
+                        type: 'function',
+                        function: { name: 'search_files', arguments: '{"q":"高数"}' },
+                      },
+                    ],
+                  },
+                },
+              ],
+            };
+          }
+          return {
+            choices: [
+              {
+                message: {
+                  role: 'assistant',
+                  content: '推荐查看【文件1】。',
+                },
+              },
+            ],
+          };
+        },
+      },
+    };
+
+    const statusOn = await app.request('/api/chat/status', {}, aiEnv);
+    assert.equal((await statusOn.json()).enabled, true);
+
+    const chatRes = await app.request(
+      '/api/chat',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: [{ role: 'user', content: '找高数资料' }] }),
+      },
+      aiEnv
+    );
+    assert.equal(chatRes.status, 200);
+    const sseText = await chatRes.text();
+    assert.ok(sseText.includes('"type":"files"'), sseText);
+    assert.ok(sseText.includes('"name":"高数"'), sseText);
+    assert.ok(sseText.includes('"type":"done"'), sseText);
   });
 });

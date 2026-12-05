@@ -174,7 +174,7 @@ export async function authMiddleware(c, next) {
     return await next();
   }
 
-  const tokenEpoch = payload.token_epoch ?? 0;
+  const tokenEpoch = payload.token_epoch ?? payload.epoch ?? 0;
   const dbEpoch = row.token_epoch ?? 0;
   if (tokenEpoch !== dbEpoch) {
     c.set('user', null);

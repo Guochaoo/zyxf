@@ -4,17 +4,18 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 
+# 生产域名绑定（Workers Custom Domains）
+routes = [
+  { pattern = "zyxf.top", custom_domain = true },
+  { pattern = "www.zyxf.top", custom_domain = true }
+]
+
 # Workers Static Assets 前端一体化托管
 [assets]
 directory = "../frontend/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = [ "/api/*", "/health" ]
-
-# 生产或测试路由配置示例：
-# routes = [
-#   { pattern = "zyxf.top/*", zone_name = "zyxf.top" }
-# ]
+run_worker_first = [ "/api/*", "/health", "/dzhz", "/dzhz/*", "/games/*" ]
 
 # D1 数据库绑定（已创建在 APAC 亚太区域）
 [[d1_databases]]
@@ -27,10 +28,16 @@ database_id = "01fa99b3-4957-41b5-a218-551f658950fc"
 binding = "BUCKET"
 bucket_name = "zyxf"
 
+# Cloudflare Workers AI 绑定（官方 AI 搜索服务免 API Key 直连）
+[ai]
+binding = "AI"
+
 [vars]
 JWT_EXPIRES_IN = "7d"
 DOWNLOAD_LOG_RETENTION_DAYS = "400"
 STORAGE_DRIVER = "r2"
+WORKERS_AI_MODEL = "@cf/zai-org/glm-4.7-flash"
+CORS_ORIGIN = "https://zyxf.top"
 # 生产访问基础域名（根据实际配置自定义）
 R2_PUBLIC_BASE = "https://r2.zyxf.top"
 OSS_PUBLIC_BASE = "https://oss.zyxf.top"
@@ -42,4 +49,3 @@ OSS_KEY_PREFIX = "zyxf/"
 # wrangler secret put JWT_SECRET
 # wrangler secret put ADMIN_PASSWORD
 # wrangler secret put ADMIN_USER
-# wrangler secret put LLM_API_KEY
