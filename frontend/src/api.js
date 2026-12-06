@@ -77,25 +77,44 @@ export async function chatStream(messages, { onDelta, onFiles, signal, llm } = {
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let nl;
-    while ((nl = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, nl).trim();
-      buffer = buffer.slice(nl + 1);
-      if (!line.startsWith('data:')) continue;
-      let event;
-      try {
-        event = JSON.parse(line.slice(5).trim());
-      } catch {
-        continue;
-      }
-      if (event.type === 'delta') onDelta?.(event.text);
-      else if (event.type === 'files') onFiles?.(event.files);
-      else if (event.type === 'error') throw new Error(event.message || i18n.t('aiSearch.err'));
+  let completed = false;
+  let reachedEof = false;
+
+  const consumeLine = (rawLine) => {
+    const line = rawLine.trim();
+    if (!line.startsWith('data:')) return;
+    let event;
+    try {
+      event = JSON.parse(line.slice(5).trim());
+    } catch {
+      return;
     }
+    if (event.type === 'delta') onDelta?.(event.text);
+    else if (event.type === 'files') onFiles?.(event.files);
+    else if (event.type === 'error') throw new Error(event.message || i18n.t('aiSearch.err'));
+    else if (event.type === 'done') completed = true;
+  };
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        reachedEof = true;
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buffer.indexOf('\n')) >= 0) {
+        consumeLine(buffer.slice(0, nl));
+        buffer = buffer.slice(nl + 1);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer) consumeLine(buffer);
+    if (!completed) throw new Error(i18n.t('aiSearch.err'));
+  } finally {
+    if (!reachedEof) await reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }
 

@@ -28,29 +28,50 @@ export function normalizeProtocol(value) {
   return PROTOCOL_ALIASES[v] || v;
 }
 
+const utf8Encoder = new TextEncoder();
+
 /**
  * SSE 行切分：喂任意文本块，吐出其中的 `data:` 载荷。
  * 跨块的半行残留在内部缓冲；end() 处理流末尾没有换行的最后一行（个别 provider 不补换行）。
+ * 内置单行（含未闭合行缓冲）与总流字节上限，防止异常上游打爆内存。
  */
-export function createSseSplitter() {
+export function createSseSplitter({ maxLineBytes = 256 * 1024, maxStreamBytes = 4 * 1024 * 1024 } = {}) {
   let buffer = '';
+  let totalBytes = 0;
+  let failed = false;
+
+  const rejectLimit = () => {
+    failed = true;
+    buffer = '';
+    throw Object.assign(new Error('LLM 上游 SSE 响应超过大小限制'), { status: 502 });
+  };
+
   const payloadOf = (line) => {
     const trimmed = line.trim();
     return trimmed.startsWith('data:') ? trimmed.slice(5).trim() : null;
   };
+
   return {
     push(text) {
+      if (failed) rejectLimit();
+      totalBytes += utf8Encoder.encode(text).byteLength;
+      if (totalBytes > maxStreamBytes) rejectLimit();
+
       buffer += text;
       const out = [];
       let nl;
       while ((nl = buffer.indexOf('\n')) >= 0) {
-        const payload = payloadOf(buffer.slice(0, nl));
+        const line = buffer.slice(0, nl);
+        if (utf8Encoder.encode(line).byteLength > maxLineBytes) rejectLimit();
         buffer = buffer.slice(nl + 1);
+        const payload = payloadOf(line);
         if (payload !== null) out.push(payload);
       }
+      if (utf8Encoder.encode(buffer).byteLength > maxLineBytes) rejectLimit();
       return out;
     },
     end() {
+      if (failed) rejectLimit();
       const payload = buffer ? payloadOf(buffer) : null;
       buffer = '';
       return payload ? [payload] : [];

@@ -75,6 +75,17 @@ describe('SSE 切分', () => {
   test('非 data: 行（event:/注释）被跳过', () => {
     assert.deepEqual(collectPayloads(['event: ping\ndata: {"a":1}\n\n']), ['{"a":1}']);
   });
+
+  test('超过单行或总流字节上限时抛出 502 并拒绝后续调用', () => {
+    const lineLimited = createSseSplitter({ maxLineBytes: 12, maxStreamBytes: 100 });
+    assert.throws(() => lineLimited.push('data: 中文字'), { status: 502 });
+    assert.throws(() => lineLimited.end(), { status: 502 });
+
+    const streamLimited = createSseSplitter({ maxLineBytes: 32, maxStreamBytes: 24 });
+    assert.deepEqual(streamLimited.push('data: a\r\n\r\n'), ['a']);
+    assert.deepEqual(streamLimited.push('data: b\r\n\r\n'), ['b']);
+    assert.throws(() => streamLimited.push('data: c\r\n\r\n'), { status: 502 });
+  });
 });
 
 describe('OpenAI reducer', () => {
