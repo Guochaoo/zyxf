@@ -159,3 +159,49 @@ describe('chatStream 的 401 处理', () => {
     }
   });
 });
+
+describe('chatStream 流式解析与异常断流处理', () => {
+  function mockStream(chunks) {
+    const prevFetch = global.fetch;
+    const bytes = new TextEncoder().encode(chunks.join(''));
+    const stream = new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < bytes.length; i += 3) {
+          controller.enqueue(bytes.slice(i, i + 3));
+        }
+        controller.close();
+      },
+    });
+    global.fetch = vi.fn(async () => ({ ok: true, body: stream }));
+    return () => {
+      global.fetch = prevFetch;
+    };
+  }
+
+  test('支持跨块多字节 UTF-8 拆分、CRLF 换行与 done 结束', async () => {
+    const restore = mockStream([
+      ': ping\r\ndata: {"type":"delta","text":"高数"}\r\n\r\n',
+      'data: {"type":"files","files":[{"id":1}]}\n\ndata: {"type":"done"}\n\n',
+    ]);
+    const onDelta = vi.fn();
+    const onFiles = vi.fn();
+    try {
+      const { chatStream } = await import('../api.js');
+      await chatStream([], { onDelta, onFiles });
+      expect(onDelta).toHaveBeenCalledWith('高数');
+      expect(onFiles).toHaveBeenCalledWith([{ id: 1 }]);
+    } finally {
+      restore();
+    }
+  });
+
+  test('流未收到 done 事件即结束时抛出错误而不是静默成功', async () => {
+    const restore = mockStream(['data: {"type":"files","files":[]}\n\n']);
+    try {
+      const { chatStream } = await import('../api.js');
+      await expect(chatStream([])).rejects.toThrow();
+    } finally {
+      restore();
+    }
+  });
+});

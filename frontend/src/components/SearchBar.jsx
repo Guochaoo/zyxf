@@ -11,7 +11,6 @@ import AiSearchCard from './AiSearchCard.jsx';
 import { openFolderOrFile } from '../ui.js';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { useAiSearch } from '../hooks/useAiSearch.js';
-import { useSettingsRoute } from '../hooks/useSettingsRoute.js';
 import { useResource } from '../data/resource.js';
 
 export default function SearchBar({ className = '' }) {
@@ -26,8 +25,6 @@ export default function SearchBar({ className = '' }) {
   const dropdownRef = useRef(null);
   const timerRef = useRef(null);
   const navigate = useNavigate();
-  // 齿轮（出错态）→ 设置弹窗的「AI 搜索配置」板块。
-  const { openSettingsAt } = useSettingsRoute();
   const ai = useAiSearch();
   const aiReset = ai.reset;
 
@@ -131,12 +128,6 @@ export default function SearchBar({ className = '' }) {
     openFolderOrFile(item, navigate);
   };
 
-  // 出错态的齿轮：先收起候选框再进设置（弹窗盖在资料库之上，背后页面照常渲染）。
-  const openAiSettings = useCallback(() => {
-    setOpen(false);
-    openSettingsAt('ai');
-  }, [openSettingsAt]);
-
   const total = results ? (results.folders?.length || 0) + (results.files?.length || 0) : 0;
 
   const handleDownload = async (e, file) => {
@@ -210,7 +201,6 @@ export default function SearchBar({ className = '' }) {
                 query={q}
                 ai={ai}
                 onOpenItem={handleResult}
-                onOpenSettings={openAiSettings}
               />
             </div>
             {err ? (

@@ -299,7 +299,6 @@ const zh = {
     back: '返回',
     navAria: '设置板块',
     nav: {
-      ai: 'AI 搜索配置',
       account: '账户信息',
       appearance: '外观',
     },
@@ -312,25 +311,6 @@ const zh = {
       brand: '仲英学辅',
       langGroupTitle: '字体和语言',
       selectLang: '选择语言',
-    },
-    ai: {
-      modeAria: '配置来源',
-      modeServer: '使用服务器配置',
-      modeCustom: '使用自定义配置',
-      baseUrl: 'API 地址',
-      protocol: 'API 协议',
-      // 协议名是官方专有名词，与下拉里的 id 一一对应，不做本地化
-      protocolOpenaiCompletions: 'OpenAI Chat Completions',
-      protocolOpenaiResponses: 'OpenAI Responses',
-      protocolAnthropicMessages: 'Anthropic Messages',
-      apiKey: 'API Key',
-      model: '模型',
-      hint: '地址、API Key、模型三项都填写后才生效。配置仅保存在本地浏览器。',
-      hintServer: '使用服务器已配置的模型，不在本地保存任何密钥。',
-      // 三项没填完时点保存的拦截提示（同时把缺的字段标签标红）
-      errorIncomplete: '三项没填完，配置没有保存——请补齐标红的字段。',
-      restore: '恢复默认设置',
-      save: '保存',
     },
     account: {
       notLogin: '尚未登录',
@@ -350,7 +330,6 @@ const zh = {
     searching: 'AI 搜索正在查找…',
     describe: '基于你的描述，你可能想找以下资料',
     noResult: 'AI 没有找到相关资料',
-    loginRequired: '登录后才能使用自带 Key 的 AI 搜索',
     retry: '重试',
     err: 'AI 服务出错',
   },

@@ -14,7 +14,7 @@ routes = [
 directory = "../frontend/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = [ "/api/*", "/health", "/dzhz", "/dzhz/*", "/games/*" ]
+run_worker_first = [ "/api/*", "/health" ]
 
 # D1 数据库绑定（已创建在 APAC 亚太区域）
 [[d1_databases]]

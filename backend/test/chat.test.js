@@ -196,130 +196,16 @@ describe('POST /api/chat', () => {
     assert.equal(limited, 1);
   });
 
-  test('client-provided LLM config works for a signed-in user without server env config', async () => {
-    llmState.enabled = false; // 服务端未配置
-    llmState.script = [[{ type: 'delta', text: 'ok' }]];
-    const xff = { 'x-forwarded-for': '203.0.113.130' };
-
-    const res = await request('POST', '/api/chat', {
-      headers: { ...xff, ...userAuth() },
-      body: {
-        messages: [{ role: 'user', content: 'hi' }],
-        llm: { apiKey: 'client-key', baseUrl: 'https://llm.test/v1/', model: 'test-model' },
-      },
-    });
-    assert.equal(res.status, 200);
-    const events = await readSse(res);
-    assert.equal(events.at(-1).type, 'done');
-    // 配置被规范化（去尾斜杠）并传给 LLM 客户端；未指定协议时按 openai-completions
-    assert.deepEqual(llmState.calls[0].config, {
-      apiKey: 'client-key',
-      baseUrl: 'https://llm.test/v1',
-      model: 'test-model',
-      protocol: 'openai-completions',
-    });
-  });
-
-  test('client can pick the anthropic protocol (passed through to the LLM client)', async () => {
-    llmState.enabled = false;
-    llmState.script = [[{ type: 'delta', text: 'ok' }]];
-    const res = await request('POST', '/api/chat', {
-      headers: { 'x-forwarded-for': '203.0.113.134', ...userAuth() },
-      body: {
-        messages: [{ role: 'user', content: 'hi' }],
-        llm: {
-          apiKey: 'sk-ant',
-          baseUrl: 'https://api.anthropic.com/v1',
-          model: 'claude-sonnet-4-5',
-          protocol: 'anthropic-messages',
-        },
-      },
-    });
-    assert.equal(res.status, 200);
-    assert.equal(llmState.calls[0].config.protocol, 'anthropic-messages');
-  });
-
-  // 旧客户端/旧存储里存的是 openai / anthropic：别名要映射到规范名，不能作废整份配置
-  test('legacy protocol aliases are normalized (openai → openai-completions)', async () => {
-    llmState.enabled = false;
-    llmState.script = [[{ type: 'delta', text: 'ok' }]];
-    const res = await request('POST', '/api/chat', {
-      headers: { 'x-forwarded-for': '203.0.113.136', ...userAuth() },
-      body: {
-        messages: [{ role: 'user', content: 'hi' }],
-        llm: { apiKey: 'k', baseUrl: 'https://llm.test/v1', model: 'm', protocol: 'openai' },
-      },
-    });
-    assert.equal(res.status, 200);
-    assert.equal(llmState.calls[0].config.protocol, 'openai-completions');
-  });
-
-  // 显式填了不支持的协议时不静默降级（否则用户以为切了协议，实际还按 OpenAI 发）
-  test('unsupported protocol makes the client config invalid → 503', async () => {
+  test('returns 503 when server LLM is not enabled even if client passes llm field', async () => {
     llmState.enabled = false;
     const res = await request('POST', '/api/chat', {
-      headers: { 'x-forwarded-for': '203.0.113.135', ...userAuth() },
+      headers: { 'x-forwarded-for': '203.0.113.130', ...userAuth() },
       body: {
         messages: [{ role: 'user', content: 'hi' }],
-        llm: { apiKey: 'k', baseUrl: 'https://llm.test/v1', model: 'm', protocol: 'gemini' },
+        llm: { apiKey: 'client-key', baseUrl: 'https://llm.test/v1', model: 'test-model' },
       },
     });
     assert.equal(res.status, 503);
     assert.equal(llmState.calls.length, 0);
-  });
-
-  // IMPROVE-10：服务端未配置时，自带 Key 的路径等于让本站代理任意公网 https 上游 → 必须登录。
-  test('anonymous client-config requests are rejected (401)', async () => {
-    llmState.enabled = false;
-    const xff = { 'x-forwarded-for': '203.0.113.132' };
-    const res = await request('POST', '/api/chat', {
-      headers: xff,
-      body: {
-        messages: [{ role: 'user', content: 'hi' }],
-        llm: { apiKey: 'client-key', baseUrl: 'https://llm.test/v1', model: 'test-model' },
-      },
-    });
-    assert.equal(res.status, 401);
-    const body = await res.json();
-    assert.match(body.error, /登录/);
-    // 在鉴权前就拒绝：既不解析客户端 baseUrl，也不触达上游
-    assert.equal(llmState.calls.length, 0);
-  });
-
-  // 生产主场景（服务端已配置 LLM_*）不受 IMPROVE-10 影响：匿名照旧可用，且客户端配置被忽略。
-  test('anonymous requests still work when the server has its own LLM config', async () => {
-    llmState.enabled = true;
-    llmState.script = [[{ type: 'delta', text: 'ok' }]];
-    const res = await request('POST', '/api/chat', {
-      headers: { 'x-forwarded-for': '203.0.113.133' },
-      body: {
-        messages: [{ role: 'user', content: 'hi' }],
-        llm: { apiKey: 'client-key', baseUrl: 'https://llm.test/v1', model: 'test-model' },
-      },
-    });
-    assert.equal(res.status, 200);
-    assert.equal(llmState.calls[0].config, undefined);
-  });
-
-  test('invalid client config falls back to none → 503', async () => {
-    llmState.enabled = false;
-    const xff = { 'x-forwarded-for': '203.0.113.131', ...userAuth() };
-    const badProtocol = await request('POST', '/api/chat', {
-      headers: xff,
-      body: {
-        messages: [{ role: 'user', content: 'hi' }],
-        llm: { apiKey: 'k', baseUrl: 'ftp://llm.test', model: 'm' },
-      },
-    });
-    assert.equal(badProtocol.status, 503);
-
-    const incomplete = await request('POST', '/api/chat', {
-      headers: xff,
-      body: {
-        messages: [{ role: 'user', content: 'hi' }],
-        llm: { apiKey: 'k', model: 'm' },
-      },
-    });
-    assert.equal(incomplete.status, 503);
   });
 });

@@ -197,130 +197,7 @@
   gap: 20px;
 }
 
-/* ---- 智能对话配置 ---- */
-/* 配置来源：两个小圆点单选，纵向排列（原生 radio 去外观后自绘，保留键盘/读屏语义） */
-.settings-modes {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.settings-mode {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.settings-mode-input {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: var(--line-strong) 0px 0px 0px 1px;
-  cursor: pointer;
-  transition: box-shadow 150ms ease;
-}
-
-.settings-mode-input:checked {
-  background: radial-gradient(circle, var(--ink) 0 4px, transparent 4px);
-  box-shadow: var(--ink) 0px 0px 0px 1px;
-}
-
-/* 选中/未选只换颜色 + 圆点填充，不改字重（改字重会让文字宽度跳动） */
-.settings-mode-label {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink-2);
-  transition: color 150ms ease;
-}
-
-.settings-mode--active .settings-mode-label {
-  color: var(--ink);
-}
-
-/* 字段分组：靠留白分隔（无界理念，不用色块也不用描边）；卡片本身白底，无需底色块 */
-.settings-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.settings-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.settings-field-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-2);
-  letter-spacing: 0.01em;
-}
-
-/* 输入框：浅灰底色块本身就是边界（无界），既无描边细线也无聚焦光晕
-   （与登录页输入框同款做法）。暗色下改用 --field，避免亮色块刺眼。 */
-.settings-input {
-  width: 100%;
-  padding: 9px 12px;
-  border: 0;
-  border-radius: 10px;
-  background: #f5f5f5;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
-  outline: none;
-  box-shadow: none;
-  transition: background-color 150ms ease;
-}
-
-.settings-input::placeholder {
-  color: var(--ink-3);
-}
-
-/* 协议下拉：原生 <select> 的弹出列表由系统绘制（浅色直角、系统高亮），与主题和「无界」
-   风格都冲突，因此改成「按钮触发器 + Level 3 浮层」自绘；触发器外观与输入框一致。 */
-.settings-select {
-  position: relative;
-  display: block;
-}
-
-.settings-select-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  padding: 9px 12px;
-  border: 0;
-  border-radius: 10px;
-  background: #f5f5f5;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 150ms ease;
-}
-
-.settings-select-trigger svg {
-  flex-shrink: 0;
-  color: var(--ink-3);
-}
-
-.settings-select-value {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* 弹窗内的浮层（DESIGN.md §6 Level 3）：纯投影、无描边、无光晕；语言下拉与协议下拉共用 */
+/* 弹窗内的浮层（DESIGN.md §6 Level 3）：纯投影、无描边、无光晕 */
 .settings-popover {
   position: absolute;
   top: calc(100% + 6px);
@@ -361,54 +238,6 @@
 
 .settings-popover-option--selected {
   color: var(--ink);
-}
-
-/* 暗色下 #f5f5f5 会变成刺眼亮块，改用 token 灰底 */
-[data-theme='dark'] .settings-input,
-[data-theme='dark'] .settings-select-trigger {
-  background: var(--field);
-}
-
-.settings-hint {
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--ink-3);
-}
-
-/* 校验提示（保存被拦下时出现）+ 常驻说明：合成一块，间距比区块节奏更紧 */
-.settings-notes {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-/* 错误用语义红（--red），只给文字，不加描边——设置区输入框一律靠底色表达边界 */
-.settings-error {
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--red);
-}
-
-/* 必填项缺失：标红该字段的标签（这是最轻的信号，仍然不画描边） */
-.settings-field--invalid .settings-field-label {
-  color: var(--red);
-}
-
-/* ---- 按钮组（按钮本体复用站点 rb-btn-dark / rb-btn-ghost）----
-   固定在右栏右下角：作为 .settings-content 的底部条（不在滚动区内，内容再长也不会被推走）。 */
-.settings-actions {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 24px 18px;
-}
-
-/* 次级按钮在本条里跟主按钮配对展示，圆角对齐到 rb-btn-dark 的 14px（其他页面的
-   ghost 仍是 6px，属站点既有规范，不在此处统一） */
-.settings-actions .rb-btn-ghost {
-  border-radius: 14px;
 }
 
 /* ---- 账户信息 ---- */
@@ -603,11 +432,11 @@
   color: var(--ink-2);
 }
 
-/* 语言下拉与协议下拉共用 .settings-popover / .settings-popover-option 样式 */
+/* 语言下拉共用 .settings-popover / .settings-popover-option 样式 */
 
 /* ---- 窄屏（≤640px）：整屏页面，视觉仿原生 App 设置页 ——
    灰底页面 + 白色圆角分组卡片；顶部条是「左侧圆形按钮 + 居中标题」，
-   导航变成一张白卡片里的列表行，区块内容各成一张卡片，底部操作条也是一张卡片。 ---- */
+   导航变成一张白卡片里的列表行，区块内容各成一张卡片。 ---- */
 @media (max-width: 640px) {
   .settings-backdrop {
     padding: 0;
@@ -728,14 +557,6 @@
   .settings-section {
     gap: 18px;
     padding: 14px;
-    border-radius: 16px;
-    background: var(--surface);
-  }
-
-  /* 底部操作条：同样是一张白卡片，钉在页面底部 */
-  .settings-actions {
-    margin: 0 12px 12px;
-    padding: 12px;
     border-radius: 16px;
     background: var(--surface);
   }

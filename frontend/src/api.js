@@ -36,21 +36,11 @@ export default api;
 // ---- helpers ----
 
 /**
- * 服务端 AI 是否已配置（只读）。返回 { enabled: boolean }。
- * 前端用它避免在服务端已配置时仍上传用户自带的 Key。
- */
-export async function getChatStatus() {
-  const { data } = await api.get('/chat/status');
-  return data;
-}
-
-/**
  * AI 聊天（SSE 流式）。axios 不支持流式响应，用原生 fetch 逐行解析。
  * 事件回调：onDelta（文本增量）、onFiles（引用的文件列表）。
- * llm 为可选的客户端配置 { apiKey, baseUrl, model }（前端设置面板，自带 Key）。
  * 用 AbortSignal 中止；非 2xx 抛 Error（message 为后端中文提示）。
  */
-export async function chatStream(messages, { onDelta, onFiles, signal, llm } = {}) {
+export async function chatStream(messages, { onDelta, onFiles, signal } = {}) {
   const token = getToken();
   const res = await fetch(`${API_BASE}/chat`, {
     method: 'POST',
@@ -58,7 +48,7 @@ export async function chatStream(messages, { onDelta, onFiles, signal, llm } = {
       'content-type': 'application/json',
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ messages, ...(llm ? { llm } : {}) }),
+    body: JSON.stringify({ messages }),
     signal,
   });
 
@@ -77,25 +67,44 @@ export async function chatStream(messages, { onDelta, onFiles, signal, llm } = {
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let nl;
-    while ((nl = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, nl).trim();
-      buffer = buffer.slice(nl + 1);
-      if (!line.startsWith('data:')) continue;
-      let event;
-      try {
-        event = JSON.parse(line.slice(5).trim());
-      } catch {
-        continue;
-      }
-      if (event.type === 'delta') onDelta?.(event.text);
-      else if (event.type === 'files') onFiles?.(event.files);
-      else if (event.type === 'error') throw new Error(event.message || i18n.t('aiSearch.err'));
+  let completed = false;
+  let reachedEof = false;
+
+  const consumeLine = (rawLine) => {
+    const line = rawLine.trim();
+    if (!line.startsWith('data:')) return;
+    let event;
+    try {
+      event = JSON.parse(line.slice(5).trim());
+    } catch {
+      return;
     }
+    if (event.type === 'delta') onDelta?.(event.text);
+    else if (event.type === 'files') onFiles?.(event.files);
+    else if (event.type === 'error') throw new Error(event.message || i18n.t('aiSearch.err'));
+    else if (event.type === 'done') completed = true;
+  };
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        reachedEof = true;
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buffer.indexOf('\n')) >= 0) {
+        consumeLine(buffer.slice(0, nl));
+        buffer = buffer.slice(nl + 1);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer) consumeLine(buffer);
+    if (!completed) throw new Error(i18n.t('aiSearch.err'));
+  } finally {
+    if (!reachedEof) await reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }
 

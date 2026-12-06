@@ -10,7 +10,6 @@ function renderCard(overrides = {}, props = {}) {
     text: '',
     items: null,
     error: '',
-    loginRequired: false,
     run: vi.fn(),
     reset: vi.fn(),
     ...overrides,
@@ -70,14 +69,6 @@ describe('AiSearchCard', () => {
     }
   });
 
-  // IMPROVE-10：服务端未配置 + 未登录 + 自带 Key 时后端要求登录，入口直接换成提示。
-  test('需要登录时入口改成提示且不可点', () => {
-    const { ai } = renderCard({ loginRequired: true });
-    expect(screen.getByText('登录后才能使用自带 Key 的 AI 搜索')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button'));
-    expect(ai.run).not.toHaveBeenCalled();
-  });
-
   test('查找中：状态文案 + 流光泛光', () => {
     const { container } = renderCard({ status: 'loading' });
     expect(screen.getByText('AI 搜索正在查找…')).toBeInTheDocument();
@@ -114,7 +105,7 @@ describe('AiSearchCard', () => {
     expect(screen.queryByText('基于你的描述，你可能想找以下资料')).toBeNull();
   });
 
-  test('失败：给出错误、重试与设置入口', () => {
+  test('失败：给出错误与重试', () => {
     const { ai } = renderCard({ status: 'error', error: 'AI 功能未配置' });
     expect(screen.getByText('AI 功能未配置')).toBeInTheDocument();
 

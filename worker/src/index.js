@@ -37,21 +37,10 @@ app.use('*', async (c, next) => {
 // 2. 身份认证中间件（解析 Bearer Token 并注入 c.get('user')）
 app.use('*', authMiddleware);
 
-// 3. 健康检查与遗留路由兼容
+// 3. 健康检查
 const healthHandler = (c) => c.json({ ok: true, time: Date.now(), runtime: 'cloudflare-workers' });
 app.get('/health', healthHandler);
 app.get('/api/health', healthHandler);
-
-// 岱宗盒子已迁至独立域名（保留与原 nginx.conf 一致的 301 跳转与 410 提示）
-app.get('/dzhz', (c) => c.redirect('https://dzhz.top/', 301));
-app.get('/dzhz/*', (c) => {
-  const url = new URL(c.req.url);
-  return c.redirect(`https://dzhz.top${url.pathname}${url.search}`, 301);
-});
-app.all('/games/*', (c) => {
-  c.header('Cache-Control', 'no-store');
-  return c.json({ error: '小游戏全服榜已迁至独立服务，请更新到最新版本继续使用' }, 410);
-});
 
 // 4. 业务路由挂载（/api/*）
 const api = new Hono();
