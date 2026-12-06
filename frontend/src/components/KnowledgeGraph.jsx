@@ -2,20 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Globe, Maximize, X } from 'lucide-react';
-import {
-  forceCenter,
-  forceCollide,
-  forceManyBody,
-  forceLink,
-  forceSimulation,
-} from 'd3-force';
+import { createGraphSimulation, restorePositions, LARGE_GRAPH_SIZE, VIEW_W, VIEW_H } from './graphLayout.js';
+import { layoutInBackground } from './graphLayoutAsync.js';
 import { useFolderTree } from '../hooks/useFolderTree.js';
 import PanelHeader from './PanelHeader.jsx';
 import { ICON_BUTTON_CLASS, EASE_COLLAPSE } from './ui.js';
 import { openFilePreview } from '../ui.js';
 
-const VIEW_W = 600;
-const VIEW_H = 420;
+// Only retain layouts for the live source arrays; a refreshed tree gets a new key.
+const layoutCache = new WeakMap();
 
 // 图谱区高度：原卡片高 295px，头部栏占 37px（p-1.5×2 + size-6 + 1px 分割线）。
 const GRAPH_H = '258px';
@@ -104,15 +99,6 @@ export default function KnowledgeGraph({ currentId = 0, className = '', onFullCh
     () => localSubgraph(fullGraph.nodes, fullGraph.links, currentId),
     [fullGraph, currentId]
   );
-  // 全库弹窗用的拷贝与 currentId 解耦（IMPROVE-52）：拷贝只为防 d3-force 就地改写
-  // fullGraph，依赖 currentId 会让每次切目录都全库 spread 一遍。
-  const { fullNodes, fullLinks } = useMemo(
-    () => ({
-      fullNodes: fullGraph.nodes.map((n) => ({ ...n })),
-      fullLinks: fullGraph.links.map((l) => ({ ...l })),
-    }),
-    [fullGraph]
-  );
 
   const onNavigate = useCallback(
     (node) => {
@@ -125,7 +111,7 @@ export default function KnowledgeGraph({ currentId = 0, className = '', onFullCh
     [navigate]
   );
 
-  const empty = !loading && fullNodes.length <= 1;
+  const empty = !loading && fullGraph.nodes.length <= 1;
 
   // Let the parent (App) know when the enlarged dialog opens/closes so it can
   // hide the floating menu button while the dialog is up.
@@ -181,7 +167,8 @@ export default function KnowledgeGraph({ currentId = 0, className = '', onFullCh
       </PanelHeader>
       {/* 图谱内容区：高度动画收起/展开，下方对话卡片（flex-1）自然补位 */}
       <div
-        className="overflow-hidden transition-[height] duration-[360ms]"
+        inert={collapsed}
+        className="overflow-hidden transition-[height] duration-[360ms] motion-reduce:transition-none"
         style={{
           height: collapsed ? 0 : GRAPH_H,
           transitionTimingFunction: EASE_COLLAPSE,
@@ -198,6 +185,7 @@ export default function KnowledgeGraph({ currentId = 0, className = '', onFullCh
             currentId={currentId}
             onNavigate={onNavigate}
             height={GRAPH_H}
+            active={!collapsed}
           />
         )}
       </div>
@@ -220,8 +208,8 @@ export default function KnowledgeGraph({ currentId = 0, className = '', onFullCh
               <X className="h-5 w-5" />
             </button>
             <GraphCanvas
-              nodes={dialog === 'local' ? localNodes : fullNodes}
-              links={dialog === 'local' ? localLinks : fullLinks}
+              nodes={dialog === 'local' ? localNodes : fullGraph.nodes}
+              links={dialog === 'local' ? localLinks : fullGraph.links}
               currentId={currentId}
               onNavigate={onNavigate}
               height="100%"
@@ -245,14 +233,18 @@ export function buildDegrees(links) {
   return deg;
 }
 
-function GraphCanvas({ nodes, links, currentId, onNavigate, height }) {
+function GraphCanvas({ nodes: sourceNodes, links: sourceLinks, currentId, onNavigate, height, active = true }) {
+  // D3 owns mutable simulation objects; each canvas must have its own copies.
+  const nodes = useMemo(() => sourceNodes.map((node) => ({ ...node })), [sourceNodes]);
+  const links = useMemo(() => sourceLinks.map((link) => ({ ...link, source: endpointId(link.source), target: endpointId(link.target) })), [sourceLinks]);
   const svgRef = useRef(null);
   const simRef = useRef(null);
   const dragRef = useRef(null);
   // IMPROVE-52：模拟的每一帧不再经过 React——tick/拖拽直接写 DOM 属性，
   // hover/缩放等低频状态仍走 state。元素引用按需从 DOM 收集（data-* 定位），
   // 集合规模与 nodes/links 不一致时重建。
-  const [, setMounted] = useState(0);
+  const [readyNodes, setReadyNodes] = useState(null);
+  const { t } = useTranslation();
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const [hovered, setHovered] = useState(null);
   const neighborsRef = useRef(new Set());
@@ -297,79 +289,84 @@ function GraphCanvas({ nodes, links, currentId, onNavigate, height }) {
     }
   }, [nodes, links]);
 
-  // (Re)build the simulation whenever the node set changes.
+  // Large initial layouts run off the UI thread. Each canvas owns its mutable
+  // simulation; the cache contains coordinates only, never D3 objects.
   useEffect(() => {
-    simRef.current?.stop();
+    if (!active) return undefined;
+    let disposed = false;
+    let cancelLayout = () => {};
+    let sim;
+    const large = nodes.length >= LARGE_GRAPH_SIZE;
+    setReadyNodes(null);
     setView({ x: 0, y: 0, k: 1 });
     setHovered(null);
     linkElsRef.current = null;
     nodeElsRef.current = null;
+
+    function finish() {
+      if (disposed) return;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const n of nodes) {
+        minX = Math.min(minX, n.x);
+        maxX = Math.max(maxX, n.x);
+        minY = Math.min(minY, n.y);
+        maxY = Math.max(maxY, n.y);
+      }
+      if (minX !== Infinity) {
+        const pad = 40;
+        const k = Math.min(2.0, Math.max(0.35, (VIEW_W - pad * 2) / (maxX - minX + pad), (VIEW_H - pad * 2) / (maxY - minY + pad)));
+        setView({
+          k,
+          x: VIEW_W / 2 - ((minX + maxX) / 2) * k,
+          y: VIEW_H / 2 - ((minY + maxY) / 2) * k,
+        });
+      }
+      if (sim) {
+        sim.on('tick', applyPositions);
+        simRef.current = sim;
+        // A large graph is already settled; avoid reheating thousands of SVG
+        // elements just for the decorative residual motion.
+        if (!large) sim.alpha(0.1).restart();
+      }
+      setReadyNodes(nodes);
+    }
+
     if (nodes.length <= 1) {
-      // A lone node never gets a simulation to place it; park it dead-center
-      // so the positioned render gate below stays satisfied.
       if (nodes[0]) {
         nodes[0].x = VIEW_W / 2;
         nodes[0].y = VIEW_H / 2;
       }
-      setMounted((t) => t + 1);
-      return undefined;
+      finish();
+    } else if (large) {
+      const cached = layoutCache.get(sourceNodes);
+      function accept(positions) {
+        if (disposed) return;
+        restorePositions(nodes, positions);
+        layoutCache.set(sourceNodes, { links: sourceLinks, positions });
+        // Recreate link references and forces for interactive dragging, but
+        // leave the simulation stopped until the user actually drags.
+        sim = createGraphSimulation(nodes, links);
+        sim.alpha(0);
+        finish();
+      }
+      if (cached?.links === sourceLinks) accept(cached.positions);
+      else cancelLayout = layoutInBackground(nodes, links, accept);
+    } else {
+      sim = createGraphSimulation(nodes, links);
+      sim.tick(300);
+      finish();
     }
-
-    const sim = forceSimulation(nodes)
-      .force(
-        'link',
-        forceLink(links)
-          .id((d) => d.id)
-          .distance(55)
-          .strength(0.5)
-      )
-      .force('charge', forceManyBody().strength(-220))
-      .force('center', forceCenter(VIEW_W / 2, VIEW_H / 2).strength(0.5))
-      .force(
-        'collide',
-        forceCollide((n) => radiusOf(n) + 2).iterations(3)
-      );
-    sim.stop();
-    sim.tick(300); // settle deterministically
-    // 残余运动逐帧直写 DOM（IMPROVE-52）：原实现每帧 setState 让全量 SVG 走一遍
-    // reconcile，全库视图节点多时是明显的卡顿源。
-    sim.on('tick', applyPositions);
-    sim.alpha(0.1).restart(); // subtle residual motion
-    simRef.current = sim;
-
-    // Fit the settled graph into the view (forestry-style auto-fit).
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const n of nodes) {
-      minX = Math.min(minX, n.x);
-      maxX = Math.max(maxX, n.x);
-      minY = Math.min(minY, n.y);
-      maxY = Math.max(maxY, n.y);
-    }
-    if (minX !== Infinity) {
-      const pad = 40;
-      const k = Math.min(2.0, Math.max(0.35, (VIEW_W - pad * 2) / (maxX - minX + pad), (VIEW_H - pad * 2) / (maxY - minY + pad)));
-      setView({
-        k,
-        x: VIEW_W / 2 - ((minX + maxX) / 2) * k,
-        y: VIEW_H / 2 - ((minY + maxY) / 2) * k,
-      });
-    }
-    // tick(300) 已就地写出坐标，这里触发一次 React 渲染按真实坐标挂载 SVG；
-    // 之后位置变化全部走 applyPositions，不再有逐帧 setState。
-    setMounted((t) => t + 1);
 
     return () => {
-      sim.stop();
-      // 解绑 tick（BUG-67）：只 stop 不摘监听时，旧模拟的回调仍在（节点集每次变化都重建
-      // 一份 simulation），卸载后继续 setState、逐帧触发无意义重渲染。
-      sim.on('tick', null);
+      disposed = true;
+      cancelLayout();
+      sim?.stop();
+      sim?.on('tick', null);
+      dragRef.current = null;
+      for (const node of nodes) { node.fx = null; node.fy = null; }
       simRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, links, applyPositions]);
+  }, [nodes, links, sourceNodes, sourceLinks, applyPositions, active]);
 
   // Recompute neighbors when hovering.
   const onHover = useCallback(
@@ -440,7 +437,6 @@ function GraphCanvas({ nodes, links, currentId, onNavigate, height }) {
   const onNodeDown = useCallback((e, node) => {
     if (e.button !== 0) return;
     e.stopPropagation();
-    const sim = simRef.current;
     dragRef.current = {
       mode: 'node',
       node,
@@ -451,11 +447,6 @@ function GraphCanvas({ nodes, links, currentId, onNavigate, height }) {
       moved: 0,
     };
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (sim) {
-      sim.alphaTarget(0.3).restart();
-      node.fx = node.x;
-      node.fy = node.y;
-    }
   }, []);
 
   const onNodeMove = useCallback(
@@ -464,7 +455,10 @@ function GraphCanvas({ nodes, links, currentId, onNavigate, height }) {
       if (!d || d.mode !== 'node') return;
       const dx = e.clientX - d.startX;
       const dy = e.clientY - d.startY;
-      if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = 1;
+      if (!d.moved && Math.abs(dx) + Math.abs(dy) > 3) {
+        d.moved = 1;
+        simRef.current?.alpha(0.3).alphaTarget(0.3).restart();
+      }
       if (!d.moved) return;
       const k = view.k || 1;
       const node = d.node;
@@ -483,7 +477,7 @@ function GraphCanvas({ nodes, links, currentId, onNavigate, height }) {
       const d = dragRef.current;
       dragRef.current = null;
       const sim = simRef.current;
-      if (sim) {
+      if (sim && d?.moved) {
         sim.alphaTarget(0);
         node.fx = null;
         node.fy = null;
@@ -495,13 +489,8 @@ function GraphCanvas({ nodes, links, currentId, onNavigate, height }) {
 
   const showLabels = view.k > 1.2;
   const svgH = typeof height === 'number' ? `${height}px` : height;
-  // d3-force assigns node.x/node.y inside the effect above, which runs after
-  // the first commit — so freshly built node objects have no positions on
-  // that first render. Gating here avoids `translate(undefined,undefined)`
-  // (React logs "Expected number" per such <g>). Once ticked, positions are
-  // always numbers, so this is only ever false for one commit.
-  const positioned =
-    nodes.length === 0 || nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y));
+  // Do not expose partly initialized coordinates during an asynchronous layout.
+  const positioned = readyNodes === nodes;
 
   return (
     <svg
@@ -514,6 +503,11 @@ function GraphCanvas({ nodes, links, currentId, onNavigate, height }) {
       onPointerUp={onBackgroundUp}
       onPointerLeave={onBackgroundUp}
     >
+      {!positioned && active && (
+        <text x={VIEW_W / 2} y={VIEW_H / 2} textAnchor="middle" fontSize={12} fill="var(--ink-3)" role="status">
+          {t('common.loading')}
+        </text>
+      )}
       {positioned && (
         <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
           {links.map((l, i) => {
@@ -549,6 +543,12 @@ function GraphCanvas({ nodes, links, currentId, onNavigate, height }) {
                 onPointerDown={(e) => onNodeDown(e, n)}
                 onPointerMove={onNodeMove}
                 onPointerUp={(e) => onNodeUp(e, n)}
+                onPointerCancel={() => {
+                  dragRef.current = null;
+                  n.fx = null;
+                  n.fy = null;
+                  simRef.current?.alphaTarget(0);
+                }}
                 onMouseEnter={() => onHover(n.id)}
                 onMouseLeave={() => onHover(null)}
               >

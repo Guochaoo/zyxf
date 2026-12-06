@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { render, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { buildGraph, localSubgraph, buildDegrees, nodeIdOf, endpointId } from '../components/KnowledgeGraph.jsx';
 
@@ -113,4 +113,18 @@ describe('知识图谱：组件挂载（属性接线回归）', () => {
       expect(document.querySelectorAll('line[data-link]')).toHaveLength(3);
     });
   });
+});
+
+test('收起时切换目录不初始化新图谱，展开后才绘制', async () => {
+  const { default: KnowledgeGraph } = await import('../components/KnowledgeGraph.jsx');
+  const { container, rerender } = render(<MemoryRouter><KnowledgeGraph currentId={0} /></MemoryRouter>);
+  await waitFor(() => expect(container.querySelectorAll('g[data-node]')).toHaveLength(4));
+  fireEvent.click(container.querySelector('button[aria-expanded="true"]'));
+  try {
+    rerender(<MemoryRouter><KnowledgeGraph currentId={1} /></MemoryRouter>);
+    expect(container.querySelectorAll('g[data-node]')).toHaveLength(0);
+  } finally {
+    fireEvent.click(container.querySelector('button[aria-expanded="false"]'));
+  }
+  await waitFor(() => expect(container.querySelectorAll('g[data-node]')).toHaveLength(3));
 });
