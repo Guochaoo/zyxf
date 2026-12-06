@@ -1,9 +1,10 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import StaggeredMenu from '../components/StaggeredMenu.jsx';
 import { __resetStarsForTest } from '../components/GithubStarButton.jsx';
 import i18n from '../i18n/index.js';
+import { THEME_KEY } from '../ui.js';
 
 // 折叠菜单的按钮文字（打开菜单 / 关闭菜单）来自 t()。它被存进 useState 初值、
 // 之后仅由开合动画重建，因此语言切换时必须有一个 effect 把它拉回当前语言——
@@ -36,6 +37,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  localStorage.removeItem(THEME_KEY);
+  localStorage.removeItem('zyxf_lang');
+  document.documentElement.removeAttribute('data-theme');
   await i18n.changeLanguage('zh');
   vi.unstubAllGlobals();
 });
@@ -200,4 +204,57 @@ describe('StaggeredMenu 关闭后悬停开关文字不复位（BUG-110）', () =
     await new Promise((r) => setTimeout(r, 150));
     expect(inner().style.transform).toBe(t0);
   }, 15000);
+});
+
+describe('StaggeredMenu 主题与语言快捷按钮（无设置弹窗）', () => {
+  test('底部账号栏不再渲染设置按钮', () => {
+    renderMenu();
+    expect(document.querySelector('[aria-label="设置"]')).toBeNull();
+  });
+
+  test('主题按钮依次切换 system → dark → light → system，同步 data-theme 与 localStorage', async () => {
+    renderMenu();
+    fireEvent.click(document.querySelector('.sm-toggle'));
+    const panel = document.getElementById('staggered-menu-panel');
+    await waitFor(() => expect(panel.hasAttribute('inert')).toBe(false));
+
+    const themeBtn = () => screen.getByRole('button', { name: /切换主题/ });
+    expect(themeBtn()).toHaveTextContent('跟随系统');
+
+    fireEvent.click(themeBtn());
+    expect(themeBtn()).toHaveTextContent('暗色');
+    expect(localStorage.getItem(THEME_KEY)).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+
+    fireEvent.click(themeBtn());
+    expect(themeBtn()).toHaveTextContent('亮色');
+    expect(localStorage.getItem(THEME_KEY)).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+
+    fireEvent.click(themeBtn());
+    expect(themeBtn()).toHaveTextContent('跟随系统');
+    expect(localStorage.getItem(THEME_KEY)).toBe('system');
+  });
+
+  test('语言按钮在简体中文与 English 间切换，同步按钮文案与 <html lang>', async () => {
+    renderMenu();
+    fireEvent.click(document.querySelector('.sm-toggle'));
+    const panel = document.getElementById('staggered-menu-panel');
+    await waitFor(() => expect(panel.hasAttribute('inert')).toBe(false));
+
+    const langBtn = () => screen.getByRole('button', { name: /切换语言|Switch language/ });
+    expect(langBtn()).toHaveTextContent('简体中文');
+
+    fireEvent.click(langBtn());
+    await waitFor(() => expect(i18n.language).toBe('en'));
+    expect(langBtn()).toHaveTextContent('English');
+    expect(localStorage.getItem('zyxf_lang')).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
+
+    fireEvent.click(langBtn());
+    await waitFor(() => expect(i18n.language).toBe('zh'));
+    expect(langBtn()).toHaveTextContent('简体中文');
+    expect(localStorage.getItem('zyxf_lang')).toBe('zh');
+    expect(document.documentElement.lang).toBe('zh-CN');
+  });
 });

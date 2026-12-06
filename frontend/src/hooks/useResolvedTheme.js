@@ -3,9 +3,8 @@ import { useSyncExternalStore } from 'react';
 /**
  * 读取**当前实际生效**的主题（'light' | 'dark'），并随 `<html data-theme>` 变化自动更新。
  *
- * 为什么不用 useTheme()：那个 hook 每个调用点各持一份 state（App 与 SettingsModal 就是
- * 两个独立实例），在设置里切主题不会让别的组件重渲染。而 data-theme 是 useTheme 写入的
- * 唯一事实来源，直接订阅它最省事——画布类组件（liveline 的 axis 配色）必须拿到真实值。
+ * 直接订阅 `<html data-theme>` 可避免各处额外订阅系统媒体查询，画布类组件
+ * （liveline 的 axis 配色）只关心最终解析后的 'light' | 'dark'。
  */
 
 function subscribe(onChange) {

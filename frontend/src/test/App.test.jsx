@@ -13,13 +13,8 @@ vi.mock('../components/SearchBar.jsx', () => ({
   default: () => <input aria-label="搜索" placeholder="搜索" />,
 }));
 vi.mock('../components/StaggeredMenu.jsx', () => ({
-  default: ({ items, account, onOpenSettings }) => (
+  default: ({ items, account }) => (
     <nav>
-      {onOpenSettings && (
-        <button type="button" aria-label="设置" onClick={onOpenSettings}>
-          设置
-        </button>
-      )}
       {items.map((it) =>
         it.action ? (
           <button key={it.label} type="button" aria-label={it.ariaLabel} onClick={it.action}>
@@ -212,43 +207,10 @@ describe('App', () => {
 });
 
 
-// 设置是真实路由 /settings（手机端二级页面 = /settings/:section），
-// 所以系统返回手势由路由天然接管，且弹窗打开时背后仍是原页面。
-describe('App · 设置路由', () => {
-  test('打开设置会切到 /settings，并在原页面之上渲染设置（背后页面不卸载）', async () => {
-    renderApp();
-    expect(await screen.findByText('此文件夹为空')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: '设置' }));
-
-    // 设置界面出现：账户信息与外观板块（不再有 AI 搜索配置）
-    expect(screen.getByRole('button', { name: '账户信息' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '外观' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'AI 搜索配置' })).toBeNull();
-    expect(screen.getByText('尚未登录')).toBeInTheDocument();
-    // 背后仍是资料库页面（背景位置照常渲染）
-    expect(screen.getByText('此文件夹为空')).toBeInTheDocument();
-  });
-
-  test('直接访问 /settings 也能打开设置，且背后渲染资料库而不是被重定向', async () => {
+describe('App · 已移除设置页路由', () => {
+  test('菜单不再渲染设置按钮，直接访问 /settings 回退到资料库', async () => {
     renderApp('/settings');
-    expect(screen.getByRole('button', { name: '账户信息' })).toBeInTheDocument();
     expect(await screen.findByText('此文件夹为空')).toBeInTheDocument();
-  });
-
-  test('/settings/:section 深链直接进入对应板块', async () => {
-    renderApp('/settings/appearance');
-    expect(await screen.findByText('字体和语言')).toBeInTheDocument();
-  });
-
-  test('关闭设置后回到原页面（历史里不留 /settings 残影）', async () => {
-    renderApp();
-    fireEvent.click(await screen.findByRole('button', { name: '设置' }));
-    expect(screen.getByRole('button', { name: '账户信息' })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: '关闭' }));
-
-    expect(screen.queryByRole('button', { name: '账户信息' })).toBeNull();
-    expect(screen.getByText('此文件夹为空')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '设置' })).toBeNull();
   });
 });

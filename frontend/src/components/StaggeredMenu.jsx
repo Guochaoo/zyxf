@@ -1,8 +1,10 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { CircleUserRound, ExternalLink, LogIn, LogOut, Settings } from 'lucide-react';
+import { CircleUserRound, ExternalLink, Globe, LogIn, LogOut, Monitor, Moon, Sun } from 'lucide-react';
 import { useClickOutside } from '../hooks/useClickOutside.js';
+import useTheme from '../hooks/useTheme.js';
+import useLocale from '../hooks/useLocale.js';
 import GithubStarButton from './GithubStarButton.jsx';
 import './StaggeredMenu.css';
 
@@ -42,11 +44,13 @@ function resetPanelContent(g, panel) {
   }
   const socialTitle = panel.querySelector('.sm-socials-title');
   if (socialTitle) g.set(socialTitle, { opacity: 0 });
+  const prefBtns = Array.from(panel.querySelectorAll('.sm-pref-btn'));
+  if (prefBtns.length) g.set(prefBtns, { y: 20, opacity: 0 });
   const socialLinks = Array.from(panel.querySelectorAll('.sm-socials-link'));
   if (socialLinks.length) g.set(socialLinks, { y: 25, opacity: 0 });
   const accountCard = panel.querySelector('.sm-account-card');
   if (accountCard) g.set(accountCard, { y: 25, opacity: 0 });
-  return { itemEls, numberEls, socialTitle, socialLinks, accountCard };
+  return { itemEls, numberEls, prefBtns, socialTitle, socialLinks, accountCard };
 }
 
 // Pre-layer band colors: up to 4 accent colors (fallback pair); with 3+ the
@@ -75,12 +79,19 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
     closeOnClickAway = true,
     hideToggleButton = false,
     onMenuOpen,
-    onMenuClose,
-    onOpenSettings
+    onMenuClose
   },
   ref
 ) {
   const { t } = useTranslation();
+  const { theme, setTheme } = useTheme();
+  const { locale, setLocale } = useLocale();
+  const THEME_CYCLE = ['system', 'dark', 'light'];
+  const nextTheme = THEME_CYCLE[(THEME_CYCLE.indexOf(theme) + 1) % THEME_CYCLE.length];
+  const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor;
+  const themeLabel = t(`menu.theme.${theme}`);
+  const langLabel = locale === 'en' ? t('menu.langOptions.en') : t('menu.langOptions.zh');
+  const nextLocale = locale === 'en' ? 'zh' : 'en';
   const [open, setOpen] = useState(false);
   const openRef = useRef(false);
   const panelRef = useRef(null);
@@ -210,7 +221,7 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
       closeTweenRef.current = null;
     }
 
-    const { itemEls, numberEls, socialTitle, socialLinks, accountCard } = resetPanelContent(g, panel);
+    const { itemEls, numberEls, prefBtns, socialTitle, socialLinks, accountCard } = resetPanelContent(g, panel);
 
     const offscreen = position === 'left' ? -100 : 100;
     const layerStates = layers.map(el => ({ el, start: offscreen }));
@@ -276,6 +287,22 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
     }
 
     const socialsStart = panelInsertTime + panelDuration * 0.4;
+    if (prefBtns.length) {
+      tl.to(
+        prefBtns,
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.5,
+          ease: 'power3.out',
+          stagger: { each: 0.06, from: 'start' },
+          onComplete: () => {
+            g.set(prefBtns, { clearProps: 'all' });
+          }
+        },
+        Math.max(0, socialsStart - 0.04)
+      );
+    }
     if (socialTitle) {
       tl.to(
         socialTitle,
@@ -611,6 +638,28 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
             )}
           </ul>
           <div className="sm-panel-bottom">
+            <div className="sm-prefs" role="group" aria-label={t('menu.appearance')}>
+              <button
+                type="button"
+                className="sm-pref-btn"
+                aria-label={t('menu.themeSwitch', { mode: themeLabel })}
+                title={t('menu.themeSwitch', { mode: themeLabel })}
+                onClick={() => setTheme(nextTheme)}
+              >
+                <ThemeIcon size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>{themeLabel}</span>
+              </button>
+              <button
+                type="button"
+                className="sm-pref-btn"
+                aria-label={t('menu.langSwitch', { lang: langLabel })}
+                title={t('menu.langSwitch', { lang: langLabel })}
+                onClick={() => setLocale(nextLocale)}
+              >
+                <Globe size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>{langLabel}</span>
+              </button>
+            </div>
             {displaySocials && socialItems && socialItems.length > 0 && (
               <div className="sm-socials" aria-label={t('menu.officialChannels')}>
                 <h3 className="sm-socials-title">{t('menu.officialChannels')}</h3>
@@ -662,19 +711,6 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
               </>
             )}
             <span className="sm-account-actions">
-              {/* 设置：打开全局设置弹窗 */}
-              <button
-                type="button"
-                className="sm-account-action"
-                aria-label={t('menu.settings')}
-                title={t('menu.settings')}
-                onClick={() => {
-                  onOpenSettings?.();
-                  closeMenu();
-                }}
-              >
-                <Settings size={18} strokeWidth={1.6} aria-hidden="true" />
-              </button>
               <button
                 type="button"
                 className={`sm-account-action ${account.guest ? 'sm-account-action--login' : 'sm-account-action--logout'}`}
