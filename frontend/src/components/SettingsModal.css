@@ -286,87 +286,28 @@
 
 /* 协议下拉：原生 <select> 的弹出列表由系统绘制（浅色直角、系统高亮），与主题和「无界」
    风格都冲突，因此改成「按钮触发器 + Level 3 浮层」自绘；触发器外观与输入框一致。 */
-.settings-select {
-  position: relative;
-  display: block;
-}
-
-.settings-select-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.settings-native-select {
   width: 100%;
+  min-width: 0;
   padding: 9px 12px;
   border: 0;
   border-radius: 10px;
-  background: #f5f5f5;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 150ms ease;
-}
-
-.settings-select-trigger svg {
-  flex-shrink: 0;
-  color: var(--ink-3);
-}
-
-.settings-select-value {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* 弹窗内的浮层（DESIGN.md §6 Level 3）：纯投影、无描边、无光晕；语言下拉与协议下拉共用 */
-.settings-popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  z-index: 12;
-  padding: 6px;
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow:
-    rgba(0, 0, 0, 0.06) 0 4px 10px,
-    rgba(0, 0, 0, 0.12) 0 12px 32px;
-}
-
-.settings-popover-option {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-2);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    color 150ms ease;
-}
-
-.settings-popover-option:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-
-.settings-popover-option--selected {
-  color: var(--ink);
-}
-
-/* 暗色下 #f5f5f5 会变成刺眼亮块，改用 token 灰底 */
-[data-theme='dark'] .settings-input,
-[data-theme='dark'] .settings-select-trigger {
   background: var(--field);
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  color-scheme: light;
+}
+[data-theme='dark'] .settings-native-select {
+  color-scheme: dark;
+}
+[data-theme='dark'] .settings-input {
+  background: var(--field);
+}
+.settings-native-select:focus-visible {
+  outline: 2px solid #2563eb !important;
+  outline-offset: 2px;
 }
 
 .settings-hint {
@@ -565,10 +506,6 @@
 }
 
 /* 字体和语言：可展开下拉 */
-.settings-lang {
-  position: relative;
-}
-
 .settings-lang-row {
   display: flex;
   align-items: center;
@@ -576,34 +513,18 @@
   gap: 12px;
   width: 100%;
   padding: 12px 14px;
-  border: 0;
   border-radius: 12px;
   background: var(--field);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    color 150ms ease;
 }
-
-.settings-lang-row:hover {
-  background: var(--hover);
-}
-
 .settings-lang-label {
   font-size: 14px;
   color: var(--ink);
 }
-
 .settings-lang-value {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  width: auto;
+  max-width: 65%;
   font-size: 14px;
-  color: var(--ink-2);
 }
-
-/* 语言下拉与协议下拉共用 .settings-popover / .settings-popover-option 样式 */
 
 /* ---- 窄屏（≤640px）：整屏页面，视觉仿原生 App 设置页 ——
    灰底页面 + 白色圆角分组卡片；顶部条是「左侧圆形按钮 + 居中标题」，

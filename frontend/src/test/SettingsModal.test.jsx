@@ -54,61 +54,19 @@ async function goToAppearance() {
   await waitFor(() => expect(screen.getByText('字体和语言')).toBeInTheDocument());
 }
 
-const langRow = () => screen.getByRole('button', { name: /语言/ });
-const langMenu = () => document.querySelector('.settings-lang-menu');
-
 beforeEach(() => {
   localStorage.clear();
 });
 
-describe('SettingsModal 语言下拉：点击空白收起', () => {
-  test('点击行展开菜单，再点弹窗内空白处收起', async () => {
+describe('SettingsModal 原生语言选择', () => {
+  test('选择语言后应用生效', async () => {
     renderModal();
     await goToAppearance();
-
-    expect(langMenu()).toBeNull();
-    fireEvent.click(langRow());
-    expect(langMenu()).not.toBeNull();
-
-    // 点击弹窗内的非交互空白（板块标题）——mousedown 在容器外即收起
-    fireEvent.mouseDown(screen.getByText('字体和语言'));
-    await waitFor(() => expect(langMenu()).toBeNull());
-  });
-
-  test('点击遮罩（弹窗卡片之外）同样收起菜单', async () => {
-    renderModal();
-    await goToAppearance();
-    fireEvent.click(langRow());
-    expect(langMenu()).not.toBeNull();
-
-    fireEvent.mouseDown(document.querySelector('.settings-backdrop'));
-    await waitFor(() => expect(langMenu()).toBeNull());
-  });
-
-  test('点击行自身不会因外部监听而立刻收起（仍可切换）', async () => {
-    renderModal();
-    await goToAppearance();
-
-    fireEvent.click(langRow());
-    expect(langMenu()).not.toBeNull();
-    // 再点一次行：由行自身的切换逻辑收起，而非外部监听误触发
-    fireEvent.click(langRow());
-    await waitFor(() => expect(langMenu()).toBeNull());
-
-    fireEvent.click(langRow());
-    expect(langMenu()).not.toBeNull();
-  });
-
-  test('选择语言后菜单收起且应用生效', async () => {
-    renderModal();
-    await goToAppearance();
-    fireEvent.click(langRow());
-
-    fireEvent.click(screen.getByRole('option', { name: 'English' }));
-
-    await waitFor(() => expect(langMenu()).toBeNull());
-    expect(localStorage.getItem('zyxf_lang')).toBe('en');
-    // 复位，避免影响其他用例（i18n 由 setup 的 beforeEach 兜底）
+    const select = screen.getByRole('combobox', { name: '语言' });
+    expect(select.tagName).toBe('SELECT');
+    expect(within(select).getAllByRole('option').map(o => o.value)).toEqual(['zh', 'en']);
+    fireEvent.change(select, { target: { value: 'en' } });
+    await waitFor(() => expect(localStorage.getItem('zyxf_lang')).toBe('en'));
     localStorage.setItem('zyxf_lang', 'zh');
   });
 });
@@ -125,12 +83,11 @@ describe('SettingsModal AI 搜索配置：配置来源与字段', () => {
   const urlInput = () => screen.getByLabelText('API 地址');
   const keyInput = () => screen.getByLabelText('API Key');
   const modelInput = () => screen.getByLabelText('模型');
-  // 协议是自绘下拉（原生 select 的 option 列表跟不上主题与风格）：触发器 + Level 3 浮层
-  const protocolTrigger = () => screen.getByRole('button', { name: 'API 协议' });
-  const protocolValue = () => protocolTrigger().textContent.trim();
+  const protocolTrigger = () => screen.getByRole('combobox', { name: 'API 协议' });
+  const protocolValue = () => protocolTrigger().selectedOptions[0].textContent;
   const pickProtocol = (name) => {
-    fireEvent.click(protocolTrigger());
-    fireEvent.click(screen.getByRole('option', { name }));
+    const option = within(protocolTrigger()).getByRole('option', { name });
+    fireEvent.change(protocolTrigger(), { target: { value: option.value } });
   };
   const customMode = () => fireEvent.click(radio('使用自定义配置'));
 
@@ -140,7 +97,7 @@ describe('SettingsModal AI 搜索配置：配置来源与字段', () => {
     expect(radio('使用服务器配置')).toBeChecked();
     expect(radio('使用自定义配置')).not.toBeChecked();
     expect(screen.queryByLabelText('API Key')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'API 协议' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'API 协议' })).toBeNull();
   });
 
   test('字段自上而下为 地址 → 协议 → Key → 模型', () => {
@@ -188,16 +145,13 @@ describe('SettingsModal AI 搜索配置：配置来源与字段', () => {
     renderModal();
     customMode();
 
-    fireEvent.click(protocolTrigger());
+    expect(protocolTrigger().tagName).toBe('SELECT');
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
       'OpenAI Chat Completions',
       'OpenAI Responses',
       'Anthropic Messages',
     ]);
-    // 选中项有 --selected，且菜单是自绘浮层（非原生 select）
-    expect(document.querySelector('.settings-popover.settings-select-menu')).not.toBeNull();
-    fireEvent.click(screen.getByRole('option', { name: 'OpenAI Responses' }));
-    expect(document.querySelector('.settings-popover.settings-select-menu')).toBeNull(); // 选完收起
+    pickProtocol('OpenAI Responses');
     expect(protocolValue()).toBe('OpenAI Responses');
 
     fireEvent.change(urlInput(), { target: { value: 'https://api.anthropic.com/v1' } });
@@ -210,24 +164,12 @@ describe('SettingsModal AI 搜索配置：配置来源与字段', () => {
     await waitFor(() => expect(savedCfg().protocol).toBe('anthropic-messages'));
   });
 
-  test('点击下拉以外的区域收起浮层', async () => {
+  test('原生协议选择可聚焦且具有可访问名称', () => {
     renderModal();
     customMode();
-
-    fireEvent.click(protocolTrigger());
-    expect(document.querySelector('.settings-select-menu')).not.toBeNull();
-
-    fireEvent.mouseDown(screen.getByText('使用服务器配置'));
-    await waitFor(() => expect(document.querySelector('.settings-select-menu')).toBeNull());
-  });
-
-  // 下拉字段不能包在 <label> 里：label 会把点击转发给控件，导致「API 协议」整行都可点（区域过大）
-  test('点「API 协议」标签本身不会展开下拉，只有触发器可点', () => {
-    renderModal();
-    customMode();
-
-    fireEvent.click(screen.getByText('API 协议'));
-    expect(document.querySelector('.settings-select-menu')).toBeNull();
+    protocolTrigger().focus();
+    expect(protocolTrigger()).toHaveFocus();
+    expect(protocolTrigger()).toHaveAccessibleName('API 协议');
   });
 
   test('已有完整本地配置时默认进入「使用自定义配置」并回填（含协议）', () => {
