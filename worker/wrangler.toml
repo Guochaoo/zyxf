@@ -31,18 +31,21 @@ bucket_name = "zyxf"
 [ai]
 binding = "AI"
 
+# 显式别名：../backend/src/searchMatch.js 位于 worker 外，Workers Builds CI 仅安装 worker 依赖
+[alias]
+"pinyin-pro" = "./node_modules/pinyin-pro"
+
+[triggers]
+crons = ["0 3 * * *"]
+
 [vars]
 JWT_EXPIRES_IN = "7d"
 DOWNLOAD_LOG_RETENTION_DAYS = "400"
 STORAGE_DRIVER = "r2"
 WORKERS_AI_MODEL = "@cf/zai-org/glm-4.7-flash"
 CORS_ORIGIN = "https://zyxf.top"
-# 生产访问基础域名（根据实际配置自定义）
-R2_PUBLIC_BASE = "https://r2.zyxf.top"
-OSS_PUBLIC_BASE = "https://oss.zyxf.top"
-OSS_REGION = "oss-cn-beijing"
-OSS_BUCKET = "xjtu-zyxf"
-OSS_KEY_PREFIX = "zyxf/"
+R2_PUBLIC_BASE = "https://dl.zyxf.top"
+R2_KEY_PREFIX = "zyxf/"
 
 # 敏感密钥通过 wrangler secret put 写入：
 # wrangler secret put JWT_SECRET

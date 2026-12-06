@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { dbAll, dbGet } from '../db.js';
+import { readEdgeCache, respondWithEdgeCache } from '../cache.js';
 
 const app = new Hono();
 const DAY = 86400000;
@@ -49,12 +50,20 @@ async function dailySeries(d1, days, todayStart) {
 
 app.get('/heatmap', async (c) => {
   const days = Math.min(Math.max(parseInt(c.req.query('days'), 10) || 365, 31), 731);
+  const cachePath = `/api/stats/heatmap?days=${days}`;
+  const cached = await readEdgeCache(c, cachePath);
+  if (cached) return cached;
+
   const series = await dailySeries(c.env.DB, days, startOfToday());
-  return c.json({ days, series });
+  return respondWithEdgeCache(c, cachePath, { days, series }, 30);
 });
 
 app.get('/', async (c) => {
   const range = Math.min(Math.max(parseInt(c.req.query('range'), 10) || 30, 7), 90);
+  const cachePath = `/api/stats?range=${range}`;
+  const cached = await readEdgeCache(c, cachePath);
+  if (cached) return cached;
+
   const todayStart = startOfToday();
   const yesterdayStart = todayStart - DAY;
   const sevenAgo = todayStart - 6 * DAY;
@@ -133,29 +142,34 @@ app.get('/', async (c) => {
      ORDER BY downloaded_at DESC LIMIT 8`
   );
 
-  return c.json({
-    range,
-    today_downloads,
-    yesterday_downloads,
-    downloads_7d,
-    downloads_prev_7d,
-    total_downloads,
-    total_files,
-    total_folders,
-    total_size,
-    files_added_7d,
-    size_added_7d,
-    series,
-    type_breakdown: typeRows,
-    type_total: typeTotalRow?.c ?? 0,
-    types: {
-      items: typeRows,
-      total: typeTotalRow?.c ?? 0,
+  return respondWithEdgeCache(
+    c,
+    cachePath,
+    {
+      range,
+      today_downloads,
+      yesterday_downloads,
+      downloads_7d,
+      downloads_prev_7d,
+      total_downloads,
+      total_files,
+      total_folders,
+      total_size,
+      files_added_7d,
+      size_added_7d,
+      series,
+      type_breakdown: typeRows,
+      type_total: typeTotalRow?.c ?? 0,
+      types: {
+        items: typeRows,
+        total: typeTotalRow?.c ?? 0,
+      },
+      top_downloads,
+      recent_uploads,
+      recent_downloads,
     },
-    top_downloads,
-    recent_uploads,
-    recent_downloads,
-  });
+    30
+  );
 });
 
 export default app;
