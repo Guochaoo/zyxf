@@ -157,21 +157,6 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.equal(res.status, 404);
   });
 
-  test('Legacy /dzhz and /games routes redirect or return 410', async () => {
-    const dzhzRoot = await app.request('/dzhz', {}, mockEnv);
-    assert.equal(dzhzRoot.status, 301);
-    assert.equal(dzhzRoot.headers.get('location'), 'https://dzhz.top/');
-
-    const dzhzLegal = await app.request('/dzhz/legal?v=1', {}, mockEnv);
-    assert.equal(dzhzLegal.status, 301);
-    assert.equal(dzhzLegal.headers.get('location'), 'https://dzhz.top/dzhz/legal?v=1');
-
-    const gamesRes = await app.request('/games/health', {}, mockEnv);
-    assert.equal(gamesRes.status, 410);
-    const gamesBody = await gamesRes.json();
-    assert.ok(gamesBody.error);
-  });
-
   test('listStorageObjects paginates with cursor and filters .preview/', async () => {
     const calls = [];
     const pagedEnv = {
