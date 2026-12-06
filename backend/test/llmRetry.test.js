@@ -13,7 +13,6 @@ const llmUrl = pathToFileURL(path.join(__dirname, '..', 'src', 'llm.js')).href;
 
 const CHILD = `
 import http from 'node:http';
-const { chatStream } = await import(${JSON.stringify(llmUrl)});
 const script = JSON.parse(process.env.SCRIPT);
 const hits = [];
 const server = http.createServer((req, res) => {
@@ -39,11 +38,15 @@ const server = http.createServer((req, res) => {
   });
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
+process.env.LLM_API_KEY = 'test-key';
+process.env.LLM_BASE_URL = 'http://127.0.0.1:' + server.address().port + '/v1';
+process.env.LLM_MODEL = 'test-model';
+process.env.LLM_PROTOCOL = 'openai-completions';
+const { chatStream } = await import(${JSON.stringify(llmUrl)});
 const out = { ok: false, events: [], error: null };
 try {
   for await (const ev of chatStream({
     messages: [{ role: 'user', content: 'hi' }],
-    config: { apiKey: 'test-key', baseUrl: 'http://127.0.0.1:' + server.address().port + '/v1' },
   })) out.events.push(ev);
   out.ok = true;
 } catch (e) {

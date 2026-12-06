@@ -2,7 +2,6 @@ import { describe, test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { app, scheduled } from '../src/index.js';
 import { listStorageObjects } from '../src/storage.js';
-import { isSafeLlmBaseUrl } from '../src/routes/chat.js';
 import { signToken } from '../src/auth.js';
 
 describe('Cloudflare Worker API Integration Tests', () => {
@@ -204,25 +203,12 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.equal(body.user?.username, 'admin');
   });
 
-  test('AI chat status, SSRF guard, and tool-calling files event', async () => {
-    assert.equal(isSafeLlmBaseUrl('https://api.openai.com/v1'), true);
-    assert.equal(isSafeLlmBaseUrl('http://api.openai.com/v1'), false);
-    assert.equal(isSafeLlmBaseUrl('https://127.0.0.1/v1'), false);
-    assert.equal(isSafeLlmBaseUrl('https://169.254.169.254/latest'), false);
-    assert.equal(isSafeLlmBaseUrl('https://localhost/v1'), false);
-    assert.equal(isSafeLlmBaseUrl('https://user@api.openai.com/v1'), false);
-    assert.equal(isSafeLlmBaseUrl('https://8.8.8.8/v1?x=1'), false);
-    assert.equal(isSafeLlmBaseUrl('https://198.18.0.1/v1'), false);
-    assert.equal(isSafeLlmBaseUrl('https://224.0.0.1/v1'), false);
-    assert.equal(isSafeLlmBaseUrl('https://[2001:db8::1]/v1'), false);
-    assert.equal(isSafeLlmBaseUrl('https://[2002::1]/v1'), false);
-    assert.equal(isSafeLlmBaseUrl('https://[2606:4700:4700::1111]/v1'), true);
-
+  test('AI chat status, Workers AI binding guard, and tool-calling files event', async () => {
     const statusOff = await app.request('/api/chat/status', {}, mockEnv);
     assert.equal((await statusOff.json()).enabled, false);
 
-    // 未登录使用自带 Key 时返回 401
-    const unauth = await app.request(
+    // 未绑定 Workers AI 时一律返回 503（不再支持客户端自带 Key）
+    const unavailable = await app.request(
       '/api/chat',
       {
         method: 'POST',
@@ -234,7 +220,7 @@ describe('Cloudflare Worker API Integration Tests', () => {
       },
       mockEnv
     );
-    assert.equal(unauth.status, 401);
+    assert.equal(unavailable.status, 503);
 
     // 服务端绑定 Workers AI 时跑一轮工具调用 + 【文件1】引用解析
     let callNum = 0;

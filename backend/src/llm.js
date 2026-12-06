@@ -2,16 +2,12 @@
 // 外部服务调用约定：envOrThrow、非 2xx 抛结构化错误。
 // 协议差异（请求体、鉴权头、SSE 形状）收敛在 llmProtocols.js，本文件只负责取配置、发请求、转发事件。
 
-import net from 'node:net';
-import dns from 'node:dns';
 import { envStr } from './env.js';
 import {
-  isSupportedProtocol,
   normalizeProtocol,
   createSseSplitter,
   PROTOCOL_IMPLS,
 } from './llmProtocols.js';
-import { isForbiddenLiteralIp, parseSafeLlmBaseUrl } from './ssrfGuard.js';
 
 const LLM_API_KEY = envStr('LLM_API_KEY');
 const LLM_BASE_URL = envStr('LLM_BASE_URL').replace(/\/+$/, '');
@@ -25,87 +21,22 @@ export function isLlmEnabled() {
   return Boolean(LLM_API_KEY && LLM_BASE_URL && LLM_MODEL);
 }
 
-const MAX_KEY_LEN = 500;
-const MAX_URL_LEN = 300;
-const MAX_MODEL_LEN = 100;
-
-// 带超时的 DNS 解析（all:true），避免解析挂起拖慢请求。
-function lookupWithTimeout(host, timeoutMs = 1500) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('dns lookup timeout')), timeoutMs);
-    dns.promises.lookup(host, { all: true }).then(
-      (addrs) => {
-        clearTimeout(timer);
-        resolve(addrs);
-      },
-      (err) => {
-        clearTimeout(timer);
-        reject(err);
-      }
-    );
-  });
-}
-
-// 校验客户端自定义 baseUrl 是否可安全使用（规则由 ssrfGuard.js 统一维护，Node 侧叠加 DNS 解析复核）。
-async function isSafeLlmBaseUrl(baseUrlRaw) {
-  const parsed = parseSafeLlmBaseUrl(baseUrlRaw);
-  if (!parsed) return false;
-  if (net.isIP(parsed.host)) return true;
-
-  // 非 IP 字面量：解析后校验所有解析地址，任一命中即拒绝。
-  try {
-    const addrs = await lookupWithTimeout(parsed.host);
-    if (!Array.isArray(addrs) || addrs.length === 0) return true;
-    return addrs.every((a) => !isForbiddenLiteralIp(a.address));
-  } catch {
-    return true;
-  }
-}
-
-/**
- * 校验请求携带的客户端 LLM 配置（前端设置面板可让用户自带 Key）。
- * 三项齐全且合法才有效；baseUrl 仅允许 https（SSRF 防护）并去掉尾部斜杠；
- * protocol 缺省按 openai，显式填了不支持的值则整份配置作废（不静默降级，避免用户以为切了协议）。
- * 返回归一化后的 { apiKey, baseUrl, model, protocol } 或 null。
- */
-export async function resolveClientLlmConfig(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const apiKey = typeof raw.apiKey === 'string' ? raw.apiKey.trim() : '';
-  const baseUrlRaw = typeof raw.baseUrl === 'string' ? raw.baseUrl.trim() : '';
-  const model = typeof raw.model === 'string' ? raw.model.trim() : '';
-  if (!apiKey || !baseUrlRaw || !model) return null;
-  if (apiKey.length > MAX_KEY_LEN || baseUrlRaw.length > MAX_URL_LEN || model.length > MAX_MODEL_LEN) {
-    return null;
-  }
-  const protocolRaw = typeof raw.protocol === 'string' ? raw.protocol.trim() : '';
-  if (protocolRaw && !isSupportedProtocol(protocolRaw)) return null;
-  if (!(await isSafeLlmBaseUrl(baseUrlRaw))) return null; // SSRF 拦截
-  let baseUrl;
-  try {
-    baseUrl = new URL(baseUrlRaw).toString().replace(/\/+$/, '');
-  } catch {
-    return null;
-  }
-  return { apiKey, baseUrl, model, protocol: normalizeProtocol(protocolRaw) };
-}
-
 /**
  * 流式对话补全。yield 事件（与上游协议无关）：
  *   { type: 'delta', text }                      — 文本增量
  *   { type: 'tool_calls', tool_calls: [...] }    — 完整的工具调用（流结束时产出）
- * config 可传请求级配置（覆盖 env，见 resolveClientLlmConfig）。
- * @param {{ messages: Array, tools?: Array, signal?: AbortSignal, config?: object }} opts
+ * @param {{ messages: Array, tools?: Array, signal?: AbortSignal }} opts
  */
-export async function* chatStream({ messages, tools, signal, config }) {
-  const apiKey = config?.apiKey || LLM_API_KEY;
-  const baseUrl = config?.baseUrl || LLM_BASE_URL;
-  const model = config?.model || LLM_MODEL;
-  // 有请求级配置就用它自己的协议（缺省 openai-completions，与 resolveClientLlmConfig 的归一化一致），
-  // 只有走服务端 env 时才看 LLM_PROTOCOL——否则用户没填协议时会静默继承服务端协议。
-  const protocol = normalizeProtocol(config ? config.protocol : LLM_PROTOCOL);
-  const { buildRequest, createReducer } = PROTOCOL_IMPLS[protocol];
+export async function* chatStream({ messages, tools, signal }) {
+  const { buildRequest, createReducer } = PROTOCOL_IMPLS[LLM_PROTOCOL];
 
-  const req = buildRequest({ baseUrl, apiKey, model, messages, tools });
+  const req = buildRequest({
+    baseUrl: LLM_BASE_URL,
+    apiKey: LLM_API_KEY,
+    model: LLM_MODEL,
+    messages,
+    tools,
+  });
 
   // 免费额度（智谱 GLM-*-Flash、硅基流动免费模型）在高峰期会直接回 429/503，
   // 但重试一两次大多能成功；不做重试时用户看到的就是「AI 服务暂时不可用」。
@@ -118,7 +49,6 @@ export async function* chatStream({ messages, tools, signal, config }) {
       method: 'POST',
       headers: req.headers,
       body: JSON.stringify(req.body),
-      ...(config ? { redirect: 'error' } : {}),
       signal,
     });
     if (res.ok) break;

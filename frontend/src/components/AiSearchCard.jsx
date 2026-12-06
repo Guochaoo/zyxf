@@ -62,9 +62,9 @@ function ItemRow({ item, onOpen }) {
   );
 }
 
-export default function AiSearchCard({ query, ai, onOpenItem, onOpenSettings }) {
+export default function AiSearchCard({ query, ai, onOpenItem }) {
   const { t } = useTranslation();
-  const { status, items, error, loginRequired, run } = ai;
+  const { status, items, error, run } = ai;
   const q = (query || '').trim();
 
   // 入口态：与结果卡**共用同一层几何**——外层同样是 .rb-ai-card（只把渐变环与
@@ -75,15 +75,15 @@ export default function AiSearchCard({ query, ai, onOpenItem, onOpenSettings }) 
       <div className="rb-ai-card rb-ai-card--idle">
         <button
           type="button"
-          disabled={!q || loginRequired}
+          disabled={!q}
           onClick={() => run(q)}
           className="rb-ai-card__inner flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors duration-200 disabled:cursor-default"
         >
           <AiIcon />
           <span className="min-w-0 flex-1 truncate text-[13px]">
-            {loginRequired ? t('aiSearch.loginRequired') : t('aiSearch.entry')}
+            {t('aiSearch.entry')}
           </span>
-          {!loginRequired && <ChevronRight className="h-4 w-4 shrink-0 opacity-35" />}
+          <ChevronRight className="h-4 w-4 shrink-0 opacity-35" />
         </button>
       </div>
     );
@@ -128,15 +128,6 @@ export default function AiSearchCard({ query, ai, onOpenItem, onOpenSettings }) 
         {failed && (
           <div className="flex items-start gap-3 px-3 pb-2.5 text-[12.5px]">
             <span className="rb-ai-card__error min-w-0 flex-1">{error}</span>
-            {onOpenSettings && (
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="shrink-0 rounded-full px-2 py-0.5 text-[12px] hover:bg-black/5 dark:hover:bg-white/5"
-              >
-                {t('settings.nav.ai')}
-              </button>
-            )}
             <button
               type="button"
               onClick={() => run(q)}

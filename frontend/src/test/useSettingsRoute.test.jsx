@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom';
 import { useSettingsRoute } from '../hooks/useSettingsRoute.js';
 
-// openSettingsAt：从任意页面直接落到某个板块（AI 搜索卡出错态的齿轮 → AI 搜索配置）。
+// openSettingsAt：从任意页面直接落到某个板块。
 // 关键点是 background 必须一起记——否则弹窗背后会退回资料库根目录，丢掉当前文件夹。
 function setup(initialEntries) {
   const wrapper = ({ children }) => (
@@ -20,12 +20,12 @@ function setup(initialEntries) {
 describe('useSettingsRoute · openSettingsAt', () => {
   test('从普通页面直接进板块时，把当前页记进 background', () => {
     const { result } = setup(['/folder/5']);
-    act(() => result.current.route.openSettingsAt('ai'));
+    act(() => result.current.route.openSettingsAt('appearance'));
 
-    expect(result.current.location.pathname).toBe('/settings/ai');
+    expect(result.current.location.pathname).toBe('/settings/appearance');
     expect(result.current.location.state.background.pathname).toBe('/folder/5');
     // 板块 id 已落到路由上，弹窗据此渲染右侧板块
-    expect(result.current.route.settingsSection).toBe('ai');
+    expect(result.current.route.settingsSection).toBe('appearance');
   });
 
   test('已在设置里时只切板块，background 保持原样', () => {
@@ -82,13 +82,13 @@ describe('useSettingsRoute · 手机端 push/replace 分支', () => {
     expect(result.current.location.pathname).toBe('/settings');
     expect(result.current.navigationType).toBe('PUSH');
 
-    act(() => result.current.route.openSettingsSection('ai'));
+    act(() => result.current.route.openSettingsSection('appearance'));
 
-    expect(result.current.location.pathname).toBe('/settings/ai');
+    expect(result.current.location.pathname).toBe('/settings/appearance');
     // push 而非 replace：历史里留着 /settings，一次返回就回到一级列表
     expect(result.current.navigationType).toBe('PUSH');
     expect(result.current.location.state.background.pathname).toBe('/folder/5');
-    expect(result.current.route.settingsSection).toBe('ai');
+    expect(result.current.route.settingsSection).toBe('appearance');
   });
 
   test('桌面端点条目只切右栏，用 replace 不堆 /settings/:id', () => {
@@ -102,7 +102,7 @@ describe('useSettingsRoute · 手机端 push/replace 分支', () => {
   test('手机端二级「返回」用 replace 回到一级列表，背景页不丢（含 search）', () => {
     mockMobile();
     const { result } = setupNav([
-      { pathname: '/settings/ai', state: { background: { pathname: '/folder/5', search: '?page=2' } } },
+      { pathname: '/settings/appearance', state: { background: { pathname: '/folder/5', search: '?page=2' } } },
     ]);
     act(() => result.current.route.backToSettingsList());
 
@@ -131,7 +131,7 @@ describe('useSettingsRoute · 打开与关闭', () => {
   test('关闭设置用 replace 回到背景位置（保留 search/hash），历史不留 /settings 残影', () => {
     const { result } = setupNav([
       {
-        pathname: '/settings/ai',
+        pathname: '/settings/appearance',
         search: '?tab=1',
         state: { background: { pathname: '/folder/5', search: '?page=2', hash: '#files' } },
       },

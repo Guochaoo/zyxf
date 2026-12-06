@@ -2,13 +2,6 @@ import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { dbAll } from '../db.js';
 import { matchScore } from '../../../backend/src/searchMatch.js';
-import {
-  isSupportedProtocol,
-  normalizeProtocol,
-  createSseSplitter,
-  PROTOCOL_IMPLS,
-} from '../../../backend/src/llmProtocols.js';
-import { parseSafeLlmBaseUrl } from '../../../backend/src/ssrfGuard.js';
 
 const app = new Hono();
 
@@ -19,29 +12,6 @@ const MAX_TOOL_ROUNDS = 2;
 const TOOL_RESULT_LIMIT = 8;
 const PATH_PENALTY = 60;
 const MAX_QUERY_LEN = 64;
-const MAX_KEY_LEN = 500;
-const MAX_URL_LEN = 300;
-const MAX_MODEL_LEN = 100;
-
-export function isSafeLlmBaseUrl(baseUrlRaw) {
-  return Boolean(parseSafeLlmBaseUrl(baseUrlRaw));
-}
-
-export function resolveClientLlmConfig(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const apiKey = typeof raw.apiKey === 'string' ? raw.apiKey.trim() : '';
-  const baseUrlRaw = typeof raw.baseUrl === 'string' ? raw.baseUrl.trim() : '';
-  const model = typeof raw.model === 'string' ? raw.model.trim() : '';
-  if (!apiKey || !baseUrlRaw || !model) return null;
-  if (apiKey.length > MAX_KEY_LEN || baseUrlRaw.length > MAX_URL_LEN || model.length > MAX_MODEL_LEN) {
-    return null;
-  }
-  const protocolRaw = typeof raw.protocol === 'string' ? raw.protocol.trim() : '';
-  if (protocolRaw && !isSupportedProtocol(protocolRaw)) return null;
-  const parsed = parseSafeLlmBaseUrl(baseUrlRaw);
-  if (!parsed) return null;
-  return { apiKey, baseUrl: parsed.normalizedBaseUrl, model, protocol: normalizeProtocol(protocolRaw) };
-}
 
 function isOfficialAiEnabled(env) {
   return Boolean(env.AI);
@@ -233,91 +203,16 @@ async function runWorkersAiTurn({ env, messages, tools }) {
   }
 }
 
-async function* callClientUpstreamStream({ messages, tools, signal, config, fetchImpl = fetch }) {
-  const protocol = normalizeProtocol(config.protocol);
-  const { buildRequest, createReducer } = PROTOCOL_IMPLS[protocol];
-  const req = buildRequest({
-    baseUrl: config.baseUrl,
-    apiKey: config.apiKey,
-    model: config.model,
-    messages,
-    tools,
-  });
-
-  const res = await fetchImpl(req.url, {
-    method: 'POST',
-    headers: req.headers,
-    body: JSON.stringify(req.body),
-    redirect: 'error',
-    signal,
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    const err = new Error(`LLM 上游错误 ${res.status}: ${detail.slice(0, 300)}`);
-    err.status = 502;
-    throw err;
-  }
-
-  const decoder = new TextDecoder();
-  const splitter = createSseSplitter();
-  const reducer = createReducer();
-  let producedOutput = false;
-
-  const reader = res.body.getReader();
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    for (const payload of splitter.push(decoder.decode(value, { stream: true }))) {
-      for (const ev of reducer.feed(payload)) {
-        producedOutput = true;
-        yield ev;
-      }
-    }
-  }
-  const tail = decoder.decode();
-  if (tail) {
-    for (const payload of splitter.push(tail)) {
-      for (const ev of reducer.feed(payload)) {
-        producedOutput = true;
-        yield ev;
-      }
-    }
-  }
-  for (const payload of splitter.end()) {
-    for (const ev of reducer.feed(payload)) {
-      producedOutput = true;
-      yield ev;
-    }
-  }
-  for (const ev of reducer.finish()) {
-    producedOutput = true;
-    yield ev;
-  }
-
-  if (!reducer.sawDone && !producedOutput) {
-    const err = new Error('LLM 上游连接中断');
-    err.status = 502;
-    throw err;
-  }
-}
-
 app.get('/status', (c) => {
   return c.json({ enabled: isOfficialAiEnabled(c.env) });
 });
 
 app.post('/', async (c) => {
-  const body = await c.req.json().catch(() => ({}));
-  const officialEnabled = isOfficialAiEnabled(c.env);
-
-  // 官方 Workers AI 不可用时才回落到客户端自带 Key（需登录防公网代理滥用）
-  if (!officialEnabled && body?.llm && !c.get('user')) {
-    return c.json({ error: '服务端未配置 AI，使用自带 Key 需要先登录' }, 401);
-  }
-  const clientConfig = officialEnabled ? null : resolveClientLlmConfig(body?.llm);
-  if (!officialEnabled && !clientConfig) {
+  if (!isOfficialAiEnabled(c.env)) {
     return c.json({ error: 'AI 功能未配置' }, 503);
   }
 
+  const body = await c.req.json().catch(() => ({}));
   const history = sanitizeHistory(body?.messages);
   if (!history.length || history[history.length - 1].role !== 'user') {
     return c.json({ error: '缺少用户消息' }, 400);
@@ -325,7 +220,6 @@ app.post('/', async (c) => {
 
   const systemPrompt = await buildSystemPrompt(c.env.DB);
   const messages = [{ role: 'system', content: systemPrompt }, ...history];
-  const fetchImpl = c.env.__LLM_FETCH__ || fetch;
 
   return streamSSE(c, async (stream) => {
     const abort = new AbortController();
@@ -336,35 +230,15 @@ app.post('/', async (c) => {
     try {
       for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
         const isLastRound = round === MAX_TOOL_ROUNDS;
-        let toolCalls = null;
-        let roundText = '';
-
-        if (officialEnabled) {
-          const turn = await runWorkersAiTurn({
-            env: c.env,
-            messages,
-            tools: isLastRound ? undefined : [SEARCH_TOOL],
-          });
-          roundText = turn.text;
-          toolCalls = turn.toolCalls;
-          if (roundText) {
-            await stream.writeSSE({ data: JSON.stringify({ type: 'delta', text: roundText }) });
-          }
-        } else {
-          for await (const ev of callClientUpstreamStream({
-            messages,
-            tools: isLastRound ? undefined : [SEARCH_TOOL],
-            signal: abort.signal,
-            config: clientConfig,
-            fetchImpl,
-          })) {
-            if (ev.type === 'delta') {
-              roundText += ev.text;
-              await stream.writeSSE({ data: JSON.stringify({ type: 'delta', text: ev.text }) });
-            } else if (ev.type === 'tool_calls') {
-              toolCalls = ev.tool_calls;
-            }
-          }
+        const turn = await runWorkersAiTurn({
+          env: c.env,
+          messages,
+          tools: isLastRound ? undefined : [SEARCH_TOOL],
+        });
+        const roundText = turn.text;
+        const toolCalls = turn.toolCalls;
+        if (roundText) {
+          await stream.writeSSE({ data: JSON.stringify({ type: 'delta', text: roundText }) });
         }
 
         fullText += roundText;

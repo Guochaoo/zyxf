@@ -228,26 +228,19 @@
 - **右栏不再有对话卡片**：AI 能力收敛为搜索候选框顶部的一次性检索，结构与样式见上面「搜索」里的 **AI 搜索卡**
 - 一次性而非多轮：点一下用当前关键词检索，命中条目直接点开（跳转 / 预览）；关键词一变即作废回入口态
 - 随卡片一并删除的旧实现：消息气泡、输入槽与发送 / 停止按钮、清空会话、耗时计时器、像素网格 + 微光文字的「生成中」loading、`react-markdown` 渲染的 markdown 正文（`.chat-md`），以及 `chat.*` 字典段和 `.chat-prompt` / `.shimmer-label` / `pixel-on` 样式
-- 依赖 `LLM_*` 环境变量（未配置时接口返回 503 → 「AI 功能未配置」；前端在卡片出错态给出「AI 搜索配置」入口，不必再去菜单里找）
-- 设置里的板块名由「智能对话配置」改为 **AI 搜索配置**（id 仍是 `ai`；`useSettingsRoute().openSettingsAt('ai')` 由 AI 搜索卡的齿轮调用）
+- 线上生产直接使用 **Cloudflare Workers AI**（`env.AI`），本地 Node `backend/` 依赖 `.env` 的 `LLM_*` 环境变量（未配置时接口返回 503 → 「AI 功能未配置」）；已移除设置页的前端自定义 AI 搜索配置
 
 ### 设置（`SettingsModal`，真实路由 `/settings`）
-- **打开方式**：菜单里的齿轮打开这个全局弹窗，桌面端默认展出**账户信息**（`section ?? 'account'`）；AI 搜索卡在**出错态**给一个「AI 搜索配置」按钮，直接落到该板块（`useSettingsRoute().openSettingsAt('ai')`）。它是**真实路由**（`/settings`，手机端二级为 `/settings/:section`），系统返回手势由路由天然接管：`/settings/ai` → 返回 → `/settings`（一级列表）→ 返回 → 打开设置前的页面。打开时把当前页面存进 `history.state.background`，弹窗之外**原页面照常渲染**（`/settings` 深链也能用）；关闭时用背景位置**替换**设置条目，历史里不留残影
-- **桌面（>640px）**：卡片固定 **800×580**（视口更小时按 `100vw/vh - 32px` 收窄），圆角 16px、投影见 §2；左右两栏 = **220px 侧栏** + 内容区（标题 56px 右内边距，关闭按钮绝对定位在卡片右上角 10px 处）。侧栏底色是 `--app-sidebar`（#ECECEE，与资料库左栏同一档灰），**不画分割细线**，靠灰底与右栏白底分区；**顶部有「设置」标题**（18px / 600 / +0.01em，与右栏板块标题同一行高、同样 18px 起点，两栏标题对齐），线下是垂直导航（账户信息 / 外观 / AI 搜索配置，行尾 ✓ 表示当前板块、› 表示可进入）；条目交互是**单向往白靠**的两档——hover 半档白（`color-mix(in srgb, var(--surface) 55%, transparent)` ≈ #F6F6F7），选中整档白（`var(--surface)`）+ 与 `shadow-btn` 同款的两层提拉投影（和统计面板「今日」卡片的指标胶囊同一套语汇：组内只有选中项浮到表面上），未选中项靠文字色深浅（`--ink-2` → `--ink`）区分。暗色下 `--surface` 比栏底更暗，改用具名白色叠加（hover `rgba(255,255,255,.06)`、选中 `.12`），方向才不会反过来；手机端条目本来就坐在白卡片里，hover / 选中都回到 `--hover` 浅灰块并去掉投影
-- **手机（≤640px，`useMediaQuery('(max-width: 640px)')`）**：整屏页面、底色换成 `--page`，分区靠白色圆角卡片；顶部条 = 左侧圆形按钮（**一级与二级都是 ‹，关闭与返回同形**）+ 居中标题（一级「设置」、二级为板块名）；**一级只显示设置列表**（图标 + 文案 + ✓ / ›），点行进入二级；**二级显示板块内容 + 底部操作条**，板块内容不再往下拆（「外观」= 界面主题 + 字体语言同页）
-- **AI 搜索配置（内容区右栏）**：顶部是**配置来源二选一**（自绘 radio，纵向排列：「使用服务器配置」/「使用自定义配置」；未选 1px `--line-strong` 环，选中 `--ink` 环 + 实心点；选中只换颜色不改字重，避免文字跳动）。选服务器配置时**整块隐藏四个字段**，只显示 server 提示
-- **字段顺序**：API 地址 → API 协议 → API Key → 模型；分组靠留白（块间距 20px / 字段间距 14px / 标签到输入框 6px），不套底色块；**除 API 地址给通用示例 `https://api.example.com/v1` 外，其余字段不给占位文字**（占位易被误读成已填值）
-- **保存校验**：选「自定义配置」时，API 地址 / API Key / 模型**三项 trim 后都非空**才写入 localStorage——半份配置 `useAiSearch` 根本不会下发，存下来等于没配置（口径与 `modeOf` / `hasClientCfg` 一致）。**校验只在提交时开始**：打开弹窗、刚切到自定义配置时都不标红、不提示；点过「保存」而仍缺项时，**不写存储**，表单下方出现一行 `--red` 提示（`role="alert"`）、缺的字段标签标红（`aria-invalid` + `aria-describedby` 指回该提示），标红随填写实时收敛、三项补齐即自动消失，切换配置来源则整体撤回。协议有默认值，不参与校验；「使用服务器配置」下保存 = 清掉本地存储，不受校验影响
-- **输入框 / 下拉**：浅灰底 #F5F5F5（暗色 `var(--field)`）、无细线描边、**聚焦也不加光晕 / 描边**；协议用**自绘下拉**（触发按钮 + Level 3 浮层，与「外观」页语言下拉共用 `.settings-popover` / `.settings-popover-option`；**不用原生 `<select>`**，它的 option 列表由系统绘制，跟不上暗色与无界风格）。字段容器用 `div` 而非 `label`——否则 label 会把点击转发给触发器，让整行都可点；命名靠触发器的 `aria-label`
-- **协议名用官方叫法**：`OpenAI Chat Completions` / `OpenAI Responses` / `Anthropic Messages`，与 id `openai-completions` / `openai-responses` / `anthropic-messages` 一一对应
-- **操作条 `.settings-actions`**：右栏**底部固定条**（在滚动区之外，钉在右下角），次级 `rb-btn-ghost`（圆角对齐 14px）+ 主 `rb-btn-dark`；「保存」在服务器配置下会清掉本地存储，「恢复默认设置」= 回到服务器配置 + 清空
-- 配置存 localStorage，请求时随 body 下发覆盖服务端 env（服务端已配置时不再下发用户 Key）
+- **打开方式**：菜单里的齿轮打开这个全局弹窗，桌面端默认展出**账户信息**（`section ?? 'account'`）。它是**真实路由**（`/settings`，手机端二级为 `/settings/:section`），系统返回手势由路由天然接管：`/settings/appearance` → 返回 → `/settings`（一级列表）→ 返回 → 打开设置前的页面。打开时把当前页面存进 `history.state.background`，弹窗之外**原页面照常渲染**（`/settings` 深链也能用）；关闭时用背景位置**替换**设置条目，历史里不留残影
+- **桌面（>640px）**：卡片固定 **800×580**（视口更小时按 `100vw/vh - 32px` 收窄），圆角 16px、投影见 §2；左右两栏 = **220px 侧栏** + 内容区（标题 56px 右内边距，关闭按钮绝对定位在卡片右上角 10px 处）。侧栏底色是 `--app-sidebar`（#ECECEE，与资料库左栏同一档灰），**不画分割细线**，靠灰底与右栏白底分区；**顶部有「设置」标题**（18px / 600 / +0.01em，与右栏板块标题同一行高、同样 18px 起点，两栏标题对齐），线下是垂直导航（账户信息 / 外观，行尾 ✓ 表示当前板块、› 表示可进入）；条目交互是**单向往白靠**的两档——hover 半档白（`color-mix(in srgb, var(--surface) 55%, transparent)` ≈ #F6F6F7），选中整档白（`var(--surface)`）+ 与 `shadow-btn` 同款的两层提拉投影（和统计面板「今日」卡片的指标胶囊同一套语汇：组内只有选中项浮到表面上），未选中项靠文字色深浅（`--ink-2` → `--ink`）区分。暗色下 `--surface` 比栏底更暗，改用具名白色叠加（hover `rgba(255,255,255,.06)`、选中 `.12`），方向才不会反过来；手机端条目本来就坐在白卡片里，hover / 选中都回到 `--hover` 浅灰块并去掉投影
+- **手机（≤640px，`useMediaQuery('(max-width: 640px)')`）**：整屏页面、底色换成 `--page`，分区靠白色圆角卡片；顶部条 = 左侧圆形按钮（**一级与二级都是 ‹，关闭与返回同形**）+ 居中标题（一级「设置」、二级为板块名）；**一级只显示设置列表**（图标 + 文案 + ✓ / ›），点行进入二级；**二级显示板块内容**，板块内容不再往下拆（「外观」= 界面主题 + 字体语言同页）
+- **自绘下拉（语言选择器）**：浅灰底 #F5F5F5（暗色 `var(--field)`）、无细线描边；「外观」页语言下拉使用触发按钮 + Level 3 浮层（`.settings-popover` / `.settings-popover-option`，**不用原生 `<select>`**，它的 option 列表由系统绘制，跟不上暗色与无界风格）
 
-### LLM 协议适配（三选一）
+### LLM 协议适配（`backend/` 服务端三选一）
 - **`openai-completions`**：`${baseUrl}/chat/completions`，`Authorization: Bearer`
 - **`openai-responses`**：`${baseUrl}/responses`，system 走顶层 `instructions`、工具是独立的 `function_call` 条目、工具结果 `function_call_output` 用 `call_id` 关联、`store: false` 不在上游留副本
 - **`anthropic-messages`**：`${baseUrl}/messages`，`x-api-key` + `anthropic-version`，system 走顶层，工具调用换成 `tool_use` / `tool_result` 内容块
-- 差异全部收敛在 `backend/src/llmProtocols.js`（纯函数 + `PROTOCOL_IMPLS` 分发表），`chat.js` 的工具回路与前端事件形状都不感知协议；服务端由 `LLM_PROTOCOL` 选（旧值 `openai` / `anthropic` 仍兼容），浏览器端由设置页的「API 协议」选。两边都会给地址接上各自协议对应的路径，所以**地址只填到版本层**
+- 差异全部收敛在 `backend/src/llmProtocols.js`（纯函数 + `PROTOCOL_IMPLS` 分发表），`backend/src/routes/chat.js` 的工具回路与前端事件形状都不感知协议；服务端由 `.env` 的 `LLM_PROTOCOL` 选（旧值 `openai` / `anthropic` 仍兼容），自动给 `LLM_BASE_URL` 接上各自协议对应的路径（地址只填到版本层）。线上 Worker 固定走 `env.AI`（Workers AI）
 
 ### 弹窗、通知与遮罩
 - **上传 / 重命名弹窗**：`.rb-card` 阴影栈 + `bg-white` + 8px 圆角（`rounded-lg`），自带**纯黑遮罩**（重命名 `bg-black/35`、上传 `bg-black/60`），不用磨砂遮罩；弹窗内部固定亮色（白底 + `slate-900` 文字，输入框带 `slate-200` 细边），**暗色主题下弹窗仍是白底**；上传弹窗含拖放区（`border-2 border-dashed border-slate-300`）与并行上传进度条（并行度 3；错误 `bg-red`、完成 `bg-[#1E8E3E]`、其余为墨黑进度）

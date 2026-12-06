@@ -9,7 +9,7 @@
 
 - **资料管理**：文件夹任意嵌套；按名称、大小、时间排序，升降序可切换；拖拽 / 点击上传（前端 S3 Presigned PUT 直传 R2）；后端返回面包屑数据（前端当前未在 UI 展示）
 - **智能搜索**：名称子串、汉字缩写（搜「高数」命中「高等数学」）、拼音全拼与首字母（`gaoshu` / `gdsx`）、所在文件夹路径命中；名称命中排在路径命中之前，结果标注所属文件夹
-- **AI 搜索**：搜索候选框顶部提供「AI 搜索更多结果」入口，点击即用当前关键词触发一次 AI 检索——LLM 按需调用资料库工具检索，命中的资料以可点击条目列在卡片里（跳转 / 预览），**不展示 LLM 正文**。线上生产直接绑定 **Cloudflare Workers AI**（`@cf/zai-org/glm-4.7-flash`），免 Key 开箱即用；亦支持已登录用户在前端设置自带 Key（OpenAI Chat Completions / OpenAI Responses / Anthropic Messages 三种协议），服务端带 SSRF 地址与跳转校验
+- **AI 搜索**：搜索候选框顶部提供「AI 搜索更多结果」入口，点击即用当前关键词触发一次 AI 检索——LLM 按需调用资料库工具检索，命中的资料以可点击条目列在卡片里（跳转 / 预览），**不展示 LLM 正文**。线上生产直接绑定 **Cloudflare Workers AI**（`@cf/zai-org/glm-4.7-flash`），免 Key 开箱即用（本地 Node `backend/` 可通过 `.env` 配置 `LLM_*` 上游协议）
 - **全格式在线查看**：PDF 在浮层内用浏览器自带阅读器打开；代码 / 纯文本 / Markdown（30+ 种格式）按纯文本解码渲染（兼容 UTF-8 / GB18030）；图片（PNG、JPG、WebP、GIF、SVG 等）支持缩放、旋转、拖拽平移；音视频（MP4、WebM、MP3、WAV、OGG 等）支持 `Range` 分片流式播放；Office 文档（Word / PPT / Excel）通过微软官方 Office Web Viewer 免下载预览；压缩包及可执行文件提示安全下载
 - **下载**：点击条目打开浮层或直接下载；客户端请求 `/api/files/:id/url` 完成下载记账后，由 `dl.zyxf.top` R2 自定义域边缘直出（未配公共下载域时回落同源 `/api/files/:id/raw`）
 - **知识图谱**：按目录连接关系的力导向图，点击节点跳转文件夹或打开文件浮层，支持全库视图与当前文件夹邻域放大
@@ -25,7 +25,7 @@
 | 样式 | TailwindCSS 4 | 设计 token 与断点覆写见 `tailwind.config.js` / [docs/DESIGN.md](docs/DESIGN.md) |
 | 动效 / 可视化 | framer-motion · GSAP · three.js · d3-force · lucide-react · react-icons | three.js 渲染登录页 WebGL 背景；d3-force 驱动知识图谱；图标用 lucide-react 与 react-icons |
 | 生产边缘后端 | Cloudflare Workers · Hono · D1 · R2 · Workers AI | 生产核心：`worker/` 承担 API、Static Assets SPA 兜底、Edge Cache、Cron 日志清理与 R2 签名 |
-| 兼容本地后端 | Node.js ≥ 24.15 · Express 5 · node:sqlite | 保留在 `backend/` 供本地开发与单测，核心纯函数（`searchMatch.js` / `llmProtocols.js` / `ssrfGuard.js`）由 `worker/` 直接复用 |
+| 兼容本地后端 | Node.js ≥ 24.15 · Express 5 · node:sqlite | 保留在 `backend/` 供本地开发与单测，核心纯函数（`searchMatch.js`）由 `worker/` 直接复用 |
 | 安全与搜索 | WebCrypto JWT · scrypt / bcryptjs · pinyin-pro | Worker 使用原生 WebCrypto（兼容历史 Node JWT 与 bcrypt 密码）；拼音全拼 / 首字母 / 汉字缩写匹配 |
 | 部署与 CI | Cloudflare Workers Builds · GitHub Actions | 推代码触发 GitHub Actions 全端测试与 `npm audit`；合入 `main` 后由 Workers Builds 自动构建并 `wrangler deploy` |
 
@@ -107,7 +107,8 @@ zyxf/
 │   │   └── test/          # Vitest 测试
 ├── backend/               # Node.js Express 本地/兼容后端，并存放跨端共享纯函数模块
 │   ├── src/
-│   │   ├── searchMatch.js / llmProtocols.js / ssrfGuard.js   # 供 backend 与 worker 共用的纯函数层
+│   │   ├── searchMatch.js     # 供 backend 与 worker 共用的搜索匹配纯函数
+│   │   ├── llmProtocols.js    # 本地 backend 上游 LLM 协议适配纯函数
 │   │   ├── index.js / db.js / auth.js / oss.js / storage/ / llm.js / services/ / libraryCaches.js
 │   │   └── routes/        # auth / folders / files / search / chat / stats / sync
 │   └── test/              # node:test 后端测试
@@ -123,7 +124,7 @@ zyxf/
 ```bash
 cd backend  && npm test    # node:test（Node 后端与共用纯函数）
 cd frontend && npm test    # Vitest + Testing Library
-cd worker   && npm test    # node:test（Worker 路由 / Cache API / SSRF / Cron）
+cd worker   && npm test    # node:test（Worker 路由 / Cache API / Cron）
 ```
 
 推送到 `dev` 或向 `main` 提交 Pull Request 时，GitHub Actions（[.github/workflows/ci.yml](.github/workflows/ci.yml)）自动执行 `Backend tests`、`Frontend tests + build` 与 `Worker tests`（三端均含 `npm audit --omit=dev --audit-level=high` 安全门禁与前端构建产物校验）。

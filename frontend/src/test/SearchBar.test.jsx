@@ -3,14 +3,10 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
 const searchMock = vi.fn();
-// AI 搜索：chatStream 由各用例注入实现；getChatStatus 默认「服务端已配置」，
-// 免得走「未配置 + 自带 Key」的登录拦截分支。
 const chatStreamMock = vi.fn();
-const getChatStatusMock = vi.fn();
 vi.mock('../api.js', () => ({
   search: (...a) => searchMock(...a),
   getFileUrl: vi.fn(),
-  getChatStatus: (...a) => getChatStatusMock(...a),
   chatStream: (...a) => chatStreamMock(...a),
   default: { get: vi.fn(), post: vi.fn() },
 }));
@@ -18,17 +14,10 @@ vi.mock('../api.js', () => ({
 const { default: SearchBar } = await import('../components/SearchBar.jsx');
 const { __resetResourceStore } = await import('../data/resource.js');
 
-// 落点探针：AI 卡出错态的齿轮要能进设置（真实路由 /settings/ai）。
-function LocationProbe() {
-  const location = useLocation();
-  return <div data-testid="loc">{location.pathname}</div>;
-}
-
 function renderBar() {
   return render(
     <MemoryRouter>
       <SearchBar />
-      <LocationProbe />
     </MemoryRouter>
   );
 }
@@ -39,8 +28,6 @@ describe('SearchBar 失败路径', () => {
   beforeEach(() => {
     searchMock.mockReset();
     chatStreamMock.mockReset();
-    getChatStatusMock.mockReset();
-    getChatStatusMock.mockResolvedValue({ enabled: true });
     localStorage.clear();
     // IMPROVE-56 审计跟进：resource store 是模块级缓存，不重置的话从第 2 个用例起测的是「陈旧缓存 + 后台刷新」而非全新挂载。
     __resetResourceStore();
@@ -212,7 +199,7 @@ describe('SearchBar · AI 搜索卡', () => {
     expect(screen.queryByText('AI 搜索')).toBeNull();
   });
 
-  test('失败时给出错误、重试与 AI 搜索配置入口', async () => {
+  test('失败时给出错误与重试按钮', async () => {
     searchMock.mockResolvedValue({ folders: [], files: [] });
     chatStreamMock.mockRejectedValue(new Error('AI 功能未配置'));
     renderBar();
@@ -222,10 +209,5 @@ describe('SearchBar · AI 搜索卡', () => {
 
     expect(await screen.findByText('AI 功能未配置')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
-
-    // 齿轮进设置弹窗的「AI 搜索配置」板块，并先收起候选框
-    fireEvent.click(screen.getByRole('button', { name: 'AI 搜索配置' }));
-    expect(screen.getByTestId('loc')).toHaveTextContent('/settings/ai');
-    expect(screen.queryByText('AI 功能未配置')).toBeNull();
   });
 });
