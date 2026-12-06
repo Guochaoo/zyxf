@@ -114,7 +114,8 @@ zyxf/
 │   └── test/              # node:test 后端测试
 └── docs/
     ├── DEPLOY.md          # 自建服务器部署参考（systemd + nginx + HTTPS，历史归档备查）
-    └── DESIGN.md          # 设计系统规范
+    ├── DESIGN.md          # 设计系统规范
+    └── openapi.yaml       # Cloudflare Web Assets / Schema Validation 用 OpenAPI 3.0.3 架构
 ```
 
 > 缺陷与改进追踪在 **GitHub Issues**：<https://github.com/Guochaoo/zyxf/issues>（约定见 `AGENTS.md` §4）。

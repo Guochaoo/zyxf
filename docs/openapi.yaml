@@ -1,0 +1,844 @@
+openapi: 3.0.3
+info:
+  title: 仲英学辅资料库 API（zyxf）
+  version: 1.0.0
+  description: >-
+    仲英学辅在线资料库 Cloudflare Workers API 架构，用于 Cloudflare Web Assets / Schema Validation 导入。
+servers:
+  - url: https://zyxf.top
+    description: 生产环境（Cloudflare Workers）
+tags:
+  - name: health
+    description: 健康检查
+  - name: auth
+    description: 身份认证
+  - name: folders
+    description: 目录管理
+  - name: files
+    description: 文件上传、预览、下载与管理
+  - name: search
+    description: 智能搜索
+  - name: chat
+    description: AI 资料检索（Workers AI）
+  - name: stats
+    description: 下载与库容统计
+  - name: sync
+    description: 存储桶同步
+
+paths:
+  /health:
+    get:
+      tags: [health]
+      summary: 服务健康检查
+      responses:
+        '200':
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/health:
+    get:
+      tags: [health]
+      summary: API 健康检查
+      responses:
+        '200':
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/auth/login:
+    post:
+      tags: [auth]
+      summary: 管理员/用户登录
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+      responses:
+        '200':
+          description: 登录成功，返回 JWT 与用户信息
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/auth/me:
+    get:
+      tags: [auth]
+      summary: 获取当前登录用户
+      responses:
+        '200':
+          description: 已登录返回 user 对象，未登录返回 null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    allOf:
+                      - $ref: '#/components/schemas/User'
+                    nullable: true
+
+  /api/folders/tree:
+    get:
+      tags: [folders]
+      summary: 获取完整目录树与根目录文件
+      responses:
+        '200':
+          description: 完整目录树
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tree:
+                    type: array
+                    items:
+                      type: object
+                  files:
+                    type: array
+                    items:
+                      type: object
+
+  /api/folders/{id}/contents:
+    get:
+      tags: [folders]
+      summary: 获取指定目录内容与面包屑
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 目录 ID（根目录传 0 或 null）
+          schema:
+            type: string
+            pattern: '^(0|null|[1-9][0-9]*)$'
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [manual, name, created_at, size]
+        - name: order
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc, ASC, DESC]
+      responses:
+        '200':
+          description: 目录内容列表
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/folders:
+    post:
+      tags: [folders]
+      summary: 新建文件夹（管理员）
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                parent_id:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/folders/{id}:
+    patch:
+      tags: [folders]
+      summary: 重命名或移动文件夹（管理员）
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                parent_id:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+    delete:
+      tags: [folders]
+      summary: 删除文件夹（管理员）
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResult'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/folders/reorder:
+    post:
+      tags: [folders]
+      summary: 手动重排同级条目顺序（管理员）
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order]
+              properties:
+                parent_folder_id:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+                order:
+                  type: array
+                  items:
+                    type: object
+                    required: [type, id]
+                    properties:
+                      type:
+                        type: string
+                        enum: [folder, file]
+                      id:
+                        type: integer
+                        minimum: 1
+      responses:
+        '200':
+          description: 排序成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/files/upload-url:
+    post:
+      tags: [files]
+      summary: 获取 R2 直传预签名上传地址（管理员）
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filename]
+              properties:
+                filename:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                folder_id:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+      responses:
+        '200':
+          description: 返回直传凭证与目标对象键
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/files:
+    post:
+      tags: [files]
+      summary: 注册已直传完成的文件记录（管理员）
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, oss_key, size]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                oss_key:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+                size:
+                  type: integer
+                  minimum: 0
+                folder_id:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+      responses:
+        '201':
+          description: 文件注册成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/files/cleanup-upload:
+    post:
+      tags: [files]
+      summary: 清理未入库的废弃上传对象（管理员）
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [oss_key]
+              properties:
+                oss_key:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+      responses:
+        '200':
+          description: 清理成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/files/{id}/url:
+    get:
+      tags: [files]
+      summary: 获取文件预览或下载链接并记入下载日志
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+        - name: download
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ['0', '1']
+      responses:
+        '200':
+          description: 返回签名/直出链接与文件元信息
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                  name:
+                    type: string
+                  ext:
+                    type: string
+                  size:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/files/{id}/raw:
+    get:
+      tags: [files]
+      summary: 同源流式读取文件内容（支持 Range）
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+        - name: download
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ['0', '1']
+      responses:
+        '200':
+          description: 文件内容流
+        '206':
+          description: Range 分片内容
+        '302':
+          description: 重定向至外部存储地址
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+    head:
+      tags: [files]
+      summary: 获取文件内容元信息头
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+        - name: download
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ['0', '1']
+      responses:
+        '200':
+          description: 文件响应头
+        '206':
+          description: Range 分片响应头
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/files/{id}/raw/{filename}:
+    get:
+      tags: [files]
+      summary: 带文件名后缀同源流式读取文件内容
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: download
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ['0', '1']
+      responses:
+        '200':
+          description: 文件内容流
+        '206':
+          description: Range 分片内容
+        '302':
+          description: 重定向至外部存储地址
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+    head:
+      tags: [files]
+      summary: 带文件名后缀获取文件内容元信息头
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: download
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: ['0', '1']
+      responses:
+        '200':
+          description: 文件响应头
+        '206':
+          description: Range 分片响应头
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/files/{id}:
+    patch:
+      tags: [files]
+      summary: 重命名或移动文件（管理员）
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                folder_id:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+    delete:
+      tags: [files]
+      summary: 删除文件（管理员）
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+      responses:
+        '200':
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResult'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/search:
+    get:
+      tags: [search]
+      summary: 智能搜索文件夹与文件
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: 搜索关键词（支持名称、缩写、拼音全拼/首字母；服务端截取前 64 字符）
+          schema:
+            type: string
+            maxLength: 512
+      responses:
+        '200':
+          description: 搜索结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  folders:
+                    type: array
+                    items:
+                      type: object
+                  files:
+                    type: array
+                    items:
+                      type: object
+                  truncated:
+                    type: boolean
+                  total:
+                    type: integer
+
+  /api/chat/status:
+    get:
+      tags: [chat]
+      summary: 查询 AI 搜索功能是否已启用
+      responses:
+        '200':
+          description: AI 启用状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+
+  /api/chat:
+    post:
+      tags: [chat]
+      summary: 触发一次 Workers AI 检索（SSE 流式返回）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [messages]
+              properties:
+                messages:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [role, content]
+                    properties:
+                      role:
+                        type: string
+                        enum: [user, assistant]
+                      content:
+                        type: string
+                        minLength: 1
+                        maxLength: 4000
+      responses:
+        '200':
+          description: SSE 事件流（delta / files / done / error）
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/stats:
+    get:
+      tags: [stats]
+      summary: 获取统计面板汇总数据
+      parameters:
+        - name: range
+          in: query
+          required: false
+          description: 趋势序列天数（服务端限幅 7~90，默认 30）
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 汇总指标、趋势序列与排行
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /api/stats/heatmap:
+    get:
+      tags: [stats]
+      summary: 获取每日上传/下载热力图序列
+      parameters:
+        - name: days
+          in: query
+          required: false
+          description: 统计天数（服务端限幅 31~731，默认 365）
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: 每日活跃序列
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  days:
+                    type: integer
+                  series:
+                    type: array
+                    items:
+                      type: object
+
+  /api/sync:
+    post:
+      tags: [sync]
+      summary: 从 R2 存储桶同步目录与文件到 D1
+      responses:
+        '200':
+          description: 同步统计结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  scanned:
+                    type: integer
+                  added:
+                    type: integer
+                  removed:
+                    type: object
+                    properties:
+                      files:
+                        type: integer
+                      folder_paths:
+                        type: array
+                        items:
+                          type: string
+                  repaired_files:
+                    type: integer
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    NumericId:
+      name: id
+      in: path
+      required: true
+      description: 资源数字 ID
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+    OkResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+    HealthResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        time:
+          type: integer
+        runtime:
+          type: string
+    DeleteResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        removed:
+          type: integer
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        role:
+          type: string
+          enum: [admin, user]
+        email:
+          type: string
+          nullable: true
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+
+  responses:
+    ErrorResponse:
+      description: 请求错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
