@@ -372,7 +372,52 @@
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem; /* equals .sm-socials internal gap */
+  gap: 0.9rem;
+}
+
+/* ---- 主题 / 语言快捷切换按钮（原设置弹窗「外观」项迁入菜单） ---- */
+.sm-prefs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sm-pref-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 36px;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--field);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+#root .staggered-menu-panel .sm-pref-btn,
+#root .staggered-menu-panel .sm-pref-btn * {
+  color: var(--ink-2) !important;
+}
+
+#root .staggered-menu-panel .sm-pref-btn:hover,
+#root .staggered-menu-panel .sm-pref-btn:hover *,
+#root .staggered-menu-panel .sm-pref-btn:focus-visible,
+#root .staggered-menu-panel .sm-pref-btn:focus-visible * {
+  color: var(--ink) !important;
+}
+
+#root .staggered-menu-panel .sm-pref-btn:hover,
+#root .staggered-menu-panel .sm-pref-btn:focus-visible {
+  background: color-mix(in srgb, var(--ink) 8%, var(--field));
+  outline: none;
 }
 
 .sm-socials {
@@ -556,9 +601,8 @@
   color: var(--ink-2);
 }
 
-/* ---- account action buttons (设置 / 登录 / 退出登录) ----
-   并排两个无边框图标按钮，复用原 gear 槽位的视觉语言；登录项为语义绿，
-   退出登录项为语义红，hover 加深。 */
+/* ---- account action button (登录 / 退出登录) ----
+   无边框图标按钮；登录项为语义绿，退出登录项为语义红，hover 加深。 */
 .sm-account-actions {
   flex: 0 0 auto;
   display: inline-flex;

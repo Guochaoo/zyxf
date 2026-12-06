@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n, { LOCALE_KEY, syncHtmlLang } from '../i18n/index.js';
 import { storageSet } from '../ui.js';
@@ -14,19 +14,13 @@ import { storageSet } from '../ui.js';
  */
 export default function useLocale() {
   const { i18n: i18nInstance } = useTranslation();
-  const [locale, setLocaleState] = useState(i18nInstance.language === 'en' ? 'en' : 'zh');
+  const locale = i18nInstance.language === 'en' ? 'en' : 'zh';
 
   const setLocale = useCallback((value) => {
-    if (value === 'zh') {
-      i18n.changeLanguage('zh');
-      storageSet(LOCALE_KEY, 'zh');
-      syncHtmlLang('zh');
-      setLocaleState('zh');
-    } else if (value === 'en') {
-      i18n.changeLanguage('en');
-      storageSet(LOCALE_KEY, 'en');
-      syncHtmlLang('en');
-      setLocaleState('en');
+    if (value === 'zh' || value === 'en') {
+      i18n.changeLanguage(value);
+      storageSet(LOCALE_KEY, value);
+      syncHtmlLang(value);
     }
   }, []);
 

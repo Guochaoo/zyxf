@@ -33,7 +33,18 @@ const en = {
     closeAria: 'Close menu',
     noItems: 'No items',
     officialChannels: 'Official Channels',
-    settings: 'Settings',
+    appearance: 'Appearance',
+    themeSwitch: 'Switch theme (current: {{mode}})',
+    langSwitch: 'Switch language (current: {{lang}})',
+    theme: {
+      light: 'Light',
+      system: 'System',
+      dark: 'Dark',
+    },
+    langOptions: {
+      zh: '简体中文',
+      en: 'English',
+    },
     login: 'Sign in',
     logout: 'Sign out',
     currentAccount: 'Current account',
@@ -297,38 +308,6 @@ const en = {
         { item: 'Intelligent Media Management', category: 'Media' },
         { item: 'Object Storage (OSS)', category: 'Storage' },
       ],
-    },
-  },
-  settings: {
-    title: 'Settings',
-    close: 'Close',
-    back: 'Back',
-    navAria: 'Settings sections',
-    nav: {
-      account: 'Account',
-      appearance: 'Appearance',
-    },
-    language: 'Language',
-    appearance: {
-      themeTitle: 'Theme',
-      light: 'Light',
-      system: 'System',
-      dark: 'Dark',
-      // 主题色卡里的迷你品牌名（模拟应用头部），用短名与头部 brand（ZYXF Library）对应。
-      brand: 'ZYXF',
-      langGroupTitle: 'Fonts and language',
-      selectLang: 'Select language',
-    },
-    account: {
-      notLogin: 'Signed out',
-      notLoginSub: 'Sign in to manage your account',
-      username: 'Username',
-      role: 'Role',
-      id: 'Account ID',
-    },
-    langOptions: {
-      zh: '简体中文',
-      en: 'English',
     },
   },
   aiSearch: {

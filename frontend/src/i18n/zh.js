@@ -1,6 +1,6 @@
 // 简体中文文案基准。
 // i18next 字典：key 分层按域组织（app / menu / browse / auth / dashboard / about /
-// disclosure / settings / aiSearch / kg / search / tree / notice / toast /
+// disclosure / aiSearch / kg / search / tree / notice / toast /
 // upload / preview / footer / common）。
 const zh = {
   app: {
@@ -36,7 +36,18 @@ const zh = {
     closeAria: '关闭菜单',
     noItems: '暂无内容',
     officialChannels: '官方渠道',
-    settings: '设置',
+    appearance: '外观',
+    themeSwitch: '切换主题（当前：{{mode}}）',
+    langSwitch: '切换语言（当前：{{lang}}）',
+    theme: {
+      light: '亮色',
+      system: '跟随系统',
+      dark: '暗色',
+    },
+    langOptions: {
+      zh: '简体中文',
+      en: 'English',
+    },
     login: '登录',
     logout: '退出登录',
     currentAccount: '当前账户',
@@ -291,37 +302,6 @@ const zh = {
         { item: '智能媒体管理', category: '媒体处理' },
         { item: '对象存储 OSS', category: '存储' },
       ],
-    },
-  },
-  settings: {
-    title: '设置',
-    close: '关闭',
-    back: '返回',
-    navAria: '设置板块',
-    nav: {
-      account: '账户信息',
-      appearance: '外观',
-    },
-    language: '语言',
-    appearance: {
-      themeTitle: '界面主题',
-      light: '亮色',
-      system: '跟随系统',
-      dark: '暗色',
-      brand: '仲英学辅',
-      langGroupTitle: '字体和语言',
-      selectLang: '选择语言',
-    },
-    account: {
-      notLogin: '尚未登录',
-      notLoginSub: '登录后即可管理您的账户信息',
-      username: '用户名',
-      role: '角色',
-      id: '账号 ID',
-    },
-    langOptions: {
-      zh: '简体中文',
-      en: 'English',
     },
   },
   aiSearch: {

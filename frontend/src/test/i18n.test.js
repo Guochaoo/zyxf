@@ -151,7 +151,7 @@ describe('i18n 字典一致性', () => {
   });
 
   test('中文文案不含未翻译的英文句子', () => {
-    const allow = new Set(['settings.langOptions.en']);
+    const allow = new Set(['menu.langOptions.en']);
     const offenders = [];
     const walk = (obj, prefix = '') => {
       for (const [k, v] of Object.entries(obj)) {

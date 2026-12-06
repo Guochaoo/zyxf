@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Route, Routes, Link, Navigate, useNavigate } from 'react-router-dom';
+import { Route, Routes, Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from './auth.jsx';
@@ -18,15 +18,12 @@ const DisclosurePage = lazy(() => import('./pages/DisclosurePage.jsx'));
 // （browse 路由 + lg 屏）才会去取。
 const KnowledgeGraph = lazy(() => import('./components/KnowledgeGraph.jsx'));
 import StaggeredMenu from './components/StaggeredMenu.jsx';
-import SettingsModal from './components/SettingsModal.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import FolderTree from './components/FolderTree.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import useMediaQuery from './hooks/useMediaQuery.js';
 import useTheme from './hooks/useTheme.js';
 import useLocale from './hooks/useLocale.js';
-// 设置弹窗路由状态机与 App.jsx 的拆分（IMPROVE-55）。
-import { useSettingsRoute } from './hooks/useSettingsRoute.js';
 import NoticeModal from './components/NoticeModal.jsx';
 import { EASE_COLLAPSE } from './components/ui.js';
 
@@ -64,12 +61,12 @@ const SIDEBAR_FADE_IN_MS = 150;
 
 export default function App() {
   const { t } = useTranslation();
-  // 语言切换（设置弹窗内的语言项）；页面标题由下方 effect 统一设置（IMPROVE-25）。
+  // 主题与语言按钮住在 StaggeredMenu 里；App 挂载时同步 <html lang>/<html data-theme> 与标题。
   useLocale();
   const { user, logout, ready } = useAuth();
   const navigate = useNavigate();
+  const { pathname: pagePath } = useLocation();
   const isLg = useMediaQuery('(min-width: 1100px)');
-  // 主题（亮/暗/跟随系统）：useTheme 内部写 <html> 的 data-theme 驱动 CSS 变量。
   useTheme();
   // Menus are language-reactive (labels come from the dictionary).
   const menuItems = useMemo(
@@ -102,18 +99,6 @@ export default function App() {
   // 中列内边距是否处于「刚被手动开合过」的窗口内（见下方 animateLayoutOnce）。
   const [layoutAnimating, setLayoutAnimating] = useState(false);
 
-  // ---- 设置：真实路由 /settings（手机端二级页面 = /settings/:section）----
-  // 状态机在 useSettingsRoute（IMPROVE-55）；这里只取视图需要的部分。
-  const {
-    isSettings,
-    settingsSection,
-    pageLocation,
-    openSettings,
-    openSettingsSection,
-    backToSettingsList,
-    closeSettings,
-  } = useSettingsRoute();
-
   // 侧边栏开合的缓动曲线与时长见文件顶部 SIDEBAR_TRANSITION（BUG-94：走内联样式，
   // 不走 Tailwind 类名——插值类名 Tailwind 扫不到）。
 
@@ -138,12 +123,7 @@ export default function App() {
 
   // Docs layout: brand + search + folder tree live in the left rail, which
   // appears on browse routes only. Other pages are standalone.
-  // 一律基于 pagePath（= 背景位置）：设置弹窗打开时路径是 /settings，但背后仍是原页面，
-  // 布局不能跟着切走；直接访问 /settings 时背后渲染资料库，所以也归入 browse 布局。
-  const pagePath = pageLocation.pathname;
-
-  const isBrowse =
-    pagePath === '/' || pagePath.startsWith('/folder/') || pagePath.startsWith('/settings');
+  const isBrowse = pagePath === '/' || pagePath.startsWith('/folder/');
   const isDashboard = pagePath === '/dashboard';
   const isAbout = pagePath === '/about';
   // 公示栏也是文档流独立页：铺满可用宽度，宽度由页面自己用 max-w-5xl 收窄
@@ -339,11 +319,9 @@ export default function App() {
               </div>
             }
           >
-            <Routes location={pageLocation}>
+            <Routes>
               <Route path="/" element={<BrowsePage />} />
               <Route path="/folder/:id" element={<BrowsePage />} />
-              {/* 直接访问 /settings 时，弹窗背后渲染资料库（否则会落到下面的通配重定向、把 URL 冲掉） */}
-              <Route path="/settings/*" element={<BrowsePage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/disclosure" element={<DisclosurePage />} />
               <Route path="/about" element={<AboutPage />} />
@@ -388,19 +366,8 @@ export default function App() {
           accentColor="#5227FF"
           colors={['#B497CF', '#5227FF']}
           isFixed
-          onOpenSettings={openSettings}
         />
       )}
-
-      {/* 全局设置：真实路由 /settings（手机端二级页面为 /settings/:section），覆盖所有页面 */}
-      <SettingsModal
-        open={isSettings}
-        section={settingsSection ?? 'account'}
-        panelOpen={Boolean(settingsSection)}
-        onSectionChange={openSettingsSection}
-        onBack={backToSettingsList}
-        onClose={closeSettings}
-      />
 
       {/* 首次访问的注意清单弹窗：同意后写入 localStorage 才放行站点操作。 */}
       <NoticeModal />
