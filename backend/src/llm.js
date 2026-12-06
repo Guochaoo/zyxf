@@ -11,6 +11,7 @@ import {
   createSseSplitter,
   PROTOCOL_IMPLS,
 } from './llmProtocols.js';
+import { isForbiddenLiteralIp, parseSafeLlmBaseUrl } from './ssrfGuard.js';
 
 const LLM_API_KEY = envStr('LLM_API_KEY');
 const LLM_BASE_URL = envStr('LLM_BASE_URL').replace(/\/+$/, '');
@@ -27,65 +28,6 @@ export function isLlmEnabled() {
 const MAX_KEY_LEN = 500;
 const MAX_URL_LEN = 300;
 const MAX_MODEL_LEN = 100;
-
-// BUG-20 SSRF 防护：客户端仅允许 https，且主机名/IP 不得落入回环/私网/链路本地/云元数据等网段。
-// 主机名（非 IP 字面量）通过 dns.lookup 解析后校验结果；解析失败/超时视为外部主机（不据此阻断）。
-const RESERVED_HOSTNAMES = new Set([
-  'localhost',
-  'localhost.localdomain',
-  'metadata',
-  'metadata.google.internal',
-  'metadata.googleinternal',
-]);
-
-// 判断 IP 是否属于被拦截的网段（回环/私网/链路本地/云元数据/CGNAT 等）。
-function isForbiddenIp(ip) {
-  const type = net.isIP(ip);
-  if (type === 4) {
-    const parts = ip.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === 0 || a === 127) return true; // 0.0.0.0/8、127.0.0.0/8 回环
-    if (a === 10) return true; // 10.0.0.0/8 私网
-    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 私网
-    if (a === 192 && b === 168) return true; // 192.168.0.0/16 私网
-    if (a === 169 && b === 254) return true; // 169.254.0.0/16 链路本地（含云元数据 169.254.169.254）
-    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
-    return false;
-  }
-  if (type === 6) {
-    const lower = ip.toLowerCase();
-    if (lower === '::' || lower === '::1' || lower === '::ffff:127.0.0.1') return true;
-    // IPv4 映射的 IPv6 地址：URL 会把 ::ffff:127.0.0.1 规范化为 ::ffff:7f00:1（十六进制）或保持点分（::ffff:a.b.c.d），
-    // 两者都按 IPv4 规则校验，避免回环/私网被绕行。
-    let mapped = null;
-    const dotted = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (dotted) {
-      mapped = dotted[1];
-    } else {
-      const hex = lower.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-      if (hex) {
-        const hi = parseInt(hex[1], 16);
-        const lo = parseInt(hex[2], 16);
-        mapped = `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
-      }
-    }
-    if (mapped) return isForbiddenIp(mapped);
-    // IPv4 兼容地址（::a.b.c.d，非 ::ffff: 前缀）同样映射回 IPv4 规则。
-    const compat = lower.match(/^::(\d+\.\d+\.\d+\.\d+)$/);
-    if (compat) return isForbiddenIp(compat[1]);
-    // 其余 IPv6 按首段判定内网/保留网段。必须拦：fc00::/7 唯一本地地址（阿里云内网
-    // 元数据在 IPv6 下就是 fd00:0:0:0::1）、fe80::/10 链路本地、fec0::/10 站点本地、
-    // ff00::/8 组播。只放行全局单播 2000::/3。
-    const firstHextet = parseInt(lower.split(':')[0] || '', 16);
-    if (Number.isNaN(firstHextet)) return true; // 解析不出来 → 保守拦截
-    if ((firstHextet & 0xfe00) === 0xfc00) return true; // fc00::/7
-    if ((firstHextet & 0xffc0) === 0xfe80) return true; // fe80::/10
-    if ((firstHextet & 0xffc0) === 0xfec0) return true; // fec0::/10（已废弃的站点本地）
-    if ((firstHextet & 0xff00) === 0xff00) return true; // ff00::/8
-    return (firstHextet & 0xe000) !== 0x2000; // 非 2000::/3（全局单播）一律拦
-  }
-  return false;
-}
 
 // 带超时的 DNS 解析（all:true），避免解析挂起拖慢请求。
 function lookupWithTimeout(host, timeoutMs = 1500) {
@@ -104,28 +46,19 @@ function lookupWithTimeout(host, timeoutMs = 1500) {
   });
 }
 
-// 校验客户端自定义 baseUrl 是否可安全使用（仅 https；拒绝回环/私网/链路本地/云元数据地址）。
-// 返回 true（可安全使用）或 false。解析失败/超时不在此处阻断（fetch 自身会失败，无法据此发起内网访问）。
+// 校验客户端自定义 baseUrl 是否可安全使用（规则由 ssrfGuard.js 统一维护，Node 侧叠加 DNS 解析复核）。
 async function isSafeLlmBaseUrl(baseUrlRaw) {
-  let url;
-  try {
-    url = new URL(baseUrlRaw);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== 'https:') return false; // 仅允许 https，杜绝明文/任意协议
-  const host = (url.hostname || '').replace(/^\[|\]$/g, '').toLowerCase(); // 去掉 IPv6 包裹括号
-  if (!host) return false;
-  if (RESERVED_HOSTNAMES.has(host)) return false;
-  if (net.isIP(host)) return !isForbiddenIp(host); // 字面 IP 直接校验
+  const parsed = parseSafeLlmBaseUrl(baseUrlRaw);
+  if (!parsed) return false;
+  if (net.isIP(parsed.host)) return true;
 
   // 非 IP 字面量：解析后校验所有解析地址，任一命中即拒绝。
   try {
-    const addrs = await lookupWithTimeout(host);
-    if (!Array.isArray(addrs) || addrs.length === 0) return true; // 无法解析 → 视为外部主机
-    return addrs.every((a) => !isForbiddenIp(a.address));
+    const addrs = await lookupWithTimeout(parsed.host);
+    if (!Array.isArray(addrs) || addrs.length === 0) return true;
+    return addrs.every((a) => !isForbiddenLiteralIp(a.address));
   } catch {
-    return true; // 解析失败/超时：交由 fetch 自身失败，不在此处拦截
+    return true;
   }
 }
 
@@ -185,6 +118,7 @@ export async function* chatStream({ messages, tools, signal, config }) {
       method: 'POST',
       headers: req.headers,
       body: JSON.stringify(req.body),
+      ...(config ? { redirect: 'error' } : {}),
       signal,
     });
     if (res.ok) break;

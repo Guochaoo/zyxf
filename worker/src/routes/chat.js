@@ -8,6 +8,7 @@ import {
   createSseSplitter,
   PROTOCOL_IMPLS,
 } from '../../../backend/src/llmProtocols.js';
+import { parseSafeLlmBaseUrl } from '../../../backend/src/ssrfGuard.js';
 
 const app = new Hono();
 
@@ -22,65 +23,8 @@ const MAX_KEY_LEN = 500;
 const MAX_URL_LEN = 300;
 const MAX_MODEL_LEN = 100;
 
-const RESERVED_HOSTNAMES = new Set([
-  'localhost',
-  'localhost.localdomain',
-  'metadata',
-  'metadata.google.internal',
-  'metadata.googleinternal',
-]);
-
-function isForbiddenLiteralIp(host) {
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-    const parts = host.split('.').map(Number);
-    if (parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
-    const [a, b] = parts;
-    if (a === 0 || a === 127 || a === 10) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    return false;
-  }
-  if (host.includes(':')) {
-    const lower = host.toLowerCase();
-    if (lower === '::' || lower === '::1' || lower === '::ffff:127.0.0.1') return true;
-    const dotted = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (dotted) return isForbiddenLiteralIp(dotted[1]);
-    const hex = lower.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-    if (hex) {
-      const hi = parseInt(hex[1], 16);
-      const lo = parseInt(hex[2], 16);
-      return isForbiddenLiteralIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
-    }
-    const compat = lower.match(/^::(\d+\.\d+\.\d+\.\d+)$/);
-    if (compat) return isForbiddenLiteralIp(compat[1]);
-    const firstHextet = parseInt(lower.split(':')[0] || '', 16);
-    if (Number.isNaN(firstHextet)) return true;
-    if ((firstHextet & 0xfe00) === 0xfc00) return true;
-    if ((firstHextet & 0xffc0) === 0xfe80) return true;
-    if ((firstHextet & 0xffc0) === 0xfec0) return true;
-    if ((firstHextet & 0xff00) === 0xff00) return true;
-    return (firstHextet & 0xe000) !== 0x2000;
-  }
-  return false;
-}
-
 export function isSafeLlmBaseUrl(baseUrlRaw) {
-  let url;
-  try {
-    url = new URL(baseUrlRaw);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== 'https:') return false;
-  const host = (url.hostname || '').replace(/^\[|\]$/g, '').toLowerCase();
-  if (!host) return false;
-  if (RESERVED_HOSTNAMES.has(host) || host.endsWith('.local') || host.endsWith('.internal')) {
-    return false;
-  }
-  if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) return false;
-  return !isForbiddenLiteralIp(host);
+  return Boolean(parseSafeLlmBaseUrl(baseUrlRaw));
 }
 
 export function resolveClientLlmConfig(raw) {
@@ -94,14 +38,9 @@ export function resolveClientLlmConfig(raw) {
   }
   const protocolRaw = typeof raw.protocol === 'string' ? raw.protocol.trim() : '';
   if (protocolRaw && !isSupportedProtocol(protocolRaw)) return null;
-  if (!isSafeLlmBaseUrl(baseUrlRaw)) return null;
-  let baseUrl;
-  try {
-    baseUrl = new URL(baseUrlRaw).toString().replace(/\/+$/, '');
-  } catch {
-    return null;
-  }
-  return { apiKey, baseUrl, model, protocol: normalizeProtocol(protocolRaw) };
+  const parsed = parseSafeLlmBaseUrl(baseUrlRaw);
+  if (!parsed) return null;
+  return { apiKey, baseUrl: parsed.normalizedBaseUrl, model, protocol: normalizeProtocol(protocolRaw) };
 }
 
 function isOfficialAiEnabled(env) {
@@ -309,6 +248,7 @@ async function* callClientUpstreamStream({ messages, tools, signal, config, fetc
     method: 'POST',
     headers: req.headers,
     body: JSON.stringify(req.body),
+    redirect: 'error',
     signal,
   });
   if (!res.ok) {

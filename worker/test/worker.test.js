@@ -210,6 +210,13 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.equal(isSafeLlmBaseUrl('https://127.0.0.1/v1'), false);
     assert.equal(isSafeLlmBaseUrl('https://169.254.169.254/latest'), false);
     assert.equal(isSafeLlmBaseUrl('https://localhost/v1'), false);
+    assert.equal(isSafeLlmBaseUrl('https://user@api.openai.com/v1'), false);
+    assert.equal(isSafeLlmBaseUrl('https://8.8.8.8/v1?x=1'), false);
+    assert.equal(isSafeLlmBaseUrl('https://198.18.0.1/v1'), false);
+    assert.equal(isSafeLlmBaseUrl('https://224.0.0.1/v1'), false);
+    assert.equal(isSafeLlmBaseUrl('https://[2001:db8::1]/v1'), false);
+    assert.equal(isSafeLlmBaseUrl('https://[2002::1]/v1'), false);
+    assert.equal(isSafeLlmBaseUrl('https://[2606:4700:4700::1111]/v1'), true);
 
     const statusOff = await app.request('/api/chat/status', {}, mockEnv);
     assert.equal((await statusOff.json()).enabled, false);

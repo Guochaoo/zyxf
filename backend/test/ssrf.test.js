@@ -69,4 +69,30 @@ describe('BUG-20: resolveClientLlmConfig SSRF hardening', () => {
     const ok = await resolveClientLlmConfig({ ...VALID, baseUrl: 'https://[2606:4700:4700::1111]/v1' });
     assert.ok(ok, '全局单播 2000::/3 应放行');
   });
+
+  test('rejects unsupported URL components and special-use IPv4/IPv6 ranges', async () => {
+    for (const baseUrl of [
+      'https://8.8.8.8/v1?extra=1',
+      'https://8.8.8.8/v1#frag',
+      'https://user@8.8.8.8/v1',
+      'https://192.0.0.1/v1',
+      'https://192.88.99.1/v1',
+      'https://198.18.0.0/v1',
+      'https://198.19.255.255/v1',
+      'https://224.0.0.1/v1',
+      'https://[2001:db8::1]/v1',
+      'https://[2001:2::]/v1',
+      'https://[2002::1]/v1',
+      'https://[3fff::1]/v1',
+    ]) {
+      assert.equal(await resolveClientLlmConfig({ ...VALID, baseUrl }), null, `${baseUrl} 应被拒绝`);
+    }
+    for (const baseUrl of [
+      'https://198.17.255.255/v1',
+      'https://198.20.0.0/v1',
+      'https://[2001:4860::8888]/v1',
+    ]) {
+      assert.ok(await resolveClientLlmConfig({ ...VALID, baseUrl }), `${baseUrl} 应放行`);
+    }
+  });
 });
