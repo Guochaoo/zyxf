@@ -70,21 +70,30 @@ async function calculateObjectKey(d1, folderId, filename, prefix = 'zyxf/') {
   return parts.join('/');
 }
 
+function parseOptionalFolderId(raw) {
+  if (raw === null || raw === undefined || raw === 0 || raw === '0' || raw === '') {
+    return null;
+  }
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : NaN;
+}
+
 // 1. 获取直传 URL
 app.post('/upload-url', requireAdmin, async (c) => {
   const body = await c.req.json().catch(() => ({}));
-  const filename = String(body.filename || '').trim();
-  const folderId = body.folder_id === null || body.folder_id === undefined || body.folder_id === 0 ? null : parseInt(body.folder_id, 10);
+  const filename = String(body.filename || '').trim().normalize('NFC');
+  const folderId = parseOptionalFolderId(body.folder_id);
 
   if (!filename) return c.json({ error: '文件名不能为空' }, 400);
   if (/[\/\\]/.test(filename)) return c.json({ error: '文件名不能包含路径分隔符' }, 400);
+  if (Number.isNaN(folderId)) return c.json({ error: '无效的文件夹 ID' }, 400);
 
   if (folderId !== null) {
     const folder = await dbGet(c.env.DB, 'SELECT id FROM folders WHERE id = ?', folderId);
     if (!folder) return c.json({ error: '目标文件夹不存在' }, 404);
   }
 
-  // 查重（同目录下文件名查重）
+  // 查重（同目录下文件名查重 + 存储 key 查重）
   const dup = folderId === null
     ? await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id IS NULL AND name = ?', filename)
     : await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id = ? AND name = ?', folderId, filename);
@@ -94,6 +103,9 @@ app.post('/upload-url', requireAdmin, async (c) => {
   const prefix = c.env.R2_KEY_PREFIX || c.env.OSS_KEY_PREFIX || 'zyxf/';
   const key = await calculateObjectKey(c.env.DB, folderId, filename, prefix);
 
+  const dupKey = await dbGet(c.env.DB, 'SELECT id FROM files WHERE oss_key = ?', key);
+  if (dupKey) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
+
   const target = await buildUploadTarget(key, c.env);
   return c.json(target);
 });
@@ -101,18 +113,31 @@ app.post('/upload-url', requireAdmin, async (c) => {
 // 2. 注册已上传文件
 app.post('/', requireAdmin, async (c) => {
   const body = await c.req.json().catch(() => ({}));
-  const name = String(body.name || '').trim();
+  const name = String(body.name || '').trim().normalize('NFC');
   const ossKey = String(body.oss_key || '').trim();
-  const size = parseInt(body.size, 10);
-  const folderId = body.folder_id === null || body.folder_id === undefined || body.folder_id === 0 ? null : parseInt(body.folder_id, 10);
+  const rawSize = body.size;
+  const size = typeof rawSize === 'boolean' || rawSize === null || rawSize === '' ? NaN : Number(rawSize);
+  const folderId = parseOptionalFolderId(body.folder_id);
 
-  if (!name || !ossKey || Number.isNaN(size) || size < 0) {
+  if (!name || !ossKey || !Number.isInteger(size) || size < 0) {
     return c.json({ error: '无效的文件参数' }, 400);
+  }
+  if (/[\/\\]/.test(name)) return c.json({ error: '文件名不能包含路径分隔符' }, 400);
+  if (Number.isNaN(folderId)) return c.json({ error: '无效的文件夹 ID' }, 400);
+
+  if (folderId !== null) {
+    const folder = await dbGet(c.env.DB, 'SELECT id FROM folders WHERE id = ?', folderId);
+    if (!folder) return c.json({ error: '目标文件夹不存在' }, 404);
   }
 
   // 查重
   const dupKey = await dbGet(c.env.DB, 'SELECT id FROM files WHERE oss_key = ?', ossKey);
   if (dupKey) return c.json({ error: '文件已注册' }, 409);
+
+  const dupName = folderId === null
+    ? await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id IS NULL AND name = ?', name)
+    : await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id = ? AND name = ?', folderId, name);
+  if (dupName) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
 
   const extMatch = name.match(/\.([a-zA-Z0-9]+)$/);
   const ext = extMatch ? extMatch[1].toLowerCase() : '';
@@ -127,7 +152,7 @@ app.post('/', requireAdmin, async (c) => {
     name,
     ossKey,
     size,
-    ext ? `application/${ext}` : 'application/octet-stream',
+    getContentType(ext),
     ext,
     uploader,
     now

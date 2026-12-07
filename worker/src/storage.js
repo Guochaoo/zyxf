@@ -36,19 +36,15 @@ export async function buildUploadTarget(key, env, { expiresSec = 900 } = {}) {
   const isR2 = isR2Driver(env);
 
   if (isR2) {
-    const accountId = env.R2_ACCOUNT_ID;
-    const accessKeyId = env.R2_ACCESS_KEY_ID;
-    const secretAccessKey = env.R2_SECRET_ACCESS_KEY || env.R2_ACCESS_KEY_SECRET;
-    const bucket = env.R2_BUCKET || 'zyxf';
+    const accountId = (env.R2_ACCOUNT_ID || '').trim();
+    const accessKeyId = (env.R2_ACCESS_KEY_ID || '').trim();
+    const secretAccessKey = (env.R2_SECRET_ACCESS_KEY || env.R2_ACCESS_KEY_SECRET || '').trim();
+    const bucket = (env.R2_BUCKET || 'zyxf').trim();
 
     if (!accountId || !accessKeyId || !secretAccessKey) {
-      // 如果未配置 R2 S3 凭据，尝试通过公共下载域预填
-      const publicBase = getPublicBase(env);
-      return {
-        method: 'PUT',
-        url: `${publicBase}/${encodeURIComponent(key)}`,
-        key,
-      };
+      const err = new Error('未配置 R2 S3 直传凭据（R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY）');
+      err.status = 503;
+      throw err;
     }
 
     const aws = new AwsClient({
@@ -61,8 +57,11 @@ export async function buildUploadTarget(key, env, { expiresSec = 900 } = {}) {
     const endpoint = `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${encodeKey(key)}`;
     const url = new URL(endpoint);
     url.searchParams.set('X-Amz-Expires', String(expiresSec));
-    const signed = await aws.sign(new Request(url.toString(), { method: 'PUT' }), {
-      aws: { signQuery: true, datetime: new Date().toISOString() },
+    // 不传 datetime：aws4fetch 仅在缺省时才会把时间戳规整为 SigV4 的 YYYYMMDDTHHMMSSZ，
+    // 传入 ISO 字符串会导致 X-Amz-Date 含连字符/毫秒且 Credential 日期被截成 YYYY-MM-。
+    const signed = await aws.sign(url.toString(), {
+      method: 'PUT',
+      aws: { signQuery: true },
     });
 
     return {
