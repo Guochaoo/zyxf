@@ -34,5 +34,8 @@ backend/models/
 __pycache__/
 *.pyc
 
+# 首屏静态壳预渲染时的临时 SSR 产物（frontend/scripts/prerender-boot.mjs）
+frontend/.ssr-boot/
+
 # 本地临时截图与自测用的浏览器 profile
 .tmpimg/

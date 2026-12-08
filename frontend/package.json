@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/prerender-boot.mjs",
+    "postbuild": "node scripts/check-budget.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "postinstall": "patch-package"
@@ -29,6 +30,7 @@
     "three": "^0.186.0"
   },
   "devDependencies": {
+    "@lhci/cli": "^0.16.1",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

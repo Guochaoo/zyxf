@@ -27,4 +27,20 @@ describe('NoticeModal', () => {
     expect(container).toBeEmptyDOMElement();
     expect(screen.queryByRole('dialog', { name: '使用须知' })).toBeNull();
   });
+
+  // 预渲染接管：首屏静态壳已经在页面上（LCP 元素就是它），React 再画一份会产生新的
+  // paint，把 LCP 推回到 JS 就绪的时刻。所以这条路径必须「什么都不渲染」。
+  test('页面上已有预渲染静态壳时不重复渲染', () => {
+    const shell = document.createElement('div');
+    shell.id = 'boot-shell';
+    shell.innerHTML = '<div class="notice-backdrop"><button class="notice-agree">同意</button></div>';
+    document.body.appendChild(shell);
+    try {
+      const { container } = render(<NoticeModal />);
+      expect(container).toBeEmptyDOMElement();
+      expect(document.querySelectorAll('.notice-backdrop')).toHaveLength(1);
+    } finally {
+      shell.remove();
+    }
+  });
 });

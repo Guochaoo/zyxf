@@ -3,3 +3,5 @@ dist
 .env
 .env.local
 *.log
+# Lighthouse CI 的报告产物（frontend/lighthouserc.json 里的 upload.outputDir）
+.lighthouseci

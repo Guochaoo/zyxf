@@ -5,10 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- 首屏静态壳的开关：必须是经典 script（同步、非 module）并排在样式表之前，
+         让「已同意 / 语言 / 主题」的判定赶在首次绘制前完成。见 public/boot.js。 -->
+    <script src="/boot.js"></script>
     <title>仲英学辅</title>
   </head>
   <body class="bg-white">
-    <div id="root"></div>
+    <!-- 构建期由 scripts/prerender-boot.mjs 把「使用须知」预渲染到这里（LCP 元素就在其中）；
+         React 首次 commit 会整块替换掉它。占位符不能删，脚本靠它定位。 -->
+    <div id="root"><!--boot-shell--></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
