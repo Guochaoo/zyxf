@@ -22,7 +22,12 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/three') || id.includes('node_modules\\three')) return 'three';
           if (id.includes('node_modules/d3-force')) return 'graph';
-          if (id.includes('node_modules/framer-motion') || id.includes('node_modules\\framer-motion')) return 'motion';
+          // ⚠️ framer-motion **不能**单独成 chunk（2026-12）：它只有懒加载的 AboutPage 用，
+          // 但 rolldown 会把共享的 react/jsx-runtime 并进这个 manual chunk，于是每个
+          // chunk（含入口）都要 `import` 它来拿 jsx-runtime —— 入口因此同步预载了整个
+          // framer-motion（37 KB br，占首屏 JS 的 20%），懒加载等于白做。不指定时它会
+          // 落进 AboutPage 自己的 chunk，首屏自然就没了。改回独立 chunk 前先看
+          // dist/index.html 的 modulepreload 里有没有 motion-*.js。
           if (id.includes('node_modules/gsap')) return 'gsap';
           // React 核心必须单独成 chunk（IMPROVE-43）：不显式指定时 rollup 会把它塞进
           // 「第一个用到它的 manual chunk」——历史上先落进 markdown、把图谱改成懒加载后

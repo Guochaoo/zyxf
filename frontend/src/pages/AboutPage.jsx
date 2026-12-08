@@ -100,13 +100,10 @@ export default function AboutPage() {
     <>
       {/* 页头与统计面板 / 公示栏同一个 PageTitle（logo + 页面名），位置由 App.jsx
           的 main 内边距（px-4 pt-[11px]）给到页面左上角。它刻意放在下面这个
-          <section> 之外：section 上挂着关于页自己的字体与配色，页头要保持全站一致。 */}
+          <section> 之外：section 上挂着关于页自己的配色，页头要保持全站一致。 */}
       <PageTitle title={t('menu.about')} />
 
-      <section
-        className="relative bg-page text-ink"
-        style={{ fontFamily: "'OPPOSans', -apple-system, BlinkMacSystemFont, sans-serif" }}
-      >
+      <section className="relative bg-page text-ink">
         {/* marquee keyframes */}
         <style>{`
           @keyframes marqueeProjects {

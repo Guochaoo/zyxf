@@ -1,11 +1,7 @@
-/* OPPO Sans 4.0 的 @font-face 声明已生成到 ./assets/fonts/opposans.css
-   （scripts/build-font.mjs 产出：常用层 + 二级汉字层按 unicode-range 渐进加载，
-   IMPROVE-52）。字体源在 npm 管理的 @fontpkg/oppo-sans-4-0，从 21.7 MB 子集化，
-   永不入库；授权文本在 public/licenses/ 并由页脚署名链接（BUG-99 / IMPROVE-46）。
-   见 docs/DEPLOY.md 4.1.1。liveline 硬编码的 'SF Mono' 别名也随生成文件声明。
+/* 全站不加载任何 web 字体（OPPO Sans 已于 2026-12 移除，见 docs/DESIGN.md §3「字体」）：
+   中文交给系统黑体（苹方 / 思源 / 雅黑），首屏因此不再有 1.5 MB 的字体请求。
    ⚠️ @import 必须在最前（Tailwind 4：`@import 'tailwindcss'` 也是 @import，
    `@config` 引入 tailwind.config.js 兼容旧 JS 配置），否则构建期被静默忽略。 */
-@import './assets/fonts/opposans.css';
 @import 'tailwindcss';
 @config '../tailwind.config.js';
 
@@ -37,9 +33,12 @@ button,
 input,
 textarea,
 select {
-  font-family: 'OPPOSans', -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Roboto, Arial,
-    sans-serif;
+  /* 系统字体栈：拉丁优先用各平台自带无衬线（SF Pro / Segoe UI / Roboto），
+     中文依次落到苹方、思源黑体、雅黑——不再下载任何 woff2。 */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'HarmonyOS Sans SC', 'Noto Sans CJK SC',
+    'Source Han Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', Roboto,
+    Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: geometricPrecision;
@@ -624,9 +623,9 @@ input:-webkit-autofill:active {
 }
 
 /* liveline's in-chart series-toggle buttons carry an inline system-ui
-   font-family; re-assert OPPOSans so no chart control text diverges. */
+   font-family; re-assert the app stack so no chart control text diverges. */
 .insight-chart-stage button {
-  font-family: 'OPPOSans', sans-serif !important;
+  font-family: inherit !important;
 }
 
 .insight-chart-cursor {

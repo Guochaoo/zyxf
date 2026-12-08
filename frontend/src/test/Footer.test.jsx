@@ -1,5 +1,6 @@
-// Confirm the footer attribution renders with both the zh and en labels,
-// and that the link points at the retained licence text.
+// 页脚法务条：首页必须给出 ICP 备案链接（《互联网信息服务管理办法》要求备案号
+// 可见可点），并且不再出现字体署名——OPPO Sans 已于 2026-12 移除，全站改用
+// 系统字体，授权里的署名 / 随附协议义务不再适用（见 docs/DESIGN.md §3「字体」）。
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -39,22 +40,20 @@ function renderAt(path) {
   );
 }
 
-describe('页脚字体署名', () => {
+describe('页脚法务条', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('zh');
   });
 
-  test('首页页脚有 OPPO Sans 署名，且链接指向保留的授权协议', async () => {
+  test('首页页脚有 ICP 备案链接，指向工信部备案系统', async () => {
     renderAt('/');
-    const link = await screen.findByRole('link', { name: 'OPPO Sans' });
-    expect(link).toHaveAttribute('href', '/licenses/OPPO-Sans-4.0-License.txt');
-    // 与备案号同行
-    expect(screen.getByRole('link', { name: /陕ICP备/ })).toBeInTheDocument();
+    const link = await screen.findByRole('link', { name: /陕ICP备/ });
+    expect(link).toHaveAttribute('href', 'https://beian.miit.gov.cn');
   });
 
-  test('英文界面下显示 Font（不露中文）', async () => {
-    await i18n.changeLanguage('en');
+  test('字体署名已随 OPPO Sans 一并移除', async () => {
     renderAt('/');
-    expect(await screen.findByText('Font')).toBeInTheDocument();
+    await screen.findByRole('link', { name: /陕ICP备/ });
+    expect(screen.queryByRole('link', { name: 'OPPO Sans' })).toBeNull();
   });
 });

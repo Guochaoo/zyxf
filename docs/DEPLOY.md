@@ -7,7 +7,7 @@
 >
 > 部署由 `.github/workflows/deploy.yml` 全自动完成，**构建与运行分家**：
 >
-> - **构建在 GitHub runner 上**（`ubuntu-latest`）：`npm ci` + `vite build` + 产物断言，然后 `rsync` 到服务器的 `frontend/.incoming/`。生产机只有 2C2G，而 vite + WASM 字体子集化是整条链的内存峰值——原先要在部署脚本里补 2 GB swap 兜 OOM，而它真正要做的只是把 5.7 MB 的 `dist` 派发出去。
+> - **构建在 GitHub runner 上**（`ubuntu-latest`）：`npm ci` + `vite build` + 产物断言，然后 `rsync` 到服务器的 `frontend/.incoming/`。生产机只有 2C2G，而 vite/rolldown 构建才是整条链的内存峰值（2026-12 起已没有字体子集化这一步）——原先要在部署脚本里补 2 GB swap 兜 OOM，而它真正要做的只是把约 1.8 MB 的 `dist` 派发出去。
 >   ⚠️ **跨境链路很慢**：实测 runner → 服务器约 **11 KB/s**（243 ms RTT、丢包受限），整包 4.4 MB 要 6 分钟。所以只传**内容真的变了**的文件（`rsync --checksum`，服务端先拿上一份 `dist` 做硬链接种子）：实测改一个 chunk 只传 **1.3 KB**。另外 `frontend/` 完全没改动的发布不构建也不传输，全程约 30 秒。
 > - **部署在服务器上**（[deploy/deploy.sh](../deploy/deploy.sh)，仓库内、可单独 review、可在服务器直接重跑）：对齐 `origin/main` → 后端 `npm ci` → 校验 `.incoming` 后两次 `rename` 换上去（旧的留作 `dist.prev`）→ 安装 systemd 单元（含每日备份定时器）→ 重启后端并健康检查 → 同步并校验 nginx 配置。
 >
@@ -115,7 +115,7 @@ aliyun ossutil api put-bucket-https-config --bucket <bucket> --region cn-beijing
 
 > `deploy/zyxf.service` 的 `ExecStart` 与 deploy workflow 都直接用 `/usr/bin/node`，不需要任何软链或 PATH 定制。
 
-> **swap：生产机上不再需要，但已有的别删。** 前端构建（`prebuild` 的 WASM harfbuzz 字体子集化 + vite/rolldown）是整条链唯一的内存峰值，而它现在跑在 GitHub runner 上（见文首），服务器只解包 5.7 MB 的产物。2026-11 之前的 `deploy.yml` 会自动补 2 GB swap，这段逻辑已随构建一起下线；机器上原有的 1 GB swap 保留，当作 `npm ci` 或异常情况下的兜底。
+> **swap：生产机上不再需要，但已有的别删。** 前端构建（vite/rolldown + Tailwind；2026-12 起字体子集化已移除）是整条链唯一的内存峰值，而它现在跑在 GitHub runner 上（见文首），服务器只解包约 1.8 MB 的产物。2026-11 之前的 `deploy.yml` 会自动补 2 GB swap，这段逻辑已随构建一起下线；机器上原有的 1 GB swap 保留，当作 `npm ci` 或异常情况下的兜底。
 >
 > 如果将来又要在服务器上手工构建（不推荐），先确认 `free -m` 有 ≥ 1 GB 可用并挂上 swap：
 >
@@ -378,11 +378,11 @@ cd frontend && npm ci && npm run build   # 产物断言后 rsync 到服务器 .i
 
 再由 `deploy/deploy.sh` 校验 `/opt/zyxf/frontend/.incoming`、两次 `rename` 换成 `dist`（上一份留作 `dist.prev` 供回滚）。所以服务器上**不需要也不再有** `frontend/node_modules`。
 
-传输是**增量**的：CI 先在服务器上 `cp -al dist .incoming`（硬链接种子，秒级、不占空间），再用 `rsync --checksum --delete` 覆盖——内容没变的文件（约 2.75 MB 的字体 woff2、图片等）按校验和跳过，只有变化的 chunk 才过网。实测：改一个 chunk 只传 1,327 字节。`--stats` 打在 Actions 日志里，每次发布都能看到实际传输量。
+传输是**增量**的：CI 先在服务器上 `cp -al dist .incoming`（硬链接种子，秒级、不占空间），再用 `rsync --checksum --delete` 覆盖——内容没变的文件（图片等）按校验和跳过，只有变化的 chunk 才过网。实测：改一个 chunk 只传 1,327 字节。`--stats` 打在 Actions 日志里，每次发布都能看到实际传输量。
 
 `frontend/` 没有改动的发布**不会重建也不会传输**：workflow 用 `git diff --name-only HEAD^ HEAD -- frontend`（排除 `nginx.conf` / `security-headers.conf` 这两个服务器侧配置）判定，没有 `.incoming` 时 `deploy.sh` 直接沿用服务器上现有的 `dist`。
 
-本地要验证构建结果时照常跑（构建期会改写 `src/assets/fonts/opposans.css` 的子集，属正常现象）：
+本地要验证构建结果时照常跑：
 
 ```bash
 cd frontend && npm ci && npm run build && npm run preview
@@ -402,51 +402,23 @@ cd frontend && npm ci && npm run build && npm run preview
 > 脚本把案例图缩到 1200px 宽并转 **WebP**（原来是 2134×1600 的原图，四张合计 1.17 MB → 358 KB），
 > 图标缩到 64×64（favicon，107 KB → 6.8 KB）与 180×180（apple-touch-icon）。
 
-#### 4.1.1 品牌字体：npm 管理 + 构建期子集化
+#### 4.1.1 字体：全站系统字体（2026-12 起没有 webfont）
 
-OPPO Sans 4.0 的**源字体不入库**，走 npm devDependency `@fontpkg/oppo-sans-4-0`；构建时由
-[`frontend/scripts/build-font.mjs`](../frontend/scripts/build-font.mjs) 子集化为**两层 woff2**
-（IMPROVE-52，21.69 MB → 合计 2.75 MB，`fvar` 字重轴完整保留），并生成 `src/assets/fonts/opposans.css`
-（两组 `@font-face` × `OPPOSans`/`SF Mono` 别名，带 `unicode-range`；`index.css` 顶部 `@import` 引入——
-⚠️ `@import` 必须是第一条语句，放在 `@tailwind` 之后会被构建期静默忽略）：
+这一节原先记录的是 OPPO Sans 4.0 的构建期子集化管线，**2026-12 已整体删除**。原因很直接：首屏
+1.74 MB 里有 1.53 MB 是那份 CJK woff2，Lighthouse 移动档（1.6 Mbps）下光传输就要 7.6 s，
+LCP 被拖到 11 s。
 
-- `opposans-subset.woff2` **常用层**（约 1.53 MB）：ASCII + GB2312 符号 + 一级汉字（3,755 字）
-  + 源码实际出现的全部 CJK 字——UI 文案永远命中它，随首屏加载；
-- `opposans-ext.woff2` **生僻层**（约 1.35 MB）：二级汉字中不在常用层的部分，浏览器仅在页面
-  真的渲染到这些字（典型是用户上传的文件名）时才按 `unicode-range` 下载。
+现在全站用系统字体栈（iOS/macOS 苹方、Android 思源黑体 / HarmonyOS Sans、Windows 雅黑，拉丁
+走 SF Pro / Segoe UI / Roboto）：`frontend/` 里不再有 `scripts/build-font.mjs`、
+`src/assets/fonts/`、`@fontpkg/oppo-sans-4-0` 与 `subset-font`，也**没有页脚字体署名和
+`public/licenses/`**——不再分发该字体，授权里的署名 / 随附协议义务随之消失。
 
-两层产物均 gitignore，由 `predev` / `prebuild` / `pretest` 自动生成，**部署无需额外操作**（CI 的 `npm run build` 会自动触发 `prebuild`）：
-
-```bash
-cd frontend && npm ci && npm run build   # prebuild 会自动跑 fonts
-```
-
-> ⚠️ 子集化会**就地改写** `src/assets/fonts/opposans.css`（仓库里那份是上一次构建的产物）。所以构建完工作区会显示它被修改，`git checkout --` 回去即可；服务器上也一样——构建搬到 CI 之后服务器不再被这个副作用弄脏。
-
-- **字符集 = GB2312（6,763 汉字）+ ASCII + 常用标点 + 源码里实际出现的全部 CJK 字**（脚本自动从
-  `src/` 提取并并入，实测约 980 个），合计约 8,289 个码点。子集外的字**不会变成方块**——会落到
-  CSS 字体栈的下一个家族（`PingFang SC` / `Microsoft YaHei`）正常显示，只是字形风格不同。
-- **子集化用 [subset-font](https://www.npmjs.com/package/subset-font)（纯 WASM harfbuzz）**，不用
-  `pyftsubset`：这样部署链上**不引入 Python 依赖**，且两个新依赖都**没有 postinstall 脚本**
-  （对比 BUG-102：`onnxruntime-node` 的 postinstall 联网拉原生库，直接把部署搞挂）。
-- **字体授权：子集化是允许的，要遵守的是署名条款**。OPPO Sans 授权第 2 条授予的权利里明确包含
-  「**embed, bundle** ... unmodified copies of OPPO Sans Fonts **with any software**」——把 CJK 字体
-  嵌进 Web 页面的**技术前提就是子集化**（不可能让浏览器每次下 21 MB 全字符集），所以子集化正是行使
-  这条「嵌入/捆绑」权的正常方式；条件 2）的「不得修改」针对的是**改动字形设计**（派生字体、重绘轮廓、换个名字当成自己的字体），不是「挑选要发布哪些字形」。这也是 Google Fonts / fontsource
-  等所有 webfont 管线的通行做法。
-  真正约束我们的是两条**署名义务**，都已落实：
-  1. 条件 1）「make a prominent notice in the software」→ **首页页脚与 ICP 备案号同行有「字体 OPPO Sans」署名链接**
-     （`BrowsePage.jsx`，文案走 `footer.font` 字典）。**不要**把协议文本丢在一个没人引用的 URL 上——
-     那样既不算「显著」，也只是部署里的死重。
-  2. 条件 4）「retain the copyright notice and this Agreement」→ 协议原文保留在
-     [`frontend/public/licenses/OPPO-Sans-4.0-License.txt`](../frontend/public/licenses/OPPO-Sans-4.0-License.txt)
-     （线上 `/licenses/OPPO-Sans-4.0-License.txt`），且上面那个链接指向它。
-  另外为稳妥起见，源字体在 `node_modules` 里**保持原样**、我们只分发派生的 web 子集，因此也不涉及
-  条件 3）「不得以 stand-alone 形式再分发字体」。
-  > ⚠️ **npm 包里不含这份协议**（`@fontpkg/oppo-sans-4-0` 只有 ttf / package.json / README），
-  > 所以仓库里这份是项目唯一的授权文本，**不要删**；页脚署名链接也不要摘。
-- 手动重新生成（改了字符集、换了字体版本，或想强制刷新）：`cd frontend && npm run fonts`
-  —— 脚本按 mtime 自动跳过未变更的情况，加 `FORCE` 语义时删掉产物再跑即可。
+- 首屏字节：**1.74 MB → 约 0.19 MB**（JS+CSS brotli 合计约 190 KB，CSS 也因少了 93 KB 的
+  `unicode-range` 文本从 21.7 KB br 降到 12.8 KB br）；
+- `npm run build` 少一整个 WASM（harfbuzz）子集化步骤，构建链唯一的内存峰值随之消失，
+  于是 `predev`/`prebuild`/`pretest` 三个钩子也一并删掉；
+- 代价：字形不再跨平台统一，Windows 只有雅黑 Regular/Bold 两档，关于页 300 字重会退化成
+  Regular。完整取舍记录见 [DESIGN.md](DESIGN.md) §3「字体」。
 
 ### 4.2 nginx 站点配置
 
@@ -871,10 +843,10 @@ R2_PUBLIC_BASE=https://pub-xxxx.r2.dev   # 或 https://r2.example.com
 
 - **刷新任何前端路由都是 404**（`/folder/6`、`/dashboard`、`/about`、`/settings`）：缺 `location / { try_files $uri $uri/ /index.html; }`（BUG-97）。dist/ 里没有这些文件，必须交给 index.html 由前端路由接管。
 - **直接访问 `/dzhz` 是 301 → `/dzhz/` 然后 403**：图片原先放在 `public/dzhz/`，构建后是 `dist/dzhz/` 目录；`try_files $uri $uri/` 命中目录、里面没有 `index.html`，nginx 返回 403。资源已迁到 `public/dzhz-assets/`（URL `/dzhz-assets/…`），**不要再把资源放回 `public/dzhz/`**。服务器上残留旧的 `dist/dzhz/` 时，重新构建（Vite 会清空 dist）或手动删掉。
-- **静态资源必须有 `Cache-Control`**（BUG-100），否则浏览器退回「10% × (Date − Last-Modified)」启发式缓存，字体每次冷启动重新协商：
-  - `location ^~ /assets/`（文件名带内容 hash，含 `opposans-subset-<hash>.woff2`）→ `max-age=31536000, immutable` + `try_files $uri =404`；
+- **静态资源必须有 `Cache-Control`**（BUG-100），否则浏览器退回「10% × (Date − Last-Modified)」启发式缓存，静态资源每次冷启动重新协商：
+  - `location ^~ /assets/`（文件名带内容 hash）→ `max-age=31536000, immutable` + `try_files $uri =404`；
   - `location ~* \.(?:ttf|otf|woff2?|png|jpe?g|webp|gif|svg|ico)$`（文件名无 hash，如 `/favicon.png`、`/images/*.webp`）→ `max-age=604800`。
-  - ⚠️ **`^~` 不能省**：nginx 的**正则 location 优先级高于普通前缀 location**，而扩展名正则也含 `woff2`——写成普通前缀时 `/assets/*.woff2` 会被正则抢走、只拿到 7 天（线上实测确认过）。
+  - ⚠️ **`^~` 不能省**：nginx 的**正则 location 优先级高于普通前缀 location**，而扩展名正则也含图片 / 字体扩展名——写成普通前缀时 `/assets/*.woff2` 这类文件会被正则抢走、只拿到 7 天（线上实测确认过）。
 - **`add_header` 不会被子级 location 继承**：任何自己写了 `add_header` 的 location 都会屏蔽 server 级那一组。所以安全头（CSP / HSTS / `X-Content-Type-Options` / `Referrer-Policy` / `Permissions-Policy` / `COOP`）统一放在 [frontend/security-headers.conf](../frontend/security-headers.conf)，每个这类 location `include /etc/nginx/snippets/zyxf-headers.conf;` 一次——**加头或改策略只改那一个文件**，不要再往 location 里手抄。
 - **限流 zone 的 IP 来源是真的还是假的**：`limit_req_zone $binary_remote_addr` 成立的前提是「nginx 直接面向客户端」。主站 2026-11-22 起挂在 ESA 后面（§4.2.5），所以模板里常驻了 `set_real_ip_from 0.0.0.0/0` + `real_ip_header ali-real-client-ip`；**删掉它，`$binary_remote_addr` 就变回节点 IP，全站会被当成同一个来源限流（等于自伤）**。换到别家 CDN 时同理：
   ```nginx
