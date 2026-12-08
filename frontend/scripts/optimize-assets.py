@@ -10,8 +10,9 @@ bytes the layout never used.
 Run from the repo root:  python frontend/scripts/optimize-assets.py
 Requires: pillow  (pip install pillow)
 
-The OPPO Sans font is deliberately NOT touched here: its licence
-forbids modification, so it cannot be subset (see docs/ISSUES.md BUG-99).
+Only raster assets live here. The site no longer ships any web font:
+2026-12 起全站改用系统字体，OPPO Sans 与它的子集化脚本已删除，这个脚本
+不再需要绕开任何字体文件。
 """
 
 from pathlib import Path

@@ -11,10 +11,6 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "fonts": "node scripts/build-font.mjs",
-    "predev": "npm run fonts",
-    "prebuild": "npm run fonts",
-    "pretest": "npm run fonts",
     "postinstall": "patch-package"
   },
   "dependencies": {
@@ -33,7 +29,6 @@
     "three": "^0.186.0"
   },
   "devDependencies": {
-    "@fontpkg/oppo-sans-4-0": "^1.700.0",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
@@ -42,7 +37,6 @@
     "@vitejs/plugin-react": "^6.1.1",
     "jsdom": "^30.0.1",
     "patch-package": "^8.0.1",
-    "subset-font": "^2.7.0",
     "tailwindcss": "^4.3.3",
     "vite": "^8.3.0",
     "vitest": "^5.0.0"

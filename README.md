@@ -137,11 +137,11 @@ cd worker   && npm test    # node:test（Worker 路由 / Cache API / Cron）
 
 ## 设计规范
 
-UI 遵循以「无界」（边界靠表面色深浅 / 留白 / 投影海拔，而非边框线）为核心的设计系统：色彩 token、OPPO Sans 排版、组件样式、三栏布局与阴影层级，详见 **[docs/DESIGN.md](docs/DESIGN.md)**。
+UI 遵循以「无界」（边界靠表面色深浅 / 留白 / 投影海拔，而非边框线）为核心的设计系统：色彩 token、系统字体排版、组件样式、三栏布局与阴影层级，详见 **[docs/DESIGN.md](docs/DESIGN.md)**。
 
 ## 许可证
 
-代码以 [Apache-2.0](LICENSE) 协议发布。构建期从 npm 拉取的 OPPO Sans 字体遵循其自身协议（协议原文随构建产物分发，见 `frontend/public/licenses/`）。
+代码以 [Apache-2.0](LICENSE) 协议发布。站点不随包分发任何字体文件（2026-12 起改用系统字体，见 [docs/DESIGN.md](docs/DESIGN.md) §3「字体」）。
 
 ## 关于
 
