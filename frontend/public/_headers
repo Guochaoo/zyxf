@@ -1,2 +1,15 @@
+# 带内容 hash 的构建产物：文件名随内容变，永久缓存最省事。
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# 其余静态资源没有内容 hash，不能设 immutable；但启发式/每次协商会多一次往返
+# （Lighthouse 的 "Use efficient cache lifetimes" 就是这条）。案例图换图必定伴随
+# 一次构建部署，30 天足够安全。
+/images/*
+  Cache-Control: public, max-age=2592000
+
+/favicon.png
+  Cache-Control: public, max-age=604800
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=604800
