@@ -420,6 +420,44 @@ LCP 被拖到 11 s。
 - 代价：字形不再跨平台统一，Windows 只有雅黑 Regular/Bold 两档，关于页 300 字重会退化成
   Regular。完整取舍记录见 [DESIGN.md](DESIGN.md) §3「字体」。
 
+#### 4.1.2 首屏静态壳（预渲染「使用须知」）+ 产物体积门禁
+
+`vite build` 之后还有两步，写在 `frontend/package.json` 的 `build` / `postbuild` 里：
+
+**① 预渲染首屏壳** —— [`frontend/scripts/prerender-boot.mjs`](../frontend/scripts/prerender-boot.mjs)
+用 Vite 把 [`src/shell/boot.jsx`](../frontend/src/shell/boot.jsx) 单独构建成 SSR 产物，在 Node 里
+调用 `renderBootShell()`（与运行时**同一份** [`NoticeCard.jsx`](../frontend/src/components/NoticeCard.jsx)），
+把结果替换进 `dist/index.html` 的 `<!--boot-shell-->` 占位符。
+
+为什么只预渲染这张弹窗：实测（移动档 1.6 Mbps / 4x CPU）首屏 **LCP 元素就是它的最长正文**
+（`.notice-item-text`）。JS 执行前它不存在，所以 LCP ≈ JS 到齐的时刻；预渲染后 HTML + CSS
+一到就能画。本地 Lighthouse 观测值：FCP 220 ms、**LCP 225 ms**（改造前 LCP 是 JS 就绪之后
+才发生）。
+
+三条约束，动之前先看：
+
+- `NoticeCard.jsx` 必须是**纯展示件**（无 hook、不读 `window`）——构建期在没有 DOM 的 Node
+  里渲染它，加 hook 会直接把构建打断；
+- [`frontend/public/boot.js`](../frontend/public/boot.js) 必须是最小**经典** script，且排在样式表
+  之前：它读 localStorage 决定「已同意 → 整块隐藏 / 语言 → 选 zh 或 en / 主题 → 提前设
+  `data-theme`」。判定晚于首帧，老访客就会看到一闪的遮罩。键名与源码重复，
+  `src/test/bootShell.test.jsx` 盯着漂移；缓存头单独设成 `no-cache`（`public/_headers`）；
+- React 挂载时**接管而不是重画**：`main.jsx` 先把壳挪出 `#root`（否则 `createRoot` 会清空它），
+  `NoticeModal` 走 `adopted` 分支直接返回 null。重画会产生新的 paint，LCP 又退回 JS 就绪时刻。
+
+已知的下一步（未做）：把壳的 CSS 内联 + 主样式表改成非阻塞，「CSS 到齐」这一跳也能省掉；
+但那样 `<link onload>` 会碰 CSP 的 `script-src 'self'`，需要连 CSP 一起改，暂缓。
+
+**② 产物体积门禁** —— [`frontend/scripts/check-budget.mjs`](../frontend/scripts/check-budget.mjs)
+（`postbuild` 自动执行，CI 与 Cloudflare Workers Builds 都会跑到）从 `dist/index.html` 解析首屏
+真正加载的 JS/CSS，用 brotli 算体积，超预算直接失败；同时断言 `dist` 里没有字体文件、CSS 里
+没有 `@font-face`、`index.html` 里仍有 `id="boot-shell"` 与 `/boot.js`。预算：首屏 JS ≤ 165 KB、
+CSS ≤ 20 KB、合计 ≤ 180 KB（当前约 142 / 12.5 / 155 KB）。
+
+**CI 里的 Lighthouse**：`frontend/lighthouserc.json` + `.github/workflows/ci.yml` 的
+「Lighthouse 首屏预算」步骤，用移动档跑一遍 `dist`（静态服务器，API 404 不影响壳），断言
+LCP ≤ 2.5 s、CLS ≤ 0.1。改阈值在 `lighthouserc.json`。
+
 ### 4.2 nginx 站点配置
 
 在 `/etc/nginx/conf.d/zyxf.conf` 写一份配置，把 `/` 静态托管与 `/api` 反代分开。**这份配置不再手工维护**：部署时 workflow 会把仓库 [frontend/nginx.conf](../frontend/nginx.conf) 拷到该路径，`nginx -t` 通过且用 `--resolve` 本地取到首页后才 `reload`，任一环节失败就还原上一份（备份存为同目录下的 `zyxf.conf.bak`）并让部署失败。证书路径指向 `/etc/letsencrypt/live/zyxf.top/`。

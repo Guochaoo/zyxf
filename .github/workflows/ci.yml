@@ -74,6 +74,12 @@ jobs:
           test -s dist/index.html
           test "$(find dist/assets -name '*.js' | wc -l)" -gt 0
           test "$(find dist/assets -name '*.css' | wc -l)" -gt 0
+      # 首屏预算门禁（防回归）：`postbuild` 的 check-budget.mjs 已经卡住字节数与
+      # 「首屏壳 / 无字体」这些静态不变量；这一步用 Lighthouse 移动档（模拟节流）跑
+      # dist，卡住真正会退化的指标——LCP ≤ 2.5 s、CLS ≤ 0.1。
+      # LHCI 用 runner 预装的 google-chrome，不需要额外下载浏览器。
+      - name: Lighthouse 首屏预算
+        run: node node_modules/@lhci/cli/src/cli.js autorun
 
   worker-test:
     name: Worker tests
