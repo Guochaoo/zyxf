@@ -456,7 +456,12 @@ CSS ≤ 20 KB、合计 ≤ 180 KB（当前约 142 / 12.5 / 155 KB）。
 
 **CI 里的 Lighthouse**：`frontend/lighthouserc.json` + `.github/workflows/ci.yml` 的
 「Lighthouse 首屏预算」步骤，用移动档跑一遍 `dist`（静态服务器，API 404 不影响壳），断言
-LCP ≤ 2.5 s、CLS ≤ 0.1。改阈值在 `lighthouserc.json`。
+LCP ≤ 3 s、CLS ≤ 0.1。改阈值在 `lighthouserc.json`。
+
+> 阈值取 3 s 而不是观测值（本地观测 LCP 225 ms）：Lighthouse 报的 LCP 是 **Lantern 模拟**值，
+> 当前约 2.3 s——拿 2.5 s 卡会周期性误报。3 s 仍能挡住真正的退化（去掉预渲染后 LCP 会回到
+> JS 就绪之后，模拟值 5 s 以上）。要看真实节流数字用无头浏览器自己跑，别只看 Lighthouse 的
+> 「模拟」列。
 
 ### 4.2 nginx 站点配置
 
