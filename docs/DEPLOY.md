@@ -835,6 +835,8 @@ curl -sI https://zyxf.top/dzhz | grep -i location                              #
 
 免费版没有、需要时再升级：SSL 证书到期提醒、维护窗口、监控组、事故评论、更短检查间隔与多探测区域。
 
+> GitHub Actions 的 `Uptime` 拨测已于 2026-12-18 删除：迁到 Cloudflare Workers 后，GitHub 托管 runner 请求 `/api/health` 被 Cloudflare 边缘返回 403，持续触发 `Run failed` 误报邮件。可用性监控统一以本节 UptimeRobot 为准；其中 `checkSSLErrors` 只在证书已过期或主机名不匹配时告警，没有到期前提醒。
+
 > 下载监控指向一个具体对象，**那个文件被删了就会误报**；换文件时在控制台把该监控项的 URL 改成新对象。
 >
 > 资料下载 / 更新清单 / APK 三条都依赖 OSS，OSS 全域故障时会**同时发 3 封邮件、状态页 3 个组件一起变红**——免费版没有监控组，无法折叠，接受这个噪音换「一眼看出是 OSS 挂了」。
@@ -976,11 +978,12 @@ certbot certificates | grep -E "Certificate Name|Domains|Expiry"
 certbot renew --dry-run --cert-name zyxf.top --non-interactive --no-random-sleep-on-renew
 ```
 
-> ⚠️ **`--dry-run` 会去连 Let's Encrypt 的 staging**（certbot 强制把 CA 换成 staging 做演练），而从北京访问 `acme-staging-v02.api.letsencrypt.org` 经常 `Read timed out`（2026-11-21 实测：23:05 通过，23:49 超时）。这**不是**续期配置有问题——同一天对 ZeroSSL 的真实签发多次都成功。判断续期是否健康，看这三处而不是 dry-run：
+> ⚠️ **`--dry-run` 会去连 Let's Encrypt 的 staging**（certbot 强制把 CA 换成 staging 做演练），而从北京访问 `acme-staging-v02.api.letsencrypt.org` 经常 `Read timed out`（2026-11-21 实测：23:05 通过，23:49 超时）。这**不是**续期配置有问题——同一天对 ZeroSSL 的真实签发多次都成功。判断续期是否健康，看这两处而不是 dry-run：
 >
 > - `certbot certificates` 的到期时间（现在是 2027-02-19，90 天）；
 > - `journalctl -u certbot --since "-7 days"`，成功的运行只有 `Starting`/`Finished`、没有 `Failed to renew`；
-> - `uptime.yml` 每天探测线上证书剩余天数（少于 14 天即失败告警）——它才是真正兜底的那一层。
+>
+> UptimeRobot 的 `checkSSLErrors` 只在证书已经过期或无效时告警，不能提前 14 天提醒；原 GitHub Actions `uptime.yml` 的到期天数探测已删除，续期健康要靠上面两项提前发现。
 >
 > ⚠️ 另外**非交互模式会先随机睡最多 5 分钟**再开始验证（`Non-interactive renewal: random delay of …`）。用 `timeout` 包着跑时会被误判成「卡住/失败」，务必加 `--no-random-sleep-on-renew`。2026-11-22 用这个参数实测：`zyxf.top` 与 `www.zyxf.top` 都通过（webroot 经 ESA 回源站）。
 
@@ -1000,12 +1003,8 @@ certbot renew --dry-run --cert-name zyxf.top --non-interactive --no-random-sleep
 ## 7. 日常运维
 
 - 后端日志：`journalctl -u zyxf -f`
-- 外部可用性探测：`.github/workflows/uptime.yml` 检查 `/api/health`、首页、`www` 跳转、证书剩余
-  天数（<14 天即失败），失败由 GitHub 发邮件告警。可在 Actions 页面手动 Run 一次验证。
-  ⚠️ **这是「尽力而为」，不是 SLA**：2026-11-21 实测该 workflow 合入 main 后一个多小时里
-  `gh run list --event schedule` 仍然是 **0 次**（workflow `state=active`、cron 也在 main 上），
-  即 GitHub 的 cron 既会延迟也可能长期不触发；它还会对**连续 60 天无提交**的仓库直接停用 schedule。
-  需要确定性时手跑一次：`gh workflow run uptime.yml --repo Guochaoo/zyxf`。
+- 外部可用性探测：统一由 UptimeRobot 负责，监控项、告警与状态页见 §4.2.8；原 GitHub Actions
+  `uptime.yml` 已删除，Actions 只保留 CI 与手动部署。
 - 后端重启：`systemctl restart zyxf`
 - 后端状态：`systemctl status zyxf`
 - nginx 配置变更：改仓库 [frontend/nginx.conf](../frontend/nginx.conf) → 走正常发布（`deploy/deploy.sh` 会覆盖 + `nginx -t` + reload，失败自动还原）
