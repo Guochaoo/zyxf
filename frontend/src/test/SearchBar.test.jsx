@@ -22,7 +22,7 @@ function renderBar() {
   );
 }
 
-const input = () => screen.getByPlaceholderText('搜索文字');
+const input = () => screen.getByRole('textbox');
 
 describe('SearchBar 失败路径', () => {
   beforeEach(() => {
