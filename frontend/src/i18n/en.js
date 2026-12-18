@@ -329,7 +329,7 @@ const en = {
     empty: 'No graph data yet',
   },
   search: {
-    placeholder: 'Search text',
+    placeholder: 'Ace your postgraduate entrance exam!',
     folders: 'Folders',
     files: 'Files',
     noResult: 'No matching results',
