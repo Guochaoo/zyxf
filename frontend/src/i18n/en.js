@@ -100,6 +100,9 @@ const en = {
     loginLoading: 'Signing in…',
     orContinueWith: 'Or continue with',
     githubLogin: 'Continue with GitHub',
+    qqLogin: 'Continue with QQ',
+    qqLoginSoon: 'Continue with QQ (Coming soon)',
+    qqComingSoon: 'QQ sign-in is not yet enabled (pending domain ICP filing and QQ Connect review)',
     oauthCompleting: 'Completing sign-in…',
     oauthErrors: {
       oauth_denied: 'Authorization was cancelled',
