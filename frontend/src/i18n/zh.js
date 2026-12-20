@@ -337,7 +337,7 @@ const zh = {
     empty: '暂无图谱数据',
   },
   search: {
-    placeholder: '祝同学们考研顺利，金榜题名！',
+    placeholder: '祝同学们考试顺利，前程似锦！',
     folders: '文件夹',
     files: '文件',
     noResult: '无匹配结果',
