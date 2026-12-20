@@ -42,7 +42,7 @@
 
 - 图表扩展：`--chart-5` `#8b5cf6` · `--chart-6` `#14b8a6` · `--chart-track` `var(--field)` · `--chart-cursor` `rgba(23,23,23,.14)` / 暗色 `rgba(237,237,237,.18)`。
 - 知识图谱：`--kg-label-stroke` `#ffffff` / 暗色 `transparent`。
-- **自有例外（隔离区，禁止扩散）**：`--sm-accent` `#5227ff`（暗色文字 `--sm-accent-text` `#a78bfa`）、AI 搜索卡 `--rb-ai-c1…c6` 彩虹流光；固定亮色弹窗（`RenameDialog` / `ConfirmDialog` / `NamePromptDialog`）保留静态 `slate-*`。`UploadDialog` 已切为全语义令牌并完整适配暗色。
+- **自有例外（隔离区，禁止扩散）**：`--sm-accent` `#5227ff`（暗色文字 `--sm-accent-text` `#a78bfa`）、AI 搜索卡 `--rb-ai-c1…c6` 彩虹流光；全部业务弹窗（`UploadDialog` / `NamePromptDialog` / `RenameDialog` / `ConfirmDialog`）已统一复用 [Modal.jsx](file:///f:/Code/zyxf/frontend/src/components/Modal.jsx) 并走全语义令牌适配暗色，`tailwind.config.js` 的静态 `slate` 色阶已移除。
 
 ### 1.3 文件大小标签 Chip（`--chip-*-{bg,fg}`，小→大 6 档）
 
@@ -106,7 +106,7 @@
 | 细环 | `--shadow-hairline` | `shadow-hairline` | 轻量描边 |
 | 卡片弹窗 | `--shadow-card` | `.rb-card` | 上传 / 重命名 / 确认 / 命名弹窗 |
 | 浮层提示 | `--shadow-popover` | `shadow-popover` | 图表 tooltip |
-| 模态框 | `--shadow-dialog` | `shadow-dialog` | 使用须知、全屏知识图谱 |
+| 模态框 | `--shadow-dialog` | `shadow-dialog` | 使用须知、全屏知识图谱、通用 `Modal`（上传 / 新建 / 重命名 / 确认） |
 | 通知 | `--shadow-toast` | `shadow-toast` | 顶部 `Toast` 通知卡 |
 
 ---
@@ -133,7 +133,7 @@
 |------|--------|----|------|
 | 模糊 | `--blur-backdrop` / `--blur-halo` / `--blur-panel` / `--blur-popover` | `5px` / `7px` / `12px` / `16px` | 全屏遮罩 / AI 泛光 / 菜单面板 / 搜索下拉 |
 | 遮罩 | `--frost-backdrop-bg` | 白 `46%` / 黑 `46%` | 磨砂遮罩 |
-| 遮罩 | `--scrim-soft` / `--scrim-strong` | 黑 `35%` / 黑 `60%` | 轻量弹窗 / 上传与预览弹窗 |
+| 遮罩 | `--scrim-soft` / `--scrim-strong` / `--modal-backdrop` | 黑 `35%` / 黑 `60%` / 亮 `42%`·暗 `64%` | 轻量遮罩 / 预览遮罩 / 通用 `Modal` 磨砂遮罩 |
 | 缓动 | `--ease-out` (`EASE_COLLAPSE`) | `cubic-bezier(0.22, 1, 0.36, 1)` | 侧栏、排序、图谱、浮层主缓动 |
 | 时长 | `--duration-fast` / `normal` / `panel` / `chart` / `slow` | `150` / `200` / `320` / `360` / `500ms` | 微反馈 / 按钮 / 侧栏 / 图表排序 / 进度 |
 

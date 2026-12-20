@@ -238,11 +238,11 @@
 - 线上生产直接使用 **Cloudflare Workers AI**（`env.AI`），未绑定时接口返回 503 → 「AI 功能未配置」；已移除设置页
 
 ### 弹窗、通知与遮罩
-- **上传 / 重命名弹窗**：`.rb-card` 阴影栈 + `bg-white` + 8px 圆角（`rounded-lg`），自带**纯黑遮罩**（重命名 `bg-black/35`、上传 `bg-black/60`），不用磨砂遮罩；弹窗内部固定亮色（白底 + `slate-900` 文字，输入框带 `slate-200` 细边），**暗色主题下弹窗仍是白底**；上传弹窗含拖放区（`border-2 border-dashed border-slate-300`）与并行上传进度条（并行度 3；错误 `bg-red`、完成 `bg-green`、其余为墨黑进度）
+- **通用模态框 `Modal`（上传 / 新建文件夹 / 重命名 / 确认）**：全部统一复用 `components/Modal.jsx`（借鉴 BoardUI `ModalHeader` / `ModalBody` / `ModalFooter` 三段式）。容器为 `--surface` 底、14px 圆角（`rounded-panel`）、`border-line` 细边、`shadow-dialog` 阴影栈；遮罩为 `.rb-modal-backdrop`（`--modal-backdrop` + `backdrop-filter: blur(5px)`，亮暗双色自动切换）；底栏 `ModalFooter` 带 `border-t border-line` 与 `--inset` 浅托底，主次按钮统一 `ModalButton`（`primary` 反色墨黑 / `secondary` 细环白底）；输入弹窗统一 `.rb-modal-input`（聚焦 `--focus-ring`）。上传弹窗（`size="lg"`）含 BoardUI `FileUpload` 风格拖放区、周边 SVG 进度环、顶部浮动百分比徽章与并行度 3 的多文件队列。
 - **底部悬浮胶囊 `FloatingPill`**：拖拽提示 / 移动错误 / 同步结果共用骨架，`fixed` 居中 + 全圆角 + Tailwind 默认 `shadow-md` + 12px 文字
 - **使用须知 `NoticeModal`**：首次访问的条款弹窗，`localStorage` 记录同意状态（升级条款递增版本号即重新展示）；用磨砂遮罩，**没有关闭按钮**，不同意无法进入站点。卡片最大 520px、圆角 14px、`--surface` 底、走 §6 的 Modal 阴影栈；标题 18px / 600 / +0.01em，条目 12.5px（`--ink-2`，标题 600），列表底部 16px 渐隐；同意按钮是**全宽反色主按钮**（`bg-ink text-page`、hover `var(--ink-2)`、圆角 12px、14px / 600），暗色下自动反转不出现白底白字。**卡片本体拆在 `NoticeCard.jsx`（纯展示件）**：它是首屏最长的正文、也就是 LCP 元素，构建期由 `src/shell/boot.jsx` 预渲染进 `index.html`，React 挂载时**接管而不是重画**——重画会把 LCP 推回 JS 就绪时刻。
 - **Toast**：顶部通知卡（`top: 50px`、宽 330px、圆角 8px、底色 `var(--surface)`、暗色补浅色细环与深投影；四种类型 error/success/info/warning 复用 `--red/--green/--accent/--orange` 经 `color-mix` 派生 wave 与圆形图标底，图标与主标题消费成对 `--*-text` + 副行 `--ink-2`）；从上方滑入滑出；用于登录 / 注册结果、同步结果等
-- **遮罩分两种**：磨砂 `.rb-frost-backdrop`（§2）用于 StaggeredMenu、使用须知、知识图谱全屏弹窗；上传（`bg-black/60`）、重命名（`bg-black/35`）与文件预览（`bg-black/60`）用自己的纯黑半透明遮罩。打开任一弹层都锁 `body` 滚动
+- **遮罩分两种**：磨砂 `.rb-frost-backdrop`（§2）用于 StaggeredMenu、使用须知、知识图谱全屏弹窗；通用 `Modal`（上传 / 新建 / 重命名 / 确认）用同源磨砂 `.rb-modal-backdrop`；文件预览（`bg-black/60`）用纯黑半透明遮罩。打开任一弹层都锁 `body` 滚动
 - **启动失败兜底（白屏）**：模块求值或首屏渲染抛错时 `#root` 会空着，`bootError.js` 直接接管并画一张卡（原生 DOM + 内联样式——此时的成因可能就是样式表没加载，不能依赖 Tailwind）：面向用户只有「页面出了点问题」+ 一句怎么办（含联系邮箱）+ 墨黑刷新按钮（14px 圆角、与站点 CTA 同款，但内联写死）；**原始错误与堆栈只在开发环境展开**（`import.meta.env.DEV`），生产环境仅 `console.error`，不把内部标识符摆到用户面前。只在 `#root` 无子元素时接管，运行期偶发错误不会清掉已经可用的界面
 
 ### 资料库之外的页面
@@ -312,7 +312,7 @@
 
 ### 留白与分隔
 - **优先留白与表面色深浅**：卡片之间靠间距，列表行靠 hover 底色块，栏之间靠底色差
-- **细线只在功能必需处**：关于页 `border-t border-line`（`md` 以上去掉）与 CTA 按钮的 `border-line-strong`、搜索下拉底部状态行的 `border-t border-slate-200`、文件预览头部 `border-b border-line`、重命名输入框的 `border-slate-200`、上传弹窗的虚线拖放区
+- **细线只在功能必需处**：关于页 `border-t border-line`（`md` 以上去掉）与 CTA 按钮的 `border-line-strong`、通用 `Modal` 面板细边与底栏 `border-t border-line`、文件预览头部 `border-b border-line`、上传弹窗的虚线拖放区
 
 ### 圆角表
 | 半径 | 用例 |
@@ -359,7 +359,7 @@
 ## 7. 规范与禁忌
 
 ### 应当
-- 颜色、圆角、阴影一律用 token / 类（`var(--*)`、`rounded-card`、`shadow-btn`、`.rb-card`），不在组件里写死十六进制。**现有写死的场景**（改动时别再扩散）：关于我们页（自成一套配色）、固定亮色弹窗（上传 / 重命名 / 确认 / 命名输入框的 `bg-white` / `slate-900`）、StaggeredMenu 的自定义菜单配色（`--sm-accent` 与开关黑底白字）
+- 颜色、圆角、阴影一律用 token / 类（`var(--*)`、`rounded-card`、`shadow-btn`、`.rb-card`），不在组件里写死十六进制。**现有写死的场景**（改动时别再扩散）：关于我们页（自成一套配色）、登录页右栏固定浅色表单（`rb-auth-light`）、StaggeredMenu 的自定义菜单配色（`--sm-accent` 与开关黑底白字）
 - 优先用留白与表面色深浅做分隔；细线只留给关于页与搜索下拉这类功能必需处
 - 三档字重：400 阅读 / 500 交互 / 600 标题；大字号用负字距（`h1/h2/h3` 已由 CSS 兜底）
 - 数据色只按语义用：下载 `--accent`、上传 `--orange`、今日与错误 `--red`、存储 / 成功 `--green`

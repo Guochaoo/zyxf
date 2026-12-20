@@ -112,6 +112,7 @@
   --frost-backdrop-bg: rgba(255, 255, 255, 0.46);
   --scrim-soft: rgba(0, 0, 0, 0.35);
   --scrim-strong: rgba(0, 0, 0, 0.6);
+  --modal-backdrop: rgba(0, 0, 0, 0.42);
 
   /* ---- 动效 ---- */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -210,4 +211,5 @@
     rgba(0, 0, 0, 0.5) 0px 8px 24px;
 
   --frost-backdrop-bg: rgba(0, 0, 0, 0.46);
+  --modal-backdrop: rgba(0, 0, 0, 0.64);
 }

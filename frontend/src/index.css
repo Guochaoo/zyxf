@@ -163,7 +163,7 @@ a:focus-visible,
   font-weight: 500;
   line-height: 1.43;
   cursor: pointer;
-  box-shadow: rgba(0, 0, 0, 0.08) 0px 0px 0px 1px;
+  box-shadow: var(--line) 0px 0px 0px 1px;
   transition:
     box-shadow 180ms ease,
     background 180ms ease;
@@ -171,7 +171,8 @@ a:focus-visible,
 }
 
 .rb-btn-ghost:hover {
-  box-shadow: rgba(0, 0, 0, 0.12) 0px 0px 0px 1px;
+  box-shadow: var(--line-strong) 0px 0px 0px 1px;
+  background: var(--hover);
 }
 
 .rb-btn-ghost:disabled {
@@ -768,6 +769,61 @@ input[type='password']::-ms-clear {
   .rb-upload-ring-path,
   .rb-upload-badge,
   .rb-upload-layer {
+    transition: none;
+  }
+}
+
+/* ---- 通用模态框（借鉴 BoardUI Modal：Header / Body / Footer 三段 + 磨砂遮罩）---- */
+@keyframes rb-modal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rb-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.rb-modal-backdrop {
+  background: var(--modal-backdrop);
+  -webkit-backdrop-filter: blur(var(--blur-backdrop));
+  backdrop-filter: blur(var(--blur-backdrop));
+  animation: rb-modal-fade 160ms var(--ease-out);
+}
+.rb-modal-panel {
+  border: 1px solid var(--line);
+  animation: rb-modal-in 200ms var(--ease-out);
+}
+.app-theme .rb-modal-input {
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--radius-control);
+  box-shadow: var(--line-strong) 0px 0px 0px 1px;
+  transition: box-shadow 150ms var(--ease-out);
+}
+.app-theme .rb-modal-input::placeholder {
+  color: var(--ink-3);
+}
+.app-theme .rb-modal-input:focus {
+  border: 0;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-modal-backdrop,
+  .rb-modal-panel {
+    animation: none;
+  }
+  .app-theme .rb-modal-input {
     transition: none;
   }
 }

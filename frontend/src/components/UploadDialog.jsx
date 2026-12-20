@@ -17,8 +17,8 @@ import { ALLOWED_EXTS, ARCHIVE_EXTS, isExtAllowed } from '@worker/extPolicy.js';
 import { MAX_UPLOAD_BYTES } from '@worker/constants.js';
 import { uploadFile } from '../api.js';
 import { errMsg, formatSize, normalizeExt } from '../utils.js';
-import { useModalDialog } from '../hooks/useModalDialog.js';
 import { UPLOAD_CONCURRENCY } from '../constants/interaction.js';
+import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from './Modal.jsx';
 
 const CONCURRENCY = UPLOAD_CONCURRENCY;
 const ACCEPT_ATTR = [...ALLOWED_EXTS].map((e) => `.${e}`).join(',');
@@ -78,9 +78,6 @@ export default function UploadDialog({ folderId, onClose, onDone }) {
   const [dragOver, setDragOver] = useState(false);
   const [rejection, setRejection] = useState(null);
   const [box, setBox] = useState({ width: 460, height: 164 });
-
-  // 上传中不允许 Esc 关闭（会中断在途上传）；空闲时 Esc 关闭 + Tab 循环 + 焦点归还。
-  const panelRef = useModalDialog({ enabled: !busy, onClose });
 
   useEffect(() => {
     const el = boxRef.current;
@@ -213,32 +210,22 @@ export default function UploadDialog({ folderId, onClose, onDone }) {
   const hasPending = files.some((f) => f.status !== 'done');
 
   return (
-    <div
-      className="fixed inset-0 bg-black/60 z-modal flex items-center justify-center p-3 sm:p-4"
-      onClick={onClose}
+    <Modal
+      open
+      size="lg"
+      zClass="z-modal"
+      ariaLabel={t('upload.title')}
+      onClose={onClose}
+      // 上传中不允许 Esc 关闭（会中断在途上传）；空闲时 Esc 关闭 + Tab 循环 + 焦点归还。
+      trapEnabled={!busy}
     >
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('upload.title')}
-        className="w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-panel bg-surface text-ink shadow-dialog p-4 sm:p-5"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2 text-body font-semibold text-ink">
-            <Upload className="w-4 h-4 text-ink-2" aria-hidden />
-            {t('upload.title')}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('upload.close')}
-            className="p-1.5 rounded-sm text-ink-2 hover:text-ink hover:bg-hover transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+      <ModalHeader
+        title={t('upload.title')}
+        icon={<Upload className="w-4 h-4 shrink-0 text-ink-2" aria-hidden />}
+        onClose={onClose}
+        closeLabel={t('upload.close')}
+      />
+      <ModalBody className="pt-3.5">
 
         <div
           ref={boxRef}
@@ -460,23 +447,16 @@ export default function UploadDialog({ folderId, onClose, onDone }) {
           </ul>
         )}
 
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            onClick={onClose}
-            className="text-ui px-3.5 py-1.5 rounded-control text-ink-2 hover:text-ink hover:bg-hover transition-colors"
-          >
-            {t('common.close')}
-          </button>
-          <button
-            onClick={start}
-            disabled={busy || !hasPending}
-            className="text-ui px-4 py-1.5 rounded-control bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-1.5 transition-colors"
-          >
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />}
-            {t('upload.start')}
-          </button>
-        </div>
-      </div>
-    </div>
+      </ModalBody>
+      <ModalFooter>
+        <ModalButton variant="secondary" onClick={onClose}>
+          {t('common.close')}
+        </ModalButton>
+        <ModalButton onClick={start} disabled={busy || !hasPending}>
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+          {t('upload.start')}
+        </ModalButton>
+      </ModalFooter>
+    </Modal>
   );
 }
