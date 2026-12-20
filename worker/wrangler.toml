@@ -5,10 +5,12 @@ compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 preview_urls = true
 
-# 生产域名绑定（Workers Custom Domains）
-routes = [
-  { pattern = "zyxf.top", custom_domain = true }
-]
+# 生产域名绑定（Workers Custom Domains；previews_enabled 让非生产分支自动获得 https://<branch>.zyxf.top，如 dev.zyxf.top）
+# 注：需合入 main 发布一次生产后，自定义域预览路由才会正式生效。
+[[routes]]
+pattern = "zyxf.top"
+custom_domain = true
+previews_enabled = true
 
 # Workers Static Assets 前端一体化托管
 [assets]
