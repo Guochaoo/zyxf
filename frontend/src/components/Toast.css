@@ -1,172 +1,250 @@
-/* 顶部通知卡（Toast）——移植自 uiverse 通知卡样式，四类型配色：
-   error 红 / success 绿 / info 蓝 / warning 橙（wave 装饰 + 图标圆底 + 标题）。
-   无界：无 CSS 边框，靠纯投影 + 类型 tint 分层；从上边缘滑入/滑出，top 50px。 */
+/* 轻提示 / 通知卡（借鉴 BoardUI Toast & Notification）：
+   固定右下角栈（bottom-end），无波浪装饰，走 --surface / --line / --shadow-toast 语义令牌，
+   支持四种状态（success / error / info / warning）、悬停/聚焦暂停倒计时进度条与流畅进出场。 */
+
+.toast-viewport {
+  position: fixed;
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+
+.toast-viewport--bottom-end {
+  right: 16px;
+  bottom: 16px;
+}
+
+.toast-viewport--top-end {
+  top: 16px;
+  right: 16px;
+}
+
+.toast-viewport--top-center {
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+}
 
 .toast-card {
-  position: fixed;
-  top: 50px;
-  left: 50%;
-  z-index: var(--z-toast);
-  width: 330px;
-  max-width: calc(100vw - 32px);
+  position: relative;
+  width: 100%;
   box-sizing: border-box;
-  padding: 10px 15px;
-  background-color: var(--surface);
-  border-radius: var(--radius-control);
-  box-shadow: var(--shadow-toast);
-  overflow: hidden;
   display: flex;
-  align-items: center;
-  justify-content: space-around;
-  gap: 15px;
-  transform: translate(-50%, 0);
-  animation: toast-card-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px 14px;
+  overflow: hidden;
+  pointer-events: auto;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background-color: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-toast);
+  animation: toast-card-in 260ms var(--ease-out) both;
+}
+
+.toast-card--standalone {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: var(--z-toast);
+  width: 360px;
+  max-width: calc(100vw - 32px);
 }
 
 @keyframes toast-card-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -14px);
+    transform: translateY(10px) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translateY(0) scale(1);
   }
 }
 
 .toast-card--closing {
-  animation: toast-card-out 300ms ease-in both;
+  animation: toast-card-out 220ms ease-in both;
 }
 
 @keyframes toast-card-out {
   from {
     opacity: 1;
-    transform: translate(-50%, 0);
+    transform: translateX(0) scale(1);
   }
   to {
     opacity: 0;
-    transform: translate(-50%, -14px);
+    transform: translateX(16px) scale(0.98);
   }
 }
 
-.toast-card__wave {
-  position: absolute;
-  transform: rotate(90deg);
-  left: -31px;
-  top: 32px;
-  width: 80px;
-}
-
-.toast-card--error .toast-card__wave {
-  fill: color-mix(in oklab, var(--red) 22%, transparent);
-}
-.toast-card--success .toast-card__wave {
-  fill: color-mix(in oklab, var(--green) 22%, transparent);
-}
-.toast-card--info .toast-card__wave {
-  fill: color-mix(in oklab, var(--accent) 22%, transparent);
-}
-.toast-card--warning .toast-card__wave {
-  fill: color-mix(in oklab, var(--orange) 22%, transparent);
-}
-
 .toast-card__icon {
-  width: 35px;
-  height: 35px;
-  display: flex;
-  justify-content: center;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
   align-items: center;
-  border-radius: 50%;
-  margin-left: 8px;
+  justify-content: center;
+  border-radius: var(--radius-pill);
   flex-shrink: 0;
-}
-
-.toast-card--error .toast-card__icon {
-  background-color: color-mix(in oklab, var(--red) 26%, transparent);
-  color: var(--red-text);
-}
-.toast-card--success .toast-card__icon {
-  background-color: color-mix(in oklab, var(--green) 26%, transparent);
-  color: var(--green-text);
-}
-.toast-card--info .toast-card__icon {
-  background-color: color-mix(in oklab, var(--accent) 26%, transparent);
-  color: var(--accent-text);
-}
-.toast-card--warning .toast-card__icon {
-  background-color: color-mix(in oklab, var(--orange) 26%, transparent);
-  color: var(--orange-text);
+  margin-top: 1px;
 }
 
 .toast-card__icon svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
+}
+
+.toast-card--success {
+  --toast-accent: var(--green);
+  --toast-fg: var(--green-text);
+  --toast-soft: var(--green-soft);
+}
+.toast-card--error {
+  --toast-accent: var(--red);
+  --toast-fg: var(--red-text);
+  --toast-soft: var(--red-soft);
+}
+.toast-card--info {
+  --toast-accent: var(--accent);
+  --toast-fg: var(--accent-text);
+  --toast-soft: var(--accent-soft);
+}
+.toast-card--warning {
+  --toast-accent: var(--orange);
+  --toast-fg: var(--orange-text);
+  --toast-soft: var(--orange-soft);
+}
+
+.toast-card__icon {
+  background-color: var(--toast-soft);
+  color: var(--toast-fg);
 }
 
 .toast-card__text {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   align-items: flex-start;
-  flex-grow: 1;
+  flex: 1;
   min-width: 0;
+  gap: 2px;
 }
 
 .toast-card__message,
 .toast-card__sub {
   margin: 0;
-  cursor: default;
-  /* 占满文字列宽：父级 .toast-card__text 是 align-items:flex-start 的纵向 flex，块级子项
-     默认按内容宽度收缩，换行时需显式撑满，否则长文案会被裁成一条。 */
   width: 100%;
   max-width: 100%;
-  /* 正常换行（原先 white-space:nowrap + ellipsis 会把稍长文案截断：卡片 330px、
-     文字区仅约 209px，15px 字号下只放得下十几个字）。 */
   overflow-wrap: anywhere;
-  /* 兜住异常长的后端错误串；正常文案都远短于 4 行。
-     刻意不用 -webkit-line-clamp：它的 display:-webkit-box 在纵向 flex 子项上宽度会算成 0，
-     实测整段文字直接消失（比截断更糟）。 */
-  max-height: 6em;
-  overflow: hidden;
-}
-
-.toast-card--error .toast-card__message {
-  color: var(--red-text);
-}
-.toast-card--success .toast-card__message {
-  color: var(--green-text);
-}
-.toast-card--info .toast-card__message {
-  color: var(--accent-text);
-}
-.toast-card--warning .toast-card__message {
-  color: var(--orange-text);
 }
 
 .toast-card__message {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--ink);
 }
 
 .toast-card__sub {
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.012em;
   color: var(--ink-2);
 }
 
+.toast-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.toast-card__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--ink);
+  background: var(--field);
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-out);
+}
+
+.toast-card__action:hover {
+  background: var(--hover-strong);
+}
+
 .toast-card__close {
-  width: 18px;
-  height: 18px;
-  color: var(--ink-2);
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  margin: -2px -4px 0 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-3);
   cursor: pointer;
   flex-shrink: 0;
-  transition: color 150ms;
+  transition:
+    color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
 }
 
 .toast-card__close:hover {
   color: var(--ink);
+  background: var(--hover);
 }
 
 .toast-card__close svg {
-  width: 100%;
+  width: 14px;
+  height: 14px;
+}
+
+/* 底部自动关闭倒计时进度条（合成层 scaleX，悬停或聚焦整栈时暂停） */
+.toast-card__progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--line);
+}
+
+.toast-card__progress-bar {
   height: 100%;
+  width: 100%;
+  background: var(--toast-accent);
+  transform-origin: left center;
+  animation: toast-countdown linear forwards;
+}
+
+.toast-card--paused .toast-card__progress-bar {
+  animation-play-state: paused;
+}
+
+@keyframes toast-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-card,
+  .toast-card--closing {
+    animation-duration: 1ms;
+  }
 }

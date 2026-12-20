@@ -26,6 +26,7 @@ import useMediaQuery from './hooks/useMediaQuery.js';
 import useTheme from './hooks/useTheme.js';
 import useLocale from './hooks/useLocale.js';
 import NoticeModal from './components/NoticeModal.jsx';
+import { Toaster } from './components/Toast.jsx';
 import { RouteSkeleton, Skeleton } from './components/Skeleton.jsx';
 
 // Social links shown in the menu footer, static (brand names are not translated).
@@ -373,6 +374,8 @@ export default function App() {
 
       {/* 首次访问的注意清单弹窗：同意后写入 localStorage 才放行站点操作。 */}
       <NoticeModal />
+      {/* 全局右下角轻提示栈（任意模块可直接调用 toast.success / error / info / warning）。 */}
+      <Toaster position="bottom-end" />
     </div>
   );
 }

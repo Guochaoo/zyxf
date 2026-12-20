@@ -107,7 +107,7 @@
 | 卡片弹窗 | `--shadow-card` | `.rb-card` | 上传 / 重命名 / 确认 / 命名弹窗 |
 | 浮层提示 | `--shadow-popover` | `shadow-popover` | 图表 tooltip |
 | 模态框 | `--shadow-dialog` | `shadow-dialog` | 使用须知、全屏知识图谱、通用 `Modal`（上传 / 新建 / 重命名 / 确认） |
-| 通知 | `--shadow-toast` | `shadow-toast` | 顶部 `Toast` 通知卡 |
+| 通知 | `--shadow-toast` | `shadow-toast` | 右下角 `Toaster` / `Toast` 轻提示卡 |
 
 ---
 

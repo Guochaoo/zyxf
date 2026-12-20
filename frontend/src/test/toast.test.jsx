@@ -1,8 +1,12 @@
-import { describe, test, expect, vi } from 'vitest';
+import { describe, test, expect, vi, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import Toast from '../components/Toast.jsx';
+import Toast, { Toaster, toast, __resetToasts } from '../components/Toast.jsx';
+
+beforeEach(() => {
+  __resetToasts();
+});
 
 // 登录/注册页与资料页同步反馈共用这个通知卡，此前没有测试。
 describe('Toast 通知卡', () => {
@@ -78,5 +82,81 @@ describe('Toast 通知卡', () => {
     expect(layout).not.toBe('');
     expect(layout).toMatch(/width:\s*100%/);
     expect(layout).toMatch(/overflow-wrap/);
+  });
+});
+
+describe('Toaster 全局右下角轻提示栈', () => {
+  test('toast.success / error 渲染在 bottom-end 区域并支持 update 与 dismiss', () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <MemoryRouter>
+          <Toaster position="bottom-end" limit={3} />
+        </MemoryRouter>
+      );
+
+      let id;
+      act(() => {
+        id = toast.info('导出中…', { duration: Infinity });
+      });
+      const region = screen.getByRole('region');
+      expect(region.className).toContain('toast-viewport--bottom-end');
+      expect(screen.getByText('导出中…')).toBeInTheDocument();
+
+      act(() => {
+        toast.update(id, { title: '导出完成', status: 'success', duration: 4000 });
+      });
+      expect(screen.getByText('导出完成')).toBeInTheDocument();
+      expect(screen.getByRole('alert').className).toContain('toast-card--success');
+
+      act(() => {
+        toast.dismiss(id);
+      });
+      expect(screen.getByRole('alert').className).toContain('toast-card--closing');
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      expect(screen.queryByText('导出完成')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('超出 limit 时最早的通知自动进入退场', () => {
+    render(
+      <MemoryRouter>
+        <Toaster limit={2} />
+      </MemoryRouter>
+    );
+
+    act(() => {
+      toast.info('第一条', { duration: Infinity });
+      toast.info('第二条', { duration: Infinity });
+      toast.success('第三条', { duration: Infinity });
+    });
+
+    const firstCard = screen.getByText('第一条').closest('.toast-card');
+    const secondCard = screen.getByText('第二条').closest('.toast-card');
+    const thirdCard = screen.getByText('第三条').closest('.toast-card');
+    expect(firstCard.className).toContain('toast-card--closing');
+    expect(secondCard.className).not.toContain('toast-card--closing');
+    expect(thirdCard.className).not.toContain('toast-card--closing');
+  });
+
+  test('操作按钮触发回调并自动关闭', () => {
+    const onUndo = vi.fn();
+    render(
+      <MemoryRouter>
+        <Toaster />
+      </MemoryRouter>
+    );
+
+    act(() => {
+      toast.info('已归档', { actions: [{ label: '撤销', onClick: onUndo }], duration: Infinity });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '撤销' }));
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert').className).toContain('toast-card--closing');
   });
 });
