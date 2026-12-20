@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
-import { BsCaretLeftFill, BsEyeFill, BsEyeSlashFill, BsGithub } from 'react-icons/bs';
+import { BsCaretLeftFill, BsEyeFill, BsEyeSlashFill } from 'react-icons/bs';
+import { SocialButton } from '../components/SocialButton.jsx';
 import { API_BASE, getAuthProviders } from '../api.js';
 import { errMsg } from '../utils.js';
 import Toast from '../components/Toast.jsx';
@@ -174,13 +175,15 @@ function LoginForm() {
             <span className="text-xs text-neutral-400">{t('auth.orContinueWith')}</span>
             <span className="h-px flex-1 bg-neutral-200" />
           </div>
-          <a
+          <SocialButton
+            brand="github"
+            appearance="black"
+            fullWidth
             href={`${API_BASE}/auth/oauth/github/start`}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[14px] bg-neutral-100 px-4 py-2.5 sm:py-3 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-200"
+            className="!h-auto !rounded-[14px] px-4 py-2.5 sm:py-3"
           >
-            <BsGithub className="h-4 w-4" aria-hidden="true" />
             {t('auth.githubLogin')}
-          </a>
+          </SocialButton>
         </div>
       )}
     </div>
