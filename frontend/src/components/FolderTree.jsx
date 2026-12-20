@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronRight, Folder } from 'lucide-react';
 import FileIcon from './FileIcon.jsx';
 import GlideList from './GlideList.jsx';
+import { FolderTreeSkeleton } from './Skeleton.jsx';
 import { useFolderTree } from '../hooks/useFolderTree.js';
 import { openFilePreview } from '../ui.js';
 import { SCROLL_HIDE_DELAY_MS } from '../constants/interaction.js';
@@ -17,7 +18,7 @@ import { SCROLL_HIDE_DELAY_MS } from '../constants/interaction.js';
  */
 export default function FolderTree({ currentId = 0, className = '' }) {
   const { t } = useTranslation();
-  const { tree, rootFiles } = useFolderTree();
+  const { tree, rootFiles, loading } = useFolderTree();
   const [expanded, setExpanded] = useState(() => new Set());
   const location = useLocation();
   const currentRef = useRef(currentId);
@@ -70,6 +71,7 @@ export default function FolderTree({ currentId = 0, className = '' }) {
     scrollHideTimer.current = setTimeout(() => el.classList.remove('is-scrolling'), SCROLL_HIDE_DELAY_MS);
   };
 
+  if (loading && !tree) return <FolderTreeSkeleton />;
   if ((!tree || tree.length === 0) && rootFiles.length === 0) return null;
 
   const rootId = currentId || 0;

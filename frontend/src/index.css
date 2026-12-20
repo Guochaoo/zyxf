@@ -870,3 +870,47 @@ input[type='password']::-ms-clear {
     animation-duration: 4s;
   }
 }
+
+/* ---- 骨架屏（借鉴 BoardUI Skeleton：8% 墨色底 + 统一柔光波纹）---- */
+@keyframes rb-skeleton-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+@keyframes rb-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.rb-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.rb-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--ink) 7%, transparent) 50%,
+    transparent 100%
+  );
+  animation: rb-skeleton-sheen 1.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-skeleton {
+    animation: rb-skeleton-pulse 1.8s ease-in-out infinite;
+  }
+  .rb-skeleton::after {
+    display: none;
+  }
+}

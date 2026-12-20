@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, CloudUpload, FolderPlus, Loader2, RotateCw } from 'lucide-react';
+import { ArrowLeft, CloudUpload, FolderPlus, RotateCw } from 'lucide-react';
 import {
   createFolder,
   deleteFile,
@@ -21,6 +21,7 @@ import Toast from '../components/Toast.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import NamePromptDialog from '../components/NamePromptDialog.jsx';
 import SearchBar from '../components/SearchBar.jsx';
+import { FileListSkeleton } from '../components/Skeleton.jsx';
 import { downloadAndAlert, errMsg, notifyFoldersChanged } from '../utils.js';
 import { useFolderContents } from './Browse/useFolderContents.js';
 import { useItemDragDrop } from './Browse/useItemDragDrop.js';
@@ -267,9 +268,7 @@ export default function BrowsePage() {
           lg breakpoint (isBrowse && isLg); it is never inline below the list. */}
       <div className="bg-surface rounded-panel overflow-hidden">
         {loading ? (
-          <div className="py-16 flex items-center justify-center text-ink-3">
-            <Loader2 className="w-5 h-5 animate-spin mr-2 text-ink-3" /> {t('common.loading')}
-          </div>
+          <FileListSkeleton isAdmin={isAdmin} />
         ) : err ? (
           <div className="py-16 text-center text-red">{err}</div>
         ) : (

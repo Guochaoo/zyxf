@@ -7,6 +7,7 @@ import { folderTarget } from '../ui.js';
 import { useResource } from '../data/resource.js';
 import FileIcon from '../components/FileIcon.jsx';
 import PageTitle from '../components/PageTitle.jsx';
+import { DashboardSkeleton } from '../components/Skeleton.jsx';
 import { AnomalyCard, AllocationCard, densifyBySpline } from '../components/InsightCards.jsx';
 import { ArrowDown, ArrowUp, BarChart3 } from 'lucide-react';
 // 页面级子模块（IMPROVE-01）：无状态展示已迁出，页面只保留数据编排。
@@ -196,12 +197,7 @@ export default function DashboardPage() {
 
   // 只有「首次加载」才整页转圈；静默 revalidate 期间保留现有卡片，避免布局跳空。
   if (loading) {
-    return (
-      <div className="py-24 text-center">
-        <div className="mx-auto mb-3 h-5 w-5 animate-spin rounded-full border-2 border-line border-t-transparent" />
-        <p className="text-ui text-ink-3">{t('common.loading')}</p>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (err) {

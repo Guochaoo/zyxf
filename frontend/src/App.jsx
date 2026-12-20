@@ -26,6 +26,7 @@ import useMediaQuery from './hooks/useMediaQuery.js';
 import useTheme from './hooks/useTheme.js';
 import useLocale from './hooks/useLocale.js';
 import NoticeModal from './components/NoticeModal.jsx';
+import { RouteSkeleton, Skeleton } from './components/Skeleton.jsx';
 
 // Social links shown in the menu footer, static (brand names are not translated).
 const socialItems = [
@@ -205,7 +206,13 @@ export default function App() {
   }, [t]);
 
   if (!ready) {
-    return <div className="h-full flex items-center justify-center text-ink-3">{t('app.loading')}</div>;
+    return (
+      <div className="app-theme min-h-full bg-page px-4 pt-4 sm:pt-[11px]">
+        <div className="mx-auto w-full max-w-4xl">
+          <RouteSkeleton label={t('app.loading')} />
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -310,13 +317,7 @@ export default function App() {
             不再整树卸载白屏，给出可原地重试的界面。包在 Suspense 外层（标准顺序），
             挂起走 Suspense 的 fallback、抛错走这里。 */}
         <ErrorBoundary>
-          <Suspense
-            fallback={
-              <div className="h-full flex items-center justify-center text-ink-3 py-24">
-                {t('app.loading')}
-              </div>
-            }
-          >
+          <Suspense fallback={<RouteSkeleton label={t('app.loading')} />}>
             <Routes>
               <Route path="/" element={<BrowsePage />} />
               <Route path="/folder/:id" element={<BrowsePage />} />
@@ -342,7 +343,9 @@ export default function App() {
               {/* 右栏也进 ErrorBoundary（BUG-105 的教训）：图谱崩溃不再打穿整页到
                   bootError 白屏，只降级本栏并给出可重试的界面。 */}
               <ErrorBoundary>
-                <Suspense fallback={null}>
+                <Suspense
+                  fallback={<Skeleton aria-hidden className="h-[258px] w-full rounded-panel" />}
+                >
                   <KnowledgeGraph currentId={folderId} onFullChange={setGraphFull} />
                 </Suspense>
               </ErrorBoundary>
