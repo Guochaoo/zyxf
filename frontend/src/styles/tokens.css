@@ -43,9 +43,6 @@
   --chart-track: var(--field);
   --chart-cursor: rgba(23, 23, 23, 0.14);
 
-  /* ---- 色彩：知识图谱 ---- */
-  --kg-label-stroke: #ffffff;
-
   /* ---- 色彩：自有例外（隔离区，禁止扩散到其他组件）---- */
   /* 导航菜单 StaggeredMenu 强调紫（暗色下单独提亮保对比度） */
   --sm-accent: #5227ff;
@@ -145,7 +142,6 @@
 
   /* ---- 布局尺寸 ---- */
   --sidebar-w: 250px;
-  --right-rail-w: 300px;
   --toolbar-h: 34px;
 }
 
@@ -196,7 +192,6 @@
   --upload-badge-fg: #141414;
 
   --chart-cursor: rgba(237, 237, 237, 0.18);
-  --kg-label-stroke: transparent;
   --sm-accent-text: #a78bfa;
 
   --shadow-raised:

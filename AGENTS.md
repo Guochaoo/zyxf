@@ -31,7 +31,7 @@ zyxf/
 │   │   ├── constants/     # layout / motion / interaction / events / storageKeys / routes
 │   │   ├── pages/         # BrowsePage / DashboardPage / AuthPage（登录） / AboutPage / DisclosurePage（公示栏）
 │   │   │                  #   页面级子模块：pages/Browse/、pages/Dashboard/、pages/Disclosure/
-│   │   ├── components/    # 文件列表 / 预览 / 知识图谱（KnowledgeGraph/）/ 菜单（StaggeredMenu/）/ AI 搜索卡等
+│   │   ├── components/    # 文件列表 / 预览 / 菜单（StaggeredMenu/）/ AI 搜索卡等
 │   │   ├── hooks/         # 跨组件复用的 hook（useAiSearch / useTheme / useLocale / useMediaQuery 等）
 │   │   ├── data/          # resource.js：轻量数据层（请求去重/取消/缓存/失效），新数据请求优先复用
 │   │   └── test/          # vitest 测试（含 tokens.test.js 令牌/层叠/对比度门禁）

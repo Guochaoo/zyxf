@@ -42,7 +42,6 @@
 | 存储/成功 | `--green` `#3fae6b` | `14%` mix `--surface` | `#1f7a40` | `#62d18d` | 存储徽章、进度完成、success Toast、登录 |
 
 - 图表扩展：`--chart-5` `#8b5cf6` · `--chart-6` `#14b8a6` · `--chart-track` `var(--field)` · `--chart-cursor` `rgba(23,23,23,.14)` / 暗色 `rgba(237,237,237,.18)`。
-- 知识图谱：`--kg-label-stroke` `#ffffff` / 暗色 `transparent`。
 - **自有例外（隔离区，禁止扩散）**：`--sm-accent` `#5227ff`（暗色文字 `--sm-accent-text` `#a78bfa`）、AI 搜索卡 `--rb-ai-c1…c6` 彩虹流光；全部业务弹窗（`UploadDialog` / `NamePromptDialog` / `RenameDialog` / `ConfirmDialog`）已统一复用 [Modal.jsx](file:///f:/Code/zyxf/frontend/src/components/Modal.jsx) 并走全语义令牌适配暗色，`tailwind.config.js` 的静态 `slate` 色阶已移除。
 
 ### 1.3 文件大小标签 Chip（`--chip-*-{bg,fg}`，小→大 6 档）
@@ -147,10 +146,8 @@
 | 常量 | 值 | 说明 |
 |------|----|------|
 | `--sidebar-w` / `SIDEBAR_W` | `250px` | 资料库左栏宽度 |
-| `--right-rail-w` / `RIGHT_RAIL_W` | `300px` | 资料库右栏宽度 |
 | `--toolbar-h` / `TOOLBAR_H` | `34px` | 工具栏与搜索胶囊高度 |
-| `GRAPH_H` | `258px` | 右栏知识图谱默认高度 |
-| `BREAKPOINTS` | `sm: 640` / `md: 768` / `lg: 1100` (`68.75rem`) | 三栏与菜单收窄断点 |
+| `BREAKPOINTS` | `sm: 640` / `md: 768` / `lg: 1100` (`68.75rem`) | 两栏与菜单收窄断点 |
 
 ---
 
@@ -181,7 +178,7 @@
 | 模块 | 导出内容 |
 |------|---------|
 | `motion.js` | `EASE_COLLAPSE`、`SIDEBAR_MS` (320)、`SIDEBAR_FADE_IN_MS` (150)、`SIDEBAR_FADE_DELAY_MS` (240) |
-| `layout.js` | `SIDEBAR_W` (250)、`RIGHT_RAIL_W` (300)、`TOOLBAR_H` (34)、`GRAPH_H` (`'258px'`)、`BREAKPOINTS`、`MEDIA_QUERIES` |
+| `layout.js` | `SIDEBAR_W` (250)、`TOOLBAR_H` (34)、`BREAKPOINTS`、`MEDIA_QUERIES` |
 | `interaction.js` | `SEARCH_DEBOUNCE_MS` (250)、`SCROLL_HIDE_DELAY_MS` (700)、`TOAST_CLOSE_FALLBACK_MS` (500)、`MOVE_ERROR_TIMEOUT_MS` (4000)、`BLOB_REVOKE_DELAY_MS` (1000)、`UPLOAD_CONCURRENCY` (3)、`TEXT_PREVIEW_MAX_CHARS` (200000) |
 | `events.js` | `EVENTS.FOLDERS_CHANGED` (`'folders-changed'`)、`EVENTS.AUTH_EXPIRED` (`'auth:expired'`) |
 | `storageKeys.js` | `TOKEN_KEY` (`'zyxf_token'`)、`THEME_KEY` (`'zyxf_theme'`)、`LOCALE_KEY` (`'zyxf_lang'`)、`NOTICE_AGREED_KEY` (`'usage-notice-v2-agreed'`，需与 `public/boot.js` 同步) |

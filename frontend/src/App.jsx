@@ -13,21 +13,15 @@ const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 // 公示栏：纯前端版式样例（数据在 pages/Disclosure/data.js），无重依赖，
 // 同样懒加载——首屏不为它多下一个字节。
 const DisclosurePage = lazy(() => import('./pages/DisclosurePage.jsx'));
-// 右栏知识图谱同样按需加载（IMPROVE-43）：它静态依赖 d3-force，原先被静态 import，
-// 于是这个库进了入口的同步依赖图并出现在 index.html 的 modulepreload 里——只看
-// 文件列表、不开图谱的访客照样要下载约 45 KB(gzip)。改成 lazy 后只有真的渲染右栏
-// （browse 路由 + lg 屏）才会去取。
-const KnowledgeGraph = lazy(() => import('./components/KnowledgeGraph.jsx'));
 import StaggeredMenu from './components/StaggeredMenu.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import FolderTree from './components/FolderTree.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
-import useMediaQuery from './hooks/useMediaQuery.js';
 import useTheme from './hooks/useTheme.js';
 import useLocale from './hooks/useLocale.js';
 import NoticeModal from './components/NoticeModal.jsx';
 import { Toaster } from './components/Toast.jsx';
-import { RouteSkeleton, Skeleton } from './components/Skeleton.jsx';
+import { RouteSkeleton } from './components/Skeleton.jsx';
 
 // Social links shown in the menu footer, static (brand names are not translated).
 const socialItems = [
@@ -38,7 +32,7 @@ const socialItems = [
 const DZHZ_URL = 'https://dzhz.top/';
 const STATUS_URL = 'https://stats.uptimerobot.com/dD0YPS6tpQ';
 
-// 侧边栏开合的缓动曲线与时长（与 KnowledgeGraph 的收缩动画一致）。
+// 侧边栏开合的缓动曲线与时长。
 // ⚠️ BUG-94：这两个值**必须**通过内联样式下发，不能拼进模板字符串当 Tailwind 类名
 // （`lg:duration-[${SIDEBAR_MS}ms]`）——Tailwind 只静态扫描源码文本，插值处构建期不存在
 // 字面量类名，规则从未生成，动画会静默退化成 `transition-*` 的默认 150ms + 默认缓动。
@@ -50,7 +44,6 @@ import {
   SIDEBAR_FADE_IN_MS,
   SIDEBAR_MS,
 } from './constants/motion.js';
-import { MEDIA_QUERIES } from './constants/layout.js';
 
 const SIDEBAR_EASE = EASE_COLLAPSE;
 const SIDEBAR_TRANSITION = {
@@ -65,7 +58,6 @@ export default function App() {
   const { user, logout, ready } = useAuth();
   const navigate = useNavigate();
   const { pathname: pagePath } = useLocation();
-  const isLg = useMediaQuery(MEDIA_QUERIES.LG_UP);
   useTheme();
   // Menus are language-reactive (labels come from the dictionary).
   const menuItems = useMemo(
@@ -91,8 +83,6 @@ export default function App() {
     ],
     [t]
   );
-  // Hide the floating menu button while the knowledge-graph dialog is open.
-  const [graphFull, setGraphFull] = useState(false);
   // Collapsible left rail (docs layout) on wide screens. Defaults open.
   const [sidebarOpen, setSidebarOpen] = useState(true);
   // 中列内边距是否处于「刚被手动开合过」的窗口内（见下方 animateLayoutOnce）。
@@ -182,19 +172,11 @@ export default function App() {
   // about fill the viewport width; everything else is a centered column.
   let mainLayout;
   if (isBrowse) {
-    // Left-rail padding. 收起态归零：中列整体仍从 x=16 起排（文件列表保持原来的左边距）；
-    // 需要让开左上角浮动按钮（x=18~46）的只有工具栏那一行，由 BrowsePage 的工具栏自己
-    // 按 data-sidebar 加 lg:pl-[46px]，与这里的 266px 一起构成开合动画。
-    // Left-rail padding transitions only for the manual toggle: the transition class must not
-    // be on while a route change grows this padding, or the middle column plays an unintended
-    // "both sides slide inward" animation (BUG-112) — hence `layoutAnimating`, a short window
-    // opened by the toggles.
-    // ⚠️ 任意值类名后面必须留空格再进 ${}：贴成 `lg:pr-[316px]${...}` 会被 Tailwind
-    // 的扫描器并成一个非法候选而不生成规则（BUG-94 同族陷阱，改这段务必回看产物）。
-    // Tailwind 4 不再为 calc(+/- 无空格) 形式的任意值生成 CSS，显式像素 = 轨道宽 + 1rem 间隙
+    // 宽屏为「左树 + 中列表」两栏结构（右栏知识图谱已移除）。
+    // 收起态左侧归零，由 BrowsePage 工具栏自行让开左上角浮动展开按钮。
     mainLayout = `w-full ${
       sidebarOpen ? 'lg:pl-[266px]' : 'lg:pl-0'
-    } lg:pr-[316px] ${layoutAnimating ? 'lg:transition-[padding]' : ''}`;
+    } ${layoutAnimating ? 'lg:transition-[padding]' : ''}`;
   } else if (isDashboard || isAbout || isDisclosure) {
     mainLayout = 'mx-auto w-full';
   } else {
@@ -332,45 +314,20 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      {/* Right column — the original StaggeredMenu toggle button stays
-          fixed at the top-right; the knowledge graph sits below it.
-          pt matches the file list card top in the middle column:
-          main sm:pt-[10.5px] + toolbar (35px) + space-y-4 gap (16px),
-          so the graph's top border lines up with the list card. */}
-      {isBrowse && isLg && (
-        <div className="fixed inset-y-0 right-0 z-10 hidden flex-col gap-4 overflow-hidden pr-2 pt-[61.5px] lg:flex lg:w-[300px]">
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-4">
-            <div className="flex min-h-0 flex-1 flex-col gap-[15px]">
-              {/* 右栏也进 ErrorBoundary（BUG-105 的教训）：图谱崩溃不再打穿整页到
-                  bootError 白屏，只降级本栏并给出可重试的界面。 */}
-              <ErrorBoundary>
-                <Suspense
-                  fallback={<Skeleton aria-hidden className="h-[258px] w-full rounded-panel" />}
-                >
-                  <KnowledgeGraph currentId={folderId} onFullChange={setGraphFull} />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!graphFull && (
-        <StaggeredMenu
-          position="right"
-          items={menuItems}
-          socialItems={socialItems}
-          account={account}
-          displaySocials
-          displayItemNumbering={false}
-          menuButtonColor="#ffffff"
-          openMenuButtonColor="#ffffff"
-          changeMenuColorOnOpen
-          accentColor="#5227FF"
-          colors={['#B497CF', '#5227FF']}
-          isFixed
-        />
-      )}
+      <StaggeredMenu
+        position="right"
+        items={menuItems}
+        socialItems={socialItems}
+        account={account}
+        displaySocials
+        displayItemNumbering={false}
+        menuButtonColor="#ffffff"
+        openMenuButtonColor="#ffffff"
+        changeMenuColorOnOpen
+        accentColor="#5227FF"
+        colors={['#B497CF', '#5227FF']}
+        isFixed
+      />
 
       {/* 首次访问的注意清单弹窗：同意后写入 localStorage 才放行站点操作。 */}
       <NoticeModal />

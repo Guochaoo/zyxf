@@ -192,7 +192,9 @@ export default function BrowsePage() {
           整个左侧留白带（0~32）居中，视觉上均衡；之前留 46px 会让右侧空 16px、左侧只 2px。
           收起与否看 App 根节点的 data-sidebar 属性。
           缩进只给工具栏：给整列会让文件列表一起右移、左侧空出一条。 */}
-      <div className="flex w-full items-center gap-2 [.app-theme[data-sidebar='collapsed']_&]:lg:pl-[32px]">
+      {/* 宽屏左侧收起时让开展开按钮（32px）；右侧让开固定「菜单」开关按钮（112px），
+          文件列表本体则继续铺满整行。 */}
+      <div className="flex w-full items-center gap-2 lg:pr-[112px] [.app-theme[data-sidebar='collapsed']_&]:lg:pl-[32px]">
         <div className="hidden lg:block min-w-0 flex-1">
           <SearchBar className="w-full max-w-none" />
         </div>
@@ -260,9 +262,7 @@ export default function BrowsePage() {
         />
       )}
 
-      {/* Body: file list takes the full middle column width. The knowledge
-          graph renders in the App right column only on browse routes at the
-          lg breakpoint (isBrowse && isLg); it is never inline below the list. */}
+      {/* Body: file list spans the full main column width (two-column layout). */}
       <div className="bg-surface rounded-panel overflow-hidden">
         {err ? (
           <div className="py-16 text-center text-red">{err}</div>
