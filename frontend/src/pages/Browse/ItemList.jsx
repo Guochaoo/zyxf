@@ -280,7 +280,7 @@ const Row = memo(function Row({
             <GripVertical className="hidden sm:block w-4 h-4 -ml-1 shrink-0 cursor-grab text-ink-3" />
           )}
           <FileIcon type={item.type} ext={item.ext} />
-          <span className="min-w-0 flex-1 truncate text-base text-ink">{item.name}</span>
+          <span className="min-w-0 flex-1 truncate text-[15px] text-ink">{item.name}</span>
         </div>
       </TableCell>
       <TableCell align="right" className="hidden sm:table-cell whitespace-nowrap">
