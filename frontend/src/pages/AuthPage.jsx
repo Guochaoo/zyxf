@@ -2,15 +2,15 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { useTranslation } from 'react-i18next';
-import { Loader2 } from 'lucide-react';
-import { BsCaretLeftFill, BsEyeFill, BsEyeSlashFill } from 'react-icons/bs';
+import { ChevronLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { SocialButton } from '../components/SocialButton.jsx';
 import { API_BASE, getAuthProviders } from '../api.js';
 import { errMsg } from '../utils.js';
 import Toast from '../components/Toast.jsx';
 import useMediaQuery from '../hooks/useMediaQuery.js';
+import { MEDIA_QUERIES } from '../constants/layout.js';
 
-// three.js 的 Silk 背景（521 KB 的独立 chunk）懒加载，并只在品牌面板真正可见时挂载。
+// 原生 WebGL Silk 背景懒加载，并只在品牌面板真正可见时挂载。
 // 面板是 `hidden sm:flex`，但 CSS 隐藏不会阻止 React 挂载——不判断断点的话，手机用户
 // 照样要下载 521 KB 并创建一个 WebGL 上下文，去渲染一块看不见的区域。
 const Silk = lazy(() => import('../components/Silk.jsx'));
@@ -21,10 +21,10 @@ const Silk = lazy(() => import('../components/Silk.jsx'));
 
 const FORM_ANIM = 'fade-up 400ms cubic-bezier(0.23,1,0.32,1) both';
 const INPUT_CLS =
-  'rb-auth-input w-full !rounded-[14px] border-0 bg-neutral-100 px-3.5 py-2.5 sm:py-3 text-sm text-neutral-900 transition-colors focus:outline-hidden';
+  'rb-auth-input w-full !rounded-panel border-0 bg-neutral-100 px-3.5 py-2.5 sm:py-3 text-sm text-neutral-900 transition-colors focus:outline-hidden';
 const LABEL_CLS = 'mb-2 block text-xs font-medium text-neutral-700';
 const SUBMIT_CLS =
-  'mt-2 inline-flex w-full items-center justify-center gap-2 rounded-[14px] bg-brand-600 px-4 py-2.5 sm:py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60';
+  'mt-2 inline-flex w-full items-center justify-center gap-2 rounded-panel bg-neutral-900 px-4 py-2.5 sm:py-3 text-sm font-semibold text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60';
 
 const SubmitButton = ({ loading, idleText, loadingText }) => (
   <button type="submit" disabled={loading} className={SUBMIT_CLS}>
@@ -50,9 +50,9 @@ function PasswordInput({ id, value, onChange, autoComplete }) {
         type="button"
         onClick={() => setShowPwd((v) => !v)}
         aria-label={showPwd ? t('auth.pwdHide') : t('auth.pwdShow')}
-        className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex w-8 h-8 items-center justify-center text-neutral-400 transition-colors hover:text-neutral-700"
+        className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex w-8 h-8 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-900"
       >
-        {showPwd ? <BsEyeSlashFill className="w-4 h-4" /> : <BsEyeFill className="w-4 h-4" />}
+        {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
       </button>
     </div>
   );
@@ -63,7 +63,7 @@ const AuthHeading = ({ title, sub }) => (
     <h1 className="text-[20px] sm:text-[22px] font-semibold leading-tight tracking-tight text-neutral-900">
       {title}
     </h1>
-    <p className="mt-1.5 sm:mt-2.5 text-[13px] sm:text-sm text-neutral-500">{sub}</p>
+    <p className="mt-1.5 sm:mt-2.5 text-ui sm:text-sm text-neutral-500">{sub}</p>
   </div>
 );
 
@@ -140,7 +140,6 @@ function LoginForm() {
     run(() => login(username, password), t('auth.loginFail'), () => nav('/'));
   };
 
-  const hasGithub = providers.includes('github');
   const hasQq = providers.includes('qq');
 
   return (
@@ -189,17 +188,15 @@ function LoginForm() {
           <span className="h-px flex-1 bg-neutral-200" />
         </div>
         <div className="flex flex-col gap-2.5">
-          {hasGithub && (
-            <SocialButton
-              brand="github"
-              appearance="black"
-              fullWidth
-              href={`${API_BASE}/auth/oauth/github/start`}
-              className="!h-auto !rounded-[14px] px-4 py-2.5 sm:py-3"
-            >
-              {t('auth.githubLogin')}
-            </SocialButton>
-          )}
+          <SocialButton
+            brand="github"
+            appearance="black"
+            fullWidth
+            href={`${API_BASE}/auth/oauth/github/start`}
+            className="!h-auto !rounded-panel px-4 py-2.5 sm:py-3"
+          >
+            {t('auth.githubLogin')}
+          </SocialButton>
           {hasQq ? (
             <SocialButton
               brand="custom"
@@ -207,7 +204,7 @@ function LoginForm() {
               appearance="colorful"
               fullWidth
               href={`${API_BASE}/auth/oauth/qq/start`}
-              className="!h-auto !rounded-[14px] px-4 py-2.5 sm:py-3"
+              className="!h-auto !rounded-panel px-4 py-2.5 sm:py-3"
             >
               {t('auth.qqLogin')}
             </SocialButton>
@@ -219,7 +216,7 @@ function LoginForm() {
               fullWidth
               disabled
               title={t('auth.qqComingSoon')}
-              className="!h-auto !rounded-[14px] px-4 py-2.5 sm:py-3"
+              className="!h-auto !rounded-panel px-4 py-2.5 sm:py-3"
             >
               {t('auth.qqLoginSoon')}
             </SocialButton>
@@ -232,11 +229,11 @@ function LoginForm() {
 
 export default function AuthPage() {
   const { t } = useTranslation();
-  const showBrandPanel = useMediaQuery('(min-width: 640px)');
+  const showBrandPanel = useMediaQuery(MEDIA_QUERIES.SM_UP);
 
   return (
     <div className="flex min-h-[calc(100vh_-_24px)] items-center justify-center">
-      <div className="relative mx-auto w-full max-w-[1100px] grid items-stretch overflow-hidden rounded-[14px] sm:h-[655px] sm:grid-cols-[1.15fr_1fr]">
+      <div className="relative mx-auto w-full max-w-[1100px] grid items-stretch overflow-hidden rounded-panel sm:h-[655px] sm:grid-cols-[1.15fr_1fr]">
         <div className="rb-dark relative z-0 hidden sm:flex sm:flex-col sm:justify-between p-12 overflow-hidden">
           <div className="absolute inset-0 -z-10">
             {showBrandPanel && (
@@ -256,7 +253,7 @@ export default function AuthPage() {
             to="/"
             className="inline-flex w-fit items-center gap-1.5 text-sm text-white/60 transition-colors hover:text-white"
           >
-            <BsCaretLeftFill className="w-4 h-4" />
+            <ChevronLeft className="w-4 h-4" />
             {t('auth.backHome')}
           </Link>
 
@@ -273,13 +270,13 @@ export default function AuthPage() {
           </div>
         </div>
 
-        <div className="relative flex w-full items-center justify-center bg-white px-5 pt-6 pb-[76px] sm:px-14 sm:pt-0 sm:pb-14">
+        <div className="rb-auth-light relative flex w-full items-center justify-center bg-white px-5 pt-6 pb-[76px] sm:px-14 sm:pt-0 sm:pb-14">
           <div className="w-full max-w-[360px]">
             <Link
               to="/"
               className="mb-4 sm:mb-8 inline-flex items-center gap-1.5 text-sm text-neutral-500 transition-colors hover:text-neutral-900 sm:hidden"
             >
-              <BsCaretLeftFill className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" />
               {t('auth.back')}
             </Link>
 

@@ -17,7 +17,7 @@ export default function PanelHeader({
 }) {
   return (
     <div className="flex shrink-0 items-center justify-between gap-1 bg-field p-1.5">
-      <span className="shrink-0 px-2 py-[3px] text-[13px] font-medium text-ink">{title}</span>
+      <span className="shrink-0 px-2 py-[3px] text-ui font-medium text-ink">{title}</span>
       <div className="flex shrink-0 items-center gap-1">
         {!collapsed && children}
         <button

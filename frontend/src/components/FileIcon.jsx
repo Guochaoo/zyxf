@@ -1,78 +1,64 @@
 import {
-  BsFileEarmark,
-  BsFiletypeCsv,
-  BsFiletypeDoc,
-  BsFiletypeDocx,
-  BsFiletypeGif,
-  BsFiletypeJpg,
-  BsFiletypeJson,
-  BsFiletypeMd,
-  BsFiletypeMp3,
-  BsFiletypeMp4,
-  BsFiletypePdf,
-  BsFiletypePng,
-  BsFiletypePpt,
-  BsFiletypePptx,
-  BsFiletypeSvg,
-  BsFiletypeTxt,
-  BsFiletypeXls,
-  BsFiletypeXlsx,
-  BsFolder,
-} from 'react-icons/bs';
-
+  File,
+  FileArchive,
+  FileAudio,
+  FileBraces,
+  FileImage,
+  FileSpreadsheet,
+  FileText,
+  FileVideo,
+  Folder,
+} from 'lucide-react';
 import { normalizeExt } from '../utils.js';
 // 与 Worker 端白名单同源：这里只覆盖有专用图标的类型，其余回落到通用文档图标。
 import { ALLOWED_EXTS, ARCHIVE_EXTS } from '@worker/extPolicy.js';
 
 const EXT_MAP = {
-  pdf: BsFiletypePdf,
-  doc: BsFiletypeDoc,
-  docx: BsFiletypeDocx,
-  ppt: BsFiletypePpt,
-  pptx: BsFiletypePptx,
-  xls: BsFiletypeXls,
-  xlsx: BsFiletypeXlsx,
-  jpg: BsFiletypeJpg,
-  jpeg: BsFiletypeJpg,
-  png: BsFiletypePng,
-  gif: BsFiletypeGif,
-  svg: BsFiletypeSvg,
-  csv: BsFiletypeCsv,
-  txt: BsFiletypeTxt,
-  md: BsFiletypeMd,
-  json: BsFiletypeJson,
-  mp3: BsFiletypeMp3,
-  mp4: BsFiletypeMp4,
+  pdf: FileText,
+  doc: FileText,
+  docx: FileText,
+  ppt: FileText,
+  pptx: FileText,
+  xls: FileSpreadsheet,
+  xlsx: FileSpreadsheet,
+  csv: FileSpreadsheet,
+  jpg: FileImage,
+  jpeg: FileImage,
+  png: FileImage,
+  gif: FileImage,
+  svg: FileImage,
+  txt: FileText,
+  md: FileText,
+  json: FileBraces,
+  mp3: FileAudio,
+  mp4: FileVideo,
 };
 
-// 白名单里的同族类型复用同族图标（如 wps/wpt → Word 图标、dps/dpt → PPT 图标）：
-// 逐一列举容易漏，后端一加类型图标就退成通用文档（IMPROVE-19 的同类漂移）。
-const WORD_EXTS = ['wps', 'wpt'];
-const SLIDE_EXTS = ['pps', 'ppsx', 'potx', 'dps', 'dpt'];
+// 白名单里的同族类型复用同族图标（如 wps/wpt → 文档、dps/dpt → 幻灯片、xlt/xltx/et → 表格）。
+const DOC_EXTS = ['wps', 'wpt', 'pps', 'ppsx', 'potx', 'dps', 'dpt'];
 const SHEET_EXTS = ['xlt', 'xltx', 'et'];
-for (const e of WORD_EXTS) if (ALLOWED_EXTS.has(e)) EXT_MAP[e] = BsFiletypeDoc;
-for (const e of SLIDE_EXTS) if (ALLOWED_EXTS.has(e)) EXT_MAP[e] = BsFiletypePpt;
-for (const e of SHEET_EXTS) if (ALLOWED_EXTS.has(e)) EXT_MAP[e] = BsFiletypeXls;
-// 压缩包统一用通用文档图标（不预览，只下载）
-for (const e of ARCHIVE_EXTS) EXT_MAP[e] = BsFileEarmark;
+for (const e of DOC_EXTS) if (ALLOWED_EXTS.has(e)) EXT_MAP[e] = FileText;
+for (const e of SHEET_EXTS) if (ALLOWED_EXTS.has(e)) EXT_MAP[e] = FileSpreadsheet;
+// 压缩包统一用压缩包图标（不预览，只下载）
+for (const e of ARCHIVE_EXTS) EXT_MAP[e] = FileArchive;
 
-const ICON_COLOR = 'text-slate-600';
+const ICON_COLOR = 'text-ink-2';
 
 export default function FileIcon({ type, ext, className = 'w-5 h-5' }) {
   const key = normalizeExt(ext);
   if (type === 'folder') {
     return (
       <span className={`${className} inline-flex shrink-0 items-center justify-center`}>
-        <BsFolder className={`h-full w-full ${ICON_COLOR}`} />
+        <Folder className={`h-full w-full ${ICON_COLOR}`} strokeWidth={1.75} />
       </span>
     );
   }
 
-  const Icon = EXT_MAP[key] || BsFileEarmark;
+  const Icon = EXT_MAP[key] || File;
 
   return (
     <span className={`${className} inline-flex shrink-0 items-center justify-center`}>
-      <Icon className={`h-full w-full ${ICON_COLOR}`} />
+      <Icon className={`h-full w-full ${ICON_COLOR}`} strokeWidth={1.75} />
     </span>
   );
 }

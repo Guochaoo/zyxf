@@ -10,7 +10,7 @@ export default function RenameDialog({ target, value, onValueChange, onSubmit, o
   if (!target) return null;
   return (
     <div
-      className="fixed inset-0 z-[220] flex items-center justify-center bg-black/35 px-4"
+      className="fixed inset-0 z-confirm flex items-center justify-center bg-black/35 px-4"
       onClick={onClose}
     >
       <form
@@ -30,7 +30,7 @@ export default function RenameDialog({ target, value, onValueChange, onSubmit, o
           autoFocus
           value={value}
           onChange={(e) => onValueChange(e.target.value)}
-          className="mt-4 w-full rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden"
+          className="mt-4 w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden"
         />
         <div className="mt-4 flex justify-end gap-2">
           <button

@@ -5,10 +5,12 @@ import { uploadFile } from '../api.js';
 import { errMsg, formatSize } from '../utils.js';
 import { useModalDialog } from '../hooks/useModalDialog.js';
 
-const CONCURRENCY = 3; // files upload in parallel through Worker R2 binding (PUT /api/files/upload)
+import { UPLOAD_CONCURRENCY } from '../constants/interaction.js';
+
+const CONCURRENCY = UPLOAD_CONCURRENCY; // files upload in parallel through Worker R2 binding (PUT /api/files/upload)
 
 // Progress-bar color per upload status (pending/uploading default to brand).
-const PROGRESS_BAR_COLOR = { error: 'bg-red', done: 'bg-[#1E8E3E]' };
+const PROGRESS_BAR_COLOR = { error: 'bg-red', done: 'bg-green' };
 
 export default function UploadDialog({ folderId, onClose, onDone }) {
   const { t } = useTranslation();
@@ -70,7 +72,7 @@ export default function UploadDialog({ folderId, onClose, onDone }) {
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 z-[80] flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 bg-black/60 z-modal flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -95,7 +97,7 @@ export default function UploadDialog({ folderId, onClose, onDone }) {
           onDragOver={(e) => e.preventDefault()}
           onDrop={onDrop}
           onClick={() => inputRef.current?.click()}
-          className="border-2 border-dashed border-slate-300 rounded-[10px] px-4 py-10 flex flex-col items-center justify-center hover:bg-slate-100 cursor-pointer text-center text-sm"
+          className="border-2 border-dashed border-slate-300 rounded-control px-4 py-10 flex flex-col items-center justify-center hover:bg-slate-100 cursor-pointer text-center text-sm"
         >
           <Upload className="w-7 h-7 mb-2" />
           <div>{t('upload.hint')}</div>
@@ -127,14 +129,14 @@ export default function UploadDialog({ folderId, onClose, onDone }) {
         <div className="mt-5 flex justify-end gap-2">
           <button
             onClick={onClose}
-            className="text-sm px-3 py-1.5 rounded-[14px] hover:bg-slate-100"
+            className="text-sm px-3 py-1.5 rounded-panel hover:bg-slate-100"
           >
             {t('common.close')}
           </button>
           <button
             onClick={start}
             disabled={busy || files.length === 0}
-            className="text-sm px-3 py-1.5 rounded-[14px] bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 flex items-center gap-1"
+            className="text-sm px-3 py-1.5 rounded-panel bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 flex items-center gap-1"
           >
             {busy && <Loader2 className="w-4 h-4 animate-spin" />}
             {t('upload.start')}

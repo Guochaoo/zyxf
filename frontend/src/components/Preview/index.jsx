@@ -12,6 +12,7 @@ import {
   LARGE_FILE_THRESHOLD,
 } from '../../utils.js';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
+import { MEDIA_QUERIES } from '../../constants/layout.js';
 import { useModalDialog } from '../../hooks/useModalDialog.js';
 import PdfViewer from './PdfViewer.jsx';
 import TextViewer from './TextViewer.jsx';
@@ -35,7 +36,7 @@ export default function Preview({ file, onClose }) {
   const { t } = useTranslation();
   const [downloadErr, setDownloadErr] = useState('');
   const [downloading, setDownloading] = useState(false);
-  const isMobile = useMediaQuery('(max-width: 640px)');
+  const isMobile = useMediaQuery(MEDIA_QUERIES.SM_DOWN);
 
   const mode = useMemo(() => getPreviewMode(file.ext), [file.ext]);
   const [link, setLink] = useState({ url: null, loading: mode !== 'none', error: null });
@@ -88,7 +89,7 @@ export default function Preview({ file, onClose }) {
 
   const overlay = (
     <div
-      className="fixed inset-0 bg-black/60 z-[120] flex items-stretch justify-center p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 bg-black/60 z-modal flex items-stretch justify-center p-0 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div

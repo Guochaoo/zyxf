@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "test": "node --test test/worker.test.js test/oauth.test.js test/searchMatch.test.js test/extPolicy.test.js",
+    "test": "node --test test/worker.test.js test/oauth.test.js test/searchMatch.test.js test/extPolicy.test.js test/openapi.test.js",
+    "lint": "eslint .",
     "deploy": "wrangler deploy",
     "tail": "wrangler tail",
     "migrate:local": "wrangler d1 execute DB --local --file=schema.sql",
@@ -17,6 +18,9 @@
     "pinyin-pro": "^3.29.4"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "wrangler": "^4.169.1"
   },
   "allowScripts": {

@@ -118,7 +118,7 @@ describe('BrowsePage', () => {
   });
 
   test('后端未给 items 时回退「文件夹在前、文件在后」', async () => {
-    const { items, ...noItems } = MANUAL_PAYLOAD;
+    const { items: _items, ...noItems } = MANUAL_PAYLOAD;
     listFolderMock.mockResolvedValue(noItems);
     renderPage();
     await screen.findByText('物理.pdf');

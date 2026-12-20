@@ -4,6 +4,8 @@
  * - 回传给浏览器固定 `Cache-Control: no-cache`，确保写操作失效边缘缓存后客户端刷新立即可见。
  */
 
+import { logWarn } from './logger.js';
+
 const TREE_CACHE_PATH = '/api/folders/tree';
 const STATS_INVALIDATION_PATHS = [
   TREE_CACHE_PATH,
@@ -56,7 +58,9 @@ export async function respondWithEdgeCache(c, cachePath, payload, ttlSec) {
         'cache-control': `public, max-age=${ttlSec}`,
       },
     });
-    const putPromise = cache.put(key, edgeRes).catch(() => {});
+    const putPromise = cache.put(key, edgeRes).catch((err) => {
+      logWarn('cache.put_failed', c, err, { cachePath });
+    });
     if (!runWaitUntil(c, putPromise)) {
       await putPromise;
     }

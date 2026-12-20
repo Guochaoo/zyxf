@@ -30,6 +30,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
       - run: npm test
       - run: npm run build
       # 构建产物断言：`npm run build` 退出码为 0 不代表产物可用（root/outDir/插件配置改错时
@@ -58,4 +59,5 @@ jobs:
           cache-dependency-path: worker/package-lock.json
       - run: npm --prefix worker ci --no-audit --no-fund
       - run: npm --prefix worker audit --omit=dev --audit-level=high
+      - run: npm --prefix worker run lint
       - run: npm --prefix worker test

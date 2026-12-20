@@ -9,7 +9,7 @@ export default function ConfirmDialog({ open, title, message, confirmLabel, onCo
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-[220] flex items-center justify-center bg-black/35 px-4"
+      className="fixed inset-0 z-confirm flex items-center justify-center bg-black/35 px-4"
       onClick={onClose}
     >
       <div

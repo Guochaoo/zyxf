@@ -1,5 +1,4 @@
-import { AlignLeft, CodeXml, Disc, Grip, MoveUpRight, Plus, Waves } from 'lucide-react';
-import { BsLightningChargeFill } from 'react-icons/bs';
+import { AlignLeft, CodeXml, Disc, Grip, MoveUpRight, Plus, Waves, Zap } from 'lucide-react';
 
 /**
  * LogoIcon — AboutPage 跑马灯装饰图形
@@ -27,7 +26,7 @@ export default function LogoIcon({ type }) {
     case 'lines':
       return <AlignLeft size={20} />;
     case 'bolt':
-      return <BsLightningChargeFill size={16} />;
+      return <Zap size={16} fill="currentColor" strokeWidth={1.5} />;
     case 'plus':
     default:
       return <Plus size={18} strokeWidth={3} />;

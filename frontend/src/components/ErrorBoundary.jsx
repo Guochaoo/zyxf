@@ -47,14 +47,14 @@ class ErrorBoundaryImpl extends Component {
                 if (chunkFailed) this.props.onHardReload();
                 else this.setState({ error: null });
               }}
-              className="rounded-[8px] bg-ink px-3 py-1.5 text-[13px] font-medium text-surface transition-opacity hover:opacity-90"
+              className="rounded-control bg-ink px-3 py-1.5 text-ui font-medium text-surface transition-opacity hover:opacity-90"
             >
               {this.props.t('common.errorBoundaryRetry')}
             </button>
             <button
               type="button"
               onClick={() => this.props.onHardReload()}
-              className="rounded-[8px] bg-field px-3 py-1.5 text-[13px] text-ink transition-colors hover:bg-hover"
+              className="rounded-control bg-field px-3 py-1.5 text-ui text-ink transition-colors hover:bg-hover"
             >
               {this.props.t('common.bootErrorReload')}
             </button>

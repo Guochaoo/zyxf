@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight } from 'lucide-react';
-import { BsFolder } from 'react-icons/bs';
+import { ChevronRight, Folder } from 'lucide-react';
 import FileIcon from './FileIcon.jsx';
 import GlideList from './GlideList.jsx';
 import { useFolderTree } from '../hooks/useFolderTree.js';
 import { openFilePreview } from '../ui.js';
+import { SCROLL_HIDE_DELAY_MS } from '../constants/interaction.js';
 
 /**
  * Sidebar folder tree, Vercel-docs style:
@@ -67,7 +67,7 @@ export default function FolderTree({ currentId = 0, className = '' }) {
     const el = e.currentTarget;
     el.classList.add('is-scrolling');
     clearTimeout(scrollHideTimer.current);
-    scrollHideTimer.current = setTimeout(() => el.classList.remove('is-scrolling'), 700);
+    scrollHideTimer.current = setTimeout(() => el.classList.remove('is-scrolling'), SCROLL_HIDE_DELAY_MS);
   };
 
   if ((!tree || tree.length === 0) && rootFiles.length === 0) return null;
@@ -76,7 +76,7 @@ export default function FolderTree({ currentId = 0, className = '' }) {
 
   return (
     <aside className={`flex min-h-0 flex-1 flex-col ${className}`.trim()}>
-      <div className="px-2 pb-2 text-[12px] font-medium text-ink-3">{t('tree.title')}</div>
+      <div className="px-2 pb-2 text-meta font-medium text-ink-3">{t('tree.title')}</div>
       <nav
         aria-label={t('tree.title')}
         className="rb-side-scroll -mx-1 min-h-0 flex-1 overflow-y-auto px-1"
@@ -107,7 +107,7 @@ function TreeNode({ node, depth, currentId, expanded, onToggle }) {
   const row = (
     <span
       data-glide-row
-      className={`flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-[14px] leading-none transition-[color,transform] duration-150 active:scale-[0.98] ${
+      className={`flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-body leading-none transition-[color,transform] duration-150 active:scale-[0.98] ${
         isCurrent
           ? 'bg-inset font-medium text-ink'
           : 'text-ink-2 hover:text-ink'
@@ -141,7 +141,7 @@ function TreeNode({ node, depth, currentId, expanded, onToggle }) {
       ) : (
         <span className="w-5 shrink-0" />
       )}
-      <BsFolder className="h-4 w-4 shrink-0 text-ink-3" />
+      <Folder className="h-4 w-4 shrink-0 text-ink-3" strokeWidth={1.75} />
       <span className="min-w-0 flex-1 truncate">{node.name}</span>
     </span>
   );
@@ -188,7 +188,7 @@ function FileRow({ file, depth }) {
     >
       <span
         data-glide-row
-        className="flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-[14px] leading-none text-ink-2 transition-[color,transform] duration-150 active:scale-[0.98] hover:text-ink"
+        className="flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-body leading-none text-ink-2 transition-[color,transform] duration-150 active:scale-[0.98] hover:text-ink"
         style={{ paddingLeft: `${8 + depth * 16}px` }}
       >
         <span className="w-5 shrink-0" />

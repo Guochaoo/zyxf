@@ -1,8 +1,11 @@
 // 前端共享的全局工具：导航辅助、安全存储、通用 UI 常量。
 // 仅供各组件 import，不承载业务状态。
 
-// 认证 token 的 localStorage key —— 单一来源，避免 api.js 与 ui.js 互相 import。
-export const TOKEN_KEY = 'zyxf_token';
+// 认证与主题键统一收口在 constants/storageKeys.js，路由辅助在 constants/routes.js。
+import { TOKEN_KEY, THEME_KEY } from './constants/storageKeys.js';
+import { folderTarget } from './constants/routes.js';
+
+export { TOKEN_KEY, THEME_KEY, folderTarget };
 
 /**
  * 打开文件的预览：跳转到文件所在文件夹并携带 previewFile state。
@@ -13,8 +16,7 @@ export function openFilePreview(file, navigate) {
   navigate(target, { state: { previewFile: file } });
 }
 
-// 文件夹链接目标（root → '/'）。DashboardPage / openFolderOrFile 共用。
-export const folderTarget = (folderId) => (folderId ? `/folder/${folderId}` : '/');
+// 文件夹链接目标（root → '/'）已收口在 constants/routes.js，此处保留兼容导出。
 
 // 打开文件夹或文件：文件夹直接进入，文件走预览跳转。
 // SearchBar 共用（搜索结果与候选框里的 AI 命中条目都走它；KnowledgeGraph
@@ -69,7 +71,6 @@ export function clearToken() {
 }
 
 // 界面主题的 localStorage key：light / dark / system（默认 system）。
-export const THEME_KEY = 'zyxf_theme';
 
 export function getTheme() {
   return storageGet(THEME_KEY);

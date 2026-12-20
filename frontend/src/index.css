@@ -4,6 +4,7 @@
    `@config` 引入 tailwind.config.js 兼容旧 JS 配置），否则构建期被静默忽略。 */
 @import 'tailwindcss';
 @config '../tailwind.config.js';
+@import './styles/tokens.css';
 
 /* 覆写 lg 断点 1024→1100：三栏 docs 布局与 StaggeredMenu 面板收窄断点一致
    （DESIGN.md §响应式断点）。必须用 @theme 变量而非 tailwind.config.js 的 screens，
@@ -24,7 +25,7 @@ html,
 body,
 #root {
   height: 100%;
-  background: var(--page) !important;
+  background: var(--page);
   color: var(--ink);
 }
 
@@ -82,12 +83,12 @@ a,
 button:focus-visible,
 a:focus-visible,
 [role='button']:focus-visible {
-  outline: 2px solid hsla(212, 100%, 48%, 1);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
 ::placeholder {
-  color: var(--ink-3) !important;
+  color: var(--ink-3);
 }
 
 /* ---- DESIGN.md §3: Typography ---- */
@@ -98,41 +99,37 @@ a:focus-visible,
 }
 
 .app-theme h1 {
-  font-weight: 600 !important;
+  font-weight: 600;
   letter-spacing: -0.03em;
 }
 
 .app-theme h2 {
-  font-weight: 600 !important;
+  font-weight: 600;
   letter-spacing: -0.025em;
 }
 
 .app-theme h3 {
-  font-weight: 600 !important;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
 /* ---- DESIGN.md §2: shadow-as-border helpers ---- */
 .rb-card {
-  box-shadow:
-    rgba(0, 0, 0, 0.08) 0px 0px 0px 1px,
-    rgba(0, 0, 0, 0.04) 0px 2px 2px,
-    rgba(0, 0, 0, 0.04) 0px 8px 8px -8px,
-    #fafafa 0px 0px 0px 1px;
+  box-shadow: var(--shadow-card);
 }
 
 /* ---- DESIGN.md §4: Buttons ---- */
 
-/* Primary Dark CTA — #171717 bg, white text, 14px radius */
+/* Primary Dark CTA — var(--ink) bg, var(--page) text, panel radius */
 .rb-btn-dark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
   background: var(--ink);
-  color: var(--page) !important;
+  color: var(--page);
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   padding: 8px 16px;
   font-size: 14px;
   font-weight: 500;
@@ -158,9 +155,9 @@ a:focus-visible,
   justify-content: center;
   gap: 0.4rem;
   background: var(--surface);
-  color: var(--ink) !important;
+  color: var(--ink);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 8px 16px;
   font-size: 14px;
   font-weight: 500;
@@ -188,12 +185,12 @@ a:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  height: 34px;
+  height: var(--toolbar-h);
   padding: 0 12px;
   background: var(--surface);
   color: var(--ink-2);
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -212,13 +209,13 @@ a:focus-visible,
 
 .rb-toolbar-btn .sort-option,
 .rb-toolbar-btn .sort-option:hover {
-  background: transparent !important;
-  box-shadow: none !important;
+  background: transparent;
+  box-shadow: none;
 }
 
 /* ---- Brand bar / topbar ---- */
 .app-theme .rb-brand-title {
-  color: var(--ink) !important;
+  color: var(--ink);
   font-size: 17px;
   font-weight: 500;
   line-height: 1;
@@ -229,7 +226,7 @@ a:focus-visible,
 .app-theme .rb-search-pill {
   width: 100%;
   background: var(--surface);
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   transition: box-shadow 160ms ease;
 }
 
@@ -238,29 +235,29 @@ a:focus-visible,
 }
 
 .app-theme .rb-search-pill input {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  outline: none !important;
-  border-radius: 14px !important;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+  border-radius: var(--radius-panel);
   font-size: 14px;
 }
 
 .app-theme .rb-search-pill input:focus {
-  border-color: transparent !important;
-  box-shadow: none !important;
-  outline: none !important;
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
 }
 
 /* Search dropdown — frosted glass with shadow stack */
 .rb-search-dropdown {
-  height: auto !important;
-  min-height: 0 !important;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.65) !important;
-  background: color-mix(in srgb, var(--surface) 65%, transparent) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
+  height: auto;
+  min-height: 0;
+  border-radius: var(--radius-panel);
+  background: rgba(255, 255, 255, 0.65);
+  background: color-mix(in srgb, var(--surface) 65%, transparent);
+  -webkit-backdrop-filter: blur(var(--blur-popover)) saturate(180%);
+  backdrop-filter: blur(var(--blur-popover)) saturate(180%);
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow:
     0 20px 40px -15px rgba(0, 0, 0, 0.12),
@@ -268,8 +265,8 @@ a:focus-visible,
 }
 
 [data-theme='dark'] .rb-search-dropdown {
-  background: rgba(26, 26, 26, 0.72) !important;
-  background: color-mix(in srgb, var(--surface) 72%, transparent) !important;
+  background: rgba(26, 26, 26, 0.72);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
     0 20px 40px -15px rgba(0, 0, 0, 0.5),
@@ -286,27 +283,7 @@ a:focus-visible,
 
 /* ---- AI 搜索卡（搜索候选框顶部，DESIGN.md §4）----
    候选框里的一次性 AI 检索：入口 → 查找中（流光泛光）→ 结果卡。
-   ⚠️ 彩虹渐变（图标填充、描边、泛光）是**AI 专属例外**，DESIGN.md §2 已记录其自有
-   配色，别把 --rb-ai-* 这几支挪去别的组件——全站其余部分保持克制单色。
-   自定义属性放这里而不是 Tailwind token：它只服务这一处自绘视觉。 */
-:root {
-  --rb-ai-c1: #5227ff;
-  --rb-ai-c2: #a64bff;
-  --rb-ai-c3: #ff3d9a;
-  --rb-ai-c4: #ffb03d;
-  --rb-ai-c5: #3ddc97;
-  --rb-ai-c6: #3d9aff;
-  --rb-ai-rainbow: linear-gradient(
-    100deg,
-    var(--rb-ai-c1),
-    var(--rb-ai-c2),
-    var(--rb-ai-c3),
-    var(--rb-ai-c4),
-    var(--rb-ai-c5),
-    var(--rb-ai-c6),
-    var(--rb-ai-c1)
-  );
-}
+   ⚠️ 彩虹渐变变量 --rb-ai-* 已收口在 src/styles/tokens.css（AI 专属例外，禁止扩散）。 */
 
 @keyframes rb-ai-flow {
   from {
@@ -343,7 +320,7 @@ a:focus-visible,
    泛光是同款渐变的模糊副本，只在查找中出现。 */
 .rb-ai-card {
   position: relative;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   padding: 1.5px;
   background: var(--rb-ai-rainbow);
   background-size: 300% 100%;
@@ -353,11 +330,11 @@ a:focus-visible,
 .rb-ai-card__halo {
   position: absolute;
   inset: -2px;
-  z-index: 0;
-  border-radius: 14px;
+  z-index: var(--z-base);
+  border-radius: var(--radius-panel);
   background: var(--rb-ai-rainbow);
   background-size: 300% 100%;
-  filter: blur(7px);
+  filter: blur(var(--blur-halo));
   animation:
     rb-ai-flow 6s linear infinite,
     rb-ai-halo 1.5s ease-in-out infinite;
@@ -399,42 +376,37 @@ a:focus-visible,
   color: var(--red);
 }
 
-/* ---- DESIGN.md §4: Primary CTAs are Vercel Black #171717 ---- */
+/* ---- DESIGN.md §4: Primary CTAs are monochrome ink ---- */
 .app-theme .bg-brand-600,
 .app-theme .bg-brand-500 {
-  background: var(--ink) !important;
-  color: var(--page) !important;
+  background: var(--ink);
+  color: var(--page);
 }
 
-/* ---- Icons: pure black on light surfaces ----
-   All icons (react-icons / lucide / custom svg) use currentColor, so a single
-   rule makes them #000 on white. Dark surfaces (dark panels, dark CTAs, white
-   text contexts) restore the inherited (light) color. */
-.app-theme svg {
+/* 零特异性兜底：图标默认走 --ink，任何语义色类（text-ink-2 / text-red-text / 登录退出图标）无需 !important 即可覆盖。 */
+:where(.app-theme) svg {
   color: var(--ink);
 }
 
-/* Dark panels (e.g. login brand panel). The Silk WebGL animation paints the
-   background; this class intentionally has no solid fallback so the silk
-   texture shows through when WebGL renders. */
 .app-theme .rb-dark svg,
+.app-theme .rb-auth-light svg,
 .app-theme .text-white svg,
 .app-theme .rb-btn-dark svg {
   color: inherit;
 }
 
 .app-theme .hover\:bg-brand-700:hover {
-  background: var(--ink-2) !important;
-  color: var(--page) !important;
+  background: var(--ink-2);
+  color: var(--page);
 }
 
 .app-theme .rename-dialog-save {
-  background: var(--ink) !important;
-  color: var(--page) !important;
+  background: var(--ink);
+  color: var(--page);
 }
 
 .app-theme .sort-option--active {
-  color: var(--ink) !important;
+  color: var(--ink);
 }
 
 /* 文件大小胶囊——完全参照 records-tag：由 --tag-base 经 color-mix 派生出
@@ -442,7 +414,7 @@ a:focus-visible,
 .records-tag {
   display: inline-flex;
   align-items: center;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 2px 8px;
   font-size: 12px;
   font-weight: 500;
@@ -457,11 +429,11 @@ a:focus-visible,
 .app-theme input,
 .app-theme textarea,
 .app-theme select {
-  background: var(--surface) !important;
-  border: 0 !important;
-  color: var(--ink) !important;
+  background: var(--surface);
+  border: 0;
+  color: var(--ink);
   box-shadow: var(--line-strong) 0px 0px 0px 1px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 /* 聚焦不加任何视觉：保持与常驻态同款的 shadow-as-border，不做蓝色光晕。
@@ -469,7 +441,7 @@ a:focus-visible,
 .app-theme input:focus,
 .app-theme textarea:focus,
 .app-theme select:focus {
-  border: 0 !important;
+  border: 0;
   box-shadow: var(--line-strong) 0px 0px 0px 1px;
   outline: none;
 }
@@ -478,21 +450,21 @@ a:focus-visible,
    登录页右栏固定白底深字（见 AuthPage），输入框同样固定浅色，不随暗色主题。 */
 .app-theme .rb-auth-input,
 .app-theme .rb-auth-input:focus {
-  background: #f5f5f5 !important;
-  color: #171717 !important;
-  box-shadow: none !important;
-  border: 0 !important;
+  background: #f5f5f5;
+  color: #171717;
+  box-shadow: none;
+  border: 0;
   outline: none;
 }
 
 .app-theme .rb-auth-input::placeholder {
-  color: rgba(23, 23, 23, 0.4) !important;
+  color: rgba(23, 23, 23, 0.4);
 }
 
 /* ---- Misc neutral helpers ---- */
 .app-theme .rb-table-heading,
 .app-theme .rb-table-heading * {
-  color: var(--ink) !important;
+  color: var(--ink);
 }
 
 /* Hide the sort control's horizontal scrollbar while keeping it scrollable
@@ -582,46 +554,7 @@ input:-webkit-autofill:active {
   mask-composite: intersect;
 }
 
-/* ---- Insight card design system (liveline-style cards) ----
-   Light-theme tokens consumed by tailwind.config.js colors, plus the
-   chart hover cursor / tooltip helpers used on dashboard cards. */
-:root {
-  --ink: #171717;
-  --ink-2: rgba(23, 23, 23, 0.65);
-  --ink-3: rgba(23, 23, 23, 0.45);
-  --page: #f8f8f8;
-  --surface: #ffffff;
-  --inset: #f7f8f9;
-  --app-sidebar: #ececee;
-  --field: #efefef;
-  --hover: rgba(23, 23, 23, 0.05);
-  --line: rgba(23, 23, 23, 0.08);
-  --line-strong: rgba(23, 23, 23, 0.14);
-  --accent: #3d9aff;
-  --orange: #f68f3c;
-  --red: #ee5c61;
-  --green: #3fae6b;
-  /* 知识图谱标签描边：亮色白衬边，暗色透明（纯白字无描边）。 */
-  --kg-label-stroke: #ffffff;
-}
-
-/* 暗色主题 token（useTheme 给 <html> 设 data-theme='dark' 时生效）。
-   核心 token 反转，Tailwind 的 bg-page/text-ink/bg-surface/border-line 等
-   及所有用 var(--*) 的组件自动跟随；语义色（accent/orange/red/green）保留。 */
-[data-theme='dark'] {
-  --ink: #ededed;
-  --ink-2: rgba(237, 237, 237, 0.65);
-  --ink-3: rgba(237, 237, 237, 0.45);
-  --page: #161616;
-  --surface: #1e1e1e;
-  --inset: #222222;
-  --app-sidebar: #1a1a1a;
-  --field: #282828;
-  --hover: rgba(255, 255, 255, 0.06);
-  --line: rgba(255, 255, 255, 0.1);
-  --line-strong: rgba(255, 255, 255, 0.16);
-  --kg-label-stroke: transparent;
-}
+/* ---- 主题令牌已抽离至 ./styles/tokens.css（规范总表见 docs/TOKENS.md）---- */
 
 /* Chart stage + pointer-driven hover affordances (mirrors the InsightCards
    design: a positioned stage, a 1px cursor line and a floating tooltip). */
@@ -659,12 +592,8 @@ input:-webkit-autofill:active {
   top: 0;
   bottom: 0;
   width: 1px;
-  background: rgba(23, 23, 23, 0.14);
+  background: var(--chart-cursor);
   pointer-events: none;
-}
-
-[data-theme='dark'] .insight-chart-cursor {
-  background: rgba(237, 237, 237, 0.18);
 }
 
 .insight-chart-tooltip-anchor {
@@ -677,22 +606,12 @@ input:-webkit-autofill:active {
 .insight-chart-tooltip {
   min-width: 132px;
   padding: 6px 10px;
-  border-radius: 10px;
-  /* 用 surface token 而不是写死 #ffffff：暗色下 --ink 会变浅，白底白字等于看不见（issue #77）。 */
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--ink);
   font-size: 11px;
   white-space: nowrap;
-  box-shadow:
-    rgba(23, 23, 23, 0.08) 0px 0px 0px 1px,
-    rgba(23, 23, 23, 0.12) 0px 8px 24px;
-}
-
-/* 暗色下墨色投影等于没有，换成浅色细环 + 更深的投影来维持层级。 */
-[data-theme='dark'] .insight-chart-tooltip {
-  box-shadow:
-    rgba(255, 255, 255, 0.1) 0px 0px 0px 1px,
-    rgba(0, 0, 0, 0.5) 0px 8px 24px;
+  box-shadow: var(--shadow-popover);
 }
 
 .insight-chart-tooltip-time {
@@ -736,16 +655,10 @@ input[type='password']::-ms-clear {
   display: none;
 }
 
-/* ---- 白色毛玻璃遮罩视觉：菜单 (sm-backdrop) 与知识图谱全屏弹窗共用 ---- */
+/* ---- 磨砂遮罩：菜单 (sm-backdrop)、使用须知与知识图谱全屏弹窗共用 ---- */
 .rb-frost-backdrop {
-  background: rgba(255, 255, 255, 0.46);
+  background: var(--frost-backdrop-bg);
   /* BUG-111：前缀必须写在前，否则 Lightning CSS 去重后只剩 -webkit-（Chromium 已不认），线上模糊失效 */
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-}
-
-/* 暗色（手动或跟随系统）下遮罩加深，与菜单/弹窗的暗色背景协调。
-   统一在此处理，避免各组件重复写 prefers-color-scheme 或 data-theme 覆盖。 */
-[data-theme='dark'] .rb-frost-backdrop {
-  background: rgba(0, 0, 0, 0.46);
+  -webkit-backdrop-filter: blur(var(--blur-backdrop));
+  backdrop-filter: blur(var(--blur-backdrop));
 }

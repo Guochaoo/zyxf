@@ -5,8 +5,7 @@
 // 使拖拽经过无关行时它们整体跳过重渲染。
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, PenLine, Trash } from 'lucide-react';
-import { BsGripVertical } from 'react-icons/bs';
+import { Download, GripVertical, PenLine, Trash } from 'lucide-react';
 import FileIcon from '../../components/FileIcon.jsx';
 import GlideList from '../../components/GlideList.jsx';
 import { formatDate, formatSize } from '../../utils.js';
@@ -47,7 +46,7 @@ export default function ItemList({
     [data]
   );
   if (total === 0) {
-    return <div className="py-16 text-center text-slate-500 text-sm">{t('browse.empty')}</div>;
+    return <div className="py-16 text-center text-ink-2 text-sm">{t('browse.empty')}</div>;
   }
   // 手动排序下后端返回合并视图 items（文件夹与文件共享 sort_order 序列），
   // 直接按它渲染才能保持拖拽出的交错顺序（BUG-27）；其余排序模式后端给不出
@@ -59,7 +58,7 @@ export default function ItemList({
 
   return (
     <GlideList as="ul" highlightClassName="bg-hover">
-      <li className="rb-table-heading hidden sm:flex items-center gap-2 px-4 py-2 text-xs text-slate-500 bg-field">
+      <li className="rb-table-heading hidden sm:flex items-center gap-2 px-4 py-2 text-xs text-ink-2 bg-field">
         {isAdmin && <span className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0" />}
         <span className="flex-1 flex items-center gap-2 min-w-0">
           <span className="w-5 h-5 shrink-0" />
@@ -89,7 +88,6 @@ export default function ItemList({
             tone={toneFor(item.size, thresholds)}
             vis={vis}
             isAdmin={isAdmin}
-            actionWidthClass={actionWidthClass}
             onEnterFolder={onEnterFolder}
             onPreviewFile={onPreviewFile}
             onDeleteFolder={onDeleteFolder}
@@ -109,14 +107,14 @@ export default function ItemList({
   );
 }
 
-// 大小配色：6 档（小→大）的 背景/字体 色对
+// 大小配色：6 档（小→大）基色，底色 / 文字 / 描边由 .records-tag 经 color-mix 主题自适应派生
 const SIZE_TONES = [
-  { bg: '#DCF2E9', fg: '#3DAB7D' }, // 1 绿
-  { bg: '#E0F1F7', fg: '#50A8C4' }, // 2 蓝
-  { bg: '#EAE4FB', fg: '#896BD9' }, // 3 紫
-  { bg: '#F6E1F8', fg: '#CF81DA' }, // 4 粉紫
-  { bg: '#FCE1EA', fg: '#D982AB' }, // 5 粉（字体调深，浅粉底上更清晰）
-  { bg: '#FBE0DE', fg: '#D2615A' }, // 6 红（字体调深，浅粉底上更清晰）
+  '#3DAB7D', // 1 绿
+  '#50A8C4', // 2 蓝
+  '#896BD9', // 3 紫
+  '#CF81DA', // 4 粉紫
+  '#D982AB', // 5 粉
+  '#D2615A', // 6 红
 ];
 
 // 按当前列表实际大小数量等分成 6 段，返回 5 个分位阈值（单位：字节）
@@ -140,9 +138,9 @@ function toneFor(size, thresholds) {
 
 // 大小标签徽章：按档位取对应配色并渲染格式化后的文件大小
 function SizeChip(size, tone) {
-  const c = SIZE_TONES[tone] ?? SIZE_TONES[0];
+  const base = SIZE_TONES[tone] ?? SIZE_TONES[0];
   return (
-    <span className="records-tag" style={{ background: c.bg, color: c.fg, '--tag-base': c.fg }}>
+    <span className="records-tag" style={{ '--tag-base': base }}>
       {formatSize(size)}
     </span>
   );
@@ -153,7 +151,6 @@ const Row = memo(function Row({
   tone,
   vis,
   isAdmin,
-  actionWidthClass,
   onEnterFolder,
   onPreviewFile,
   onDeleteFolder,
@@ -228,16 +225,16 @@ const Row = memo(function Row({
       // 按在行内操作按钮上时不做 active 缩放：缩放以行的中心为原点，而按钮在行最右端，
       // 按下时按钮会整体左移（实测 ~6.6px），光标抬起时已落在按钮外 → click 归给行，打开预览。
       className={`relative flex items-center gap-2 px-3 sm:px-4 py-3 sm:py-2.5 cursor-pointer transition-[background-color,transform] duration-150 not-has-[button:active]:active:scale-[0.98] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/30 ${
-        isInto ? 'bg-black/5 ring-1 ring-inset ring-black/10' : ''
+        isInto ? 'bg-hover ring-1 ring-inset ring-line-strong' : ''
       } ${
-        isBefore ? 'shadow-[inset_0_2px_0_0_rgba(0,0,0,0.6)]' : ''
+        isBefore ? 'shadow-[inset_0_2px_0_0_var(--ink-2)]' : ''
       } ${
-        isAfter ? 'shadow-[inset_0_-2px_0_0_rgba(0,0,0,0.6)]' : ''
+        isAfter ? 'shadow-[inset_0_-2px_0_0_var(--ink-2)]' : ''
       } ${isSelf ? 'opacity-40' : ''}`}
       onClick={onClick}
     >
       {isAdmin && (
-        <BsGripVertical className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0 cursor-grab" />
+        <GripVertical className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0 cursor-grab" />
       )}
       <span className="flex-1 flex items-center gap-2 min-w-0">
         <FileIcon type={item.type} ext={item.ext} />
@@ -246,7 +243,7 @@ const Row = memo(function Row({
       <span className="hidden sm:flex w-24 justify-end">
         {SizeChip(item.size, tone)}
       </span>
-      <span className="hidden sm:inline w-28 text-right text-xs text-slate-400">
+      <span className="hidden sm:inline w-28 text-right text-xs text-ink-3">
         {formatDate(item.created_at)}
       </span>
       {/* self-stretch + items-center：容器撑满行高、但按钮仍是 24px 居中。

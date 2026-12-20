@@ -72,14 +72,14 @@ export default function GlideList({
       <span
         ref={barRef}
         aria-hidden
-        className={`pointer-events-none absolute -z-10 rounded-[6px] transition-[top,left,width,height,opacity] duration-[180ms] ${highlightClassName}`}
+        className={`pointer-events-none absolute -z-10 rounded-sm transition-[top,left,width,height,opacity] duration-normal ${highlightClassName}`}
         style={{
           top: 0,
           left: 0,
           width: 0,
           height: 0,
           opacity: gone ? 0 : 1,
-          transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          transitionTimingFunction: 'var(--ease-out)',
         }}
       />
       {children}

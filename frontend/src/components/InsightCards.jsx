@@ -190,26 +190,26 @@ export function AnomalyCard({ title, metrics, className = '' }) {
   return (
     <div className={`flex min-h-[278px] flex-col rounded-card bg-surface p-3 ${className}`.trim()}>
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
+        <span className="flex items-center gap-1.5 text-meta font-medium text-ink">
           <IconBadge className="bg-red">{m.icon}</IconBadge>
           {title}
           {m.label}
         </span>
       </div>
       <div className="mt-1.5 flex items-baseline gap-2">
-        <span className="text-[17px] font-semibold tracking-[-0.01em] text-ink tabular-nums">
+        <span className="text-title font-semibold tracking-[-0.01em] text-ink tabular-nums">
           {m.footer}
         </span>
         <SubLabel tone={m.delta >= 0 ? 'green' : 'red'}>{formatPercent(m.delta)}</SubLabel>
-        <span className="text-[11px] text-ink-3">{m.vsText}</span>
+        <span className="text-caption text-ink-3">{m.vsText}</span>
         {/* 累计值只在提供该口径的指标上出现（上传没有可靠的累计口径），靠 ml-auto 贴右 */}
         {m.totalText && (
-          <span className="ml-auto shrink-0 text-[11px] text-ink-3 tabular-nums">{m.totalText}</span>
+          <span className="ml-auto shrink-0 text-caption text-ink-3 tabular-nums">{m.totalText}</span>
         )}
       </div>
       <div className="mt-2 flex flex-1 flex-col overflow-hidden rounded-control bg-inset">
         <div className="flex shrink-0 items-center justify-between px-2.5 py-1.5">
-          <span className="text-[11px] text-ink-3 tabular-nums">
+          <span className="text-caption text-ink-3 tabular-nums">
             {hoverIdx !== null ? formatM(data[hoverIdx].dayValue ?? data[hoverIdx].value) : m.thresholdText}
           </span>
           <span className="flex rounded-full bg-field p-0.5">
@@ -285,7 +285,7 @@ export function AllocationCard({ title, segments, extra }) {
 
   return (
     <div className="@container rounded-card bg-surface p-3">
-      <span className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
+      <span className="flex items-center gap-1.5 text-meta font-medium text-ink">
         <span className={`flex size-3.5 items-center justify-center rounded-full text-[8px] font-bold text-white ${active.cls}`}>
           {active.badge}
         </span>
@@ -336,7 +336,7 @@ export function AllocationCard({ title, segments, extra }) {
             type="button"
             aria-pressed={selected === s.name}
             onClick={() => setSelected(s.name)}
-            className={`flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] transition-[background-color,color,transform] duration-150 active:scale-[0.96] ${
+            className={`flex items-center gap-1 rounded-full px-1.5 py-0.5 text-caption transition-[background-color,color,transform] duration-150 active:scale-[0.96] ${
               selected === s.name ? 'bg-field text-ink' : 'text-ink-2 hover:bg-hover hover:text-ink'
             }`}
           >
@@ -352,7 +352,7 @@ export function AllocationCard({ title, segments, extra }) {
       </div>
       <div className="mt-3 flex items-baseline gap-2 rounded-control bg-inset px-2.5 py-2">
         <span className={`shrink-0 text-[11.5px] font-medium ${active.tone}`}>{active.name}</span>
-        <span className="truncate text-[11px] text-ink-3">
+        <span className="truncate text-caption text-ink-3">
           {active.desc}
         </span>
       </div>

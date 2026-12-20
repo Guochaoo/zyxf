@@ -1,10 +1,9 @@
 import { Hono } from 'hono';
 import { dbAll } from '../db.js';
 import { matchScore } from '../searchMatch.js';
+import { MAX_QUERY_LEN, PATH_PENALTY } from '../constants.js';
 
 const app = new Hono();
-const PATH_PENALTY = 60;
-const MAX_QUERY_LEN = 64;
 
 function rank(items, limit) {
   const sorted = items

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, Loader2 } from 'lucide-react';
+import { TEXT_PREVIEW_MAX_CHARS } from '../../constants/interaction.js';
 
 // 一次渲染的字数上限。几 MB 的纯文本直接塞进 <pre> 会让布局计算卡住几秒，
 // 这里只截断「渲染量」，文件本身仍完整取到，截断提示里引导用户下载全文。
-const MAX_CHARS = 200_000;
+const MAX_CHARS = TEXT_PREVIEW_MAX_CHARS;
 
 // 校园资料里 GBK/GB18030 编码的 .txt 非常常见（Windows 记事本默认就是 ANSI），
 // 按 UTF-8 严格解码会抛错，此时按 GB18030 的超集再解一次。

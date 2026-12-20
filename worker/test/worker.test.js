@@ -1,4 +1,4 @@
-import { describe, test, before } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { app, scheduled } from '../src/index.js';
 import { listStorageObjects } from '../src/storage.js';
@@ -13,7 +13,7 @@ describe('Cloudflare Worker API Integration Tests', () => {
     DB: {
       prepare(sql) {
         return {
-          bind(...params) {
+          bind(..._params) {
             return this;
           },
           async all() {
@@ -57,7 +57,7 @@ describe('Cloudflare Worker API Integration Tests', () => {
       async exec() {},
     },
     BUCKET: {
-      async get(key) {
+      async get(_key) {
         return { body: new Uint8Array(0), httpMetadata: {}, customMetadata: {} };
       },
       async put() {},

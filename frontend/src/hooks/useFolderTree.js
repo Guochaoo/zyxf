@@ -1,5 +1,6 @@
 import { getFolderTree } from '../api.js';
 import { invalidateResource, useResource } from '../data/resource.js';
+import { EVENTS } from '../constants/events.js';
 
 /**
  * 整棵文件夹树的模块级共享存储（IMPROVE-24，IMPROVE-54 迁到 data/resource.js）。
@@ -20,7 +21,7 @@ function treeFetcher(_key, { signal } = {}) {
 // 模块加载时注册一次全局变更监听（原先每个 hook 实例各注册一次）。
 // 失效会让挂载中的消费方立即重取（invalidateResource 的内建行为）。
 if (typeof window !== 'undefined') {
-  window.addEventListener('folders-changed', () => invalidateResource(TREE_KEY));
+  window.addEventListener(EVENTS.FOLDERS_CHANGED, () => invalidateResource(TREE_KEY));
 }
 
 /**

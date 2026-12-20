@@ -6,14 +6,14 @@
   position: fixed;
   top: 50px;
   left: 50%;
-  z-index: 80;
+  z-index: var(--z-toast);
   width: 330px;
   max-width: calc(100vw - 32px);
   box-sizing: border-box;
   padding: 10px 15px;
-  background-color: #ffffff;
-  border-radius: 8px;
-  box-shadow: rgba(149, 157, 165, 0.2) 0px 8px 24px;
+  background-color: var(--surface);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-toast);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -58,16 +58,16 @@
 }
 
 .toast-card--error .toast-card__wave {
-  fill: #fc0c0c3a;
+  fill: color-mix(in oklab, var(--red) 22%, transparent);
 }
 .toast-card--success .toast-card__wave {
-  fill: #04e4003a;
+  fill: color-mix(in oklab, var(--green) 22%, transparent);
 }
 .toast-card--info .toast-card__wave {
-  fill: #4777ff3a;
+  fill: color-mix(in oklab, var(--accent) 22%, transparent);
 }
 .toast-card--warning .toast-card__wave {
-  fill: #ffa30d3a;
+  fill: color-mix(in oklab, var(--orange) 22%, transparent);
 }
 
 .toast-card__icon {
@@ -82,20 +82,20 @@
 }
 
 .toast-card--error .toast-card__icon {
-  background-color: #fc0c0c48;
-  color: #d10d0d;
+  background-color: color-mix(in oklab, var(--red) 26%, transparent);
+  color: var(--red-text);
 }
 .toast-card--success .toast-card__icon {
-  background-color: #04e40048;
-  color: #269b24;
+  background-color: color-mix(in oklab, var(--green) 26%, transparent);
+  color: var(--green-text);
 }
 .toast-card--info .toast-card__icon {
-  background-color: #4777ff48;
-  color: #124fff;
+  background-color: color-mix(in oklab, var(--accent) 26%, transparent);
+  color: var(--accent-text);
 }
 .toast-card--warning .toast-card__icon {
-  background-color: #ffa30d48;
-  color: #db970e;
+  background-color: color-mix(in oklab, var(--orange) 26%, transparent);
+  color: var(--orange-text);
 }
 
 .toast-card__icon svg {
@@ -131,16 +131,16 @@
 }
 
 .toast-card--error .toast-card__message {
-  color: #d10d0d;
+  color: var(--red-text);
 }
 .toast-card--success .toast-card__message {
-  color: #269b24;
+  color: var(--green-text);
 }
 .toast-card--info .toast-card__message {
-  color: #124fff;
+  color: var(--accent-text);
 }
 .toast-card--warning .toast-card__message {
-  color: #db970e;
+  color: var(--orange-text);
 }
 
 .toast-card__message {
@@ -150,20 +150,20 @@
 
 .toast-card__sub {
   font-size: 13px;
-  color: #555;
+  color: var(--ink-2);
 }
 
 .toast-card__close {
   width: 18px;
   height: 18px;
-  color: #555;
+  color: var(--ink-2);
   cursor: pointer;
   flex-shrink: 0;
   transition: color 150ms;
 }
 
 .toast-card__close:hover {
-  color: #171717;
+  color: var(--ink);
 }
 
 .toast-card__close svg {

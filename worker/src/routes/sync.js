@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { dbAll, dbGet, dbRun, dbBatch } from '../db.js';
+import { dbAll, dbGet, dbRun } from '../db.js';
 import { listStorageObjects } from '../storage.js';
 import { invalidateLibraryCaches } from '../cache.js';
 
@@ -10,7 +10,7 @@ app.post('/', async (c) => {
   const objects = await listStorageObjects(c.env, prefix);
 
   // 获取现存全部文件和文件夹
-  const [dbFiles, dbFolders] = await Promise.all([
+  const [dbFiles] = await Promise.all([
     dbAll(c.env.DB, 'SELECT id, folder_id, name, oss_key FROM files'),
     dbAll(c.env.DB, 'SELECT id, name, parent_id, sort_order FROM folders'),
   ]);

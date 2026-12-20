@@ -5,8 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Loader2, RotateCw } from 'lucide-react';
-import { BsCloudArrowUp, BsFolderPlus } from 'react-icons/bs';
+import { ArrowLeft, CloudUpload, FolderPlus, Loader2, RotateCw } from 'lucide-react';
 import {
   createFolder,
   deleteFile,
@@ -214,14 +213,14 @@ export default function BrowsePage() {
                 onClick={() => setCreateOpen(true)}
                 className="rb-toolbar-btn"
               >
-                <BsFolderPlus className="w-4 h-4" />
+                <FolderPlus className="w-4 h-4" strokeWidth={1.75} />
                 {t('browse.createFolder')}
               </button>
               <button
                 onClick={() => setUploadOpen(true)}
                 className="rb-btn-dark h-[34px]"
               >
-                <BsCloudArrowUp className="w-4 h-4" />
+                <CloudUpload className="w-4 h-4" strokeWidth={1.75} />
                 {t('browse.upload')}
               </button>
             </>
@@ -239,7 +238,7 @@ export default function BrowsePage() {
         </FloatingPill>
       )}
       {moveError && (
-        <FloatingPill className="text-red bg-[#fef2f2] border border-[#fecaca]">{moveError}</FloatingPill>
+        <FloatingPill className="text-red-text bg-red-soft border border-red/30">{moveError}</FloatingPill>
       )}
       {/* 同步结果用顶部 Toast 通知卡（与登录/注册页同一个自定义组件）；
           key 绑定通知 id，保证连续两次结果文本相同时也会重新计时。
@@ -266,10 +265,10 @@ export default function BrowsePage() {
       {/* Body: file list takes the full middle column width. The knowledge
           graph renders in the App right column only on browse routes at the
           lg breakpoint (isBrowse && isLg); it is never inline below the list. */}
-      <div className="bg-surface rounded-[14px] overflow-hidden">
+      <div className="bg-surface rounded-panel overflow-hidden">
         {loading ? (
-          <div className="py-16 flex items-center justify-center text-slate-400">
-            <Loader2 className="w-5 h-5 animate-spin mr-2 text-slate-400" /> {t('common.loading')}
+          <div className="py-16 flex items-center justify-center text-ink-3">
+            <Loader2 className="w-5 h-5 animate-spin mr-2 text-ink-3" /> {t('common.loading')}
           </div>
         ) : err ? (
           <div className="py-16 text-center text-red">{err}</div>
@@ -299,12 +298,12 @@ export default function BrowsePage() {
           字体署名随 OPPO Sans 一并移除（2026-12）：全站改用系统字体后不再分发
           该字体，授权里的署名 / 随附协议义务不再适用。 */}
       {folderId === 0 && (
-        <footer className="-mt-3.5 text-center text-xs leading-normal text-slate-400">
+        <footer className="-mt-3.5 text-center text-xs leading-normal text-ink-3">
           <a
             href="https://beian.miit.gov.cn"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-slate-600"
+            className="hover:text-ink-2"
           >
             陕ICP备2026017448号
           </a>

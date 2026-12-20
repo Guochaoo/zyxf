@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import './Toast.css';
+import { TOAST_CLOSE_FALLBACK_MS } from '../constants/interaction.js';
 
 /* 顶部通知卡（Toast）：从页面上边缘滑入，停留 duration 后自动淡出，点 × 可提前关闭。
    四种类型：error / success / info / warning，图标与配色对应（样式移植自 uiverse 通知卡）。
@@ -53,7 +54,7 @@ export default function Toast({ type = 'info', message, sub, duration = 3500, on
   };
   useEffect(() => {
     if (!closing) return undefined;
-    const fallback = setTimeout(closeOnce, 500);
+    const fallback = setTimeout(closeOnce, TOAST_CLOSE_FALLBACK_MS);
     return () => clearTimeout(fallback);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [closing]);

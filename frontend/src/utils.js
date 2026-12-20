@@ -2,6 +2,8 @@ import i18n from './i18n/index.js';
 // 扩展名归一化复用 Worker 端 extPolicy（别名见 vite.config.js 的 @worker），
 // 手抄一份实现容易与服务端定义漂移。
 import { normalizeExt } from '@worker/extPolicy.js';
+import { EVENTS } from './constants/events.js';
+import { BLOB_REVOKE_DELAY_MS } from './constants/interaction.js';
 
 export function formatSize(bytes) {
   if (bytes == null) return '-';
@@ -55,7 +57,7 @@ export async function downloadFileById(file, getFileUrl) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(href), 1000);
+  setTimeout(() => URL.revokeObjectURL(href), BLOB_REVOKE_DELAY_MS);
 }
 
 // Download + alert on failure (shared by BrowsePage / SearchBar).
@@ -127,5 +129,5 @@ export function errMsg(e, fallback = i18n.t('common.actionFailed')) {
 // 管理操作（新建/重命名/移动/删除/重排/同步）后广播，让侧边栏 FolderTree 与知识图谱
 // 重新拉取目录树；监听方见 hooks/useFolderTree.js 与 components/FolderTree.jsx。
 export function notifyFoldersChanged() {
-  window.dispatchEvent(new Event('folders-changed'));
+  window.dispatchEvent(new Event(EVENTS.FOLDERS_CHANGED));
 }

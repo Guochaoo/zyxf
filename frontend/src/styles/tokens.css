@@ -1,0 +1,173 @@
+/* ============================================================================
+ * zyxf 设计令牌唯一定义源（Single Source of Truth）
+ * 规范总表见 docs/TOKENS.md；组件与业务 CSS 一律引用语义名，不写裸数字。
+ * ============================================================================ */
+
+:root {
+  /* ---- 色彩：核心中性阶（亮色）---- */
+  --ink: #171717;
+  --ink-2: rgba(23, 23, 23, 0.65);
+  --ink-3: rgba(23, 23, 23, 0.45);
+  --page: #f8f8f8;
+  --surface: #ffffff;
+  --inset: #f7f8f9;
+  --app-sidebar: #ececee;
+  --field: #efefef;
+
+  /* ---- 色彩：交互态、分割线与焦点环 ---- */
+  --hover: rgba(23, 23, 23, 0.05);
+  --hover-strong: rgba(23, 23, 23, 0.09);
+  --line: rgba(23, 23, 23, 0.08);
+  --line-strong: rgba(23, 23, 23, 0.14);
+  --focus-ring: hsla(212, 100%, 48%, 1);
+  --brand-text: #0068d6;
+
+  /* ---- 色彩：状态与数据可视化（原色 / 软底 / 成对文字）---- */
+  --accent: #3d9aff;
+  --orange: #f68f3c;
+  --red: #ee5c61;
+  --green: #3fae6b;
+  --accent-soft: color-mix(in oklab, var(--accent) 14%, var(--surface));
+  --orange-soft: color-mix(in oklab, var(--orange) 14%, var(--surface));
+  --red-soft: color-mix(in oklab, var(--red) 12%, var(--surface));
+  --green-soft: color-mix(in oklab, var(--green) 14%, var(--surface));
+  --accent-text: #124fff;
+  --orange-text: #b45309;
+  --red-text: #d10d0d;
+  --green-text: #1f7a40;
+
+  /* ---- 色彩：图表扩展 ---- */
+  --chart-5: #8b5cf6;
+  --chart-6: #14b8a6;
+  --chart-track: var(--field);
+  --chart-cursor: rgba(23, 23, 23, 0.14);
+
+  /* ---- 色彩：知识图谱 ---- */
+  --kg-label-stroke: #ffffff;
+
+  /* ---- 色彩：自有例外（隔离区，禁止扩散到其他组件）---- */
+  /* 导航菜单 StaggeredMenu 强调紫（暗色下单独提亮保对比度） */
+  --sm-accent: #5227ff;
+  --sm-accent-text: #5227ff;
+  /* AI 搜索卡彩虹流光 */
+  --rb-ai-c1: #5227ff;
+  --rb-ai-c2: #a64bff;
+  --rb-ai-c3: #ff3d9a;
+  --rb-ai-c4: #ffb03d;
+  --rb-ai-c5: #3ddc97;
+  --rb-ai-c6: #3d9aff;
+  --rb-ai-rainbow: linear-gradient(
+    100deg,
+    var(--rb-ai-c1),
+    var(--rb-ai-c2),
+    var(--rb-ai-c3),
+    var(--rb-ai-c4),
+    var(--rb-ai-c5),
+    var(--rb-ai-c6),
+    var(--rb-ai-c1)
+  );
+
+  /* ---- 圆角（6 档语义收口；2px 热力图格与 10.5px 同心圆角属特例）---- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-control: 10px;
+  --radius-card: 12px;
+  --radius-panel: 14px;
+  --radius-pill: 9999px;
+
+  /* ---- 阴影与海拔 ---- */
+  --shadow-raised:
+    rgba(23, 23, 23, 0.12) 0px 1px 2px,
+    rgba(23, 23, 23, 0.06) 0px 0px 0px 1px;
+  --shadow-hairline: var(--line) 0px 0px 0px 1px;
+  --shadow-card:
+    rgba(0, 0, 0, 0.08) 0px 0px 0px 1px,
+    rgba(0, 0, 0, 0.04) 0px 2px 2px,
+    rgba(0, 0, 0, 0.04) 0px 8px 8px -8px,
+    #fafafa 0px 0px 0px 1px;
+  --shadow-popover:
+    rgba(23, 23, 23, 0.08) 0px 0px 0px 1px,
+    rgba(23, 23, 23, 0.12) 0px 8px 24px;
+  --shadow-dialog:
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 28px 64px -20px rgba(0, 0, 0, 0.28);
+  --shadow-toast: rgba(149, 157, 165, 0.2) 0px 8px 24px;
+
+  /* ---- Z-Index 层叠栈（全仓唯一顺序表，消灭撞层）---- */
+  --z-base: 0;
+  --z-raised: 10;
+  --z-sticky: 20;
+  --z-menu: 40;
+  --z-popover: 60;
+  --z-modal: 80;
+  --z-confirm: 100;
+  --z-toast: 120;
+  --z-gate: 200;
+
+  /* ---- 毛玻璃与遮罩 ---- */
+  --blur-backdrop: 5px;
+  --blur-halo: 7px;
+  --blur-panel: 12px;
+  --blur-popover: 16px;
+  --frost-backdrop-bg: rgba(255, 255, 255, 0.46);
+  --scrim-soft: rgba(0, 0, 0, 0.35);
+  --scrim-strong: rgba(0, 0, 0, 0.6);
+
+  /* ---- 动效 ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-panel: 320ms;
+  --duration-chart: 360ms;
+  --duration-slow: 500ms;
+
+  /* ---- 布局尺寸 ---- */
+  --sidebar-w: 250px;
+  --right-rail-w: 300px;
+  --toolbar-h: 34px;
+}
+
+/* ============================================================================
+ * 暗色主题覆写（useTheme 给 <html> 设 data-theme='dark'）
+ * 语义原色保持不变，表面/文字/线条反转，成对文字与菜单强调色提亮保对比度。
+ * ============================================================================ */
+[data-theme='dark'] {
+  --ink: #ededed;
+  --ink-2: rgba(237, 237, 237, 0.65);
+  --ink-3: rgba(237, 237, 237, 0.45);
+  --page: #161616;
+  --surface: #1e1e1e;
+  --inset: #222222;
+  --app-sidebar: #1a1a1a;
+  --field: #282828;
+
+  --hover: rgba(255, 255, 255, 0.06);
+  --hover-strong: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --brand-text: #7cb8ff;
+
+  --accent-text: #7cb8ff;
+  --orange-text: #ffb066;
+  --red-text: #ff7b80;
+  --green-text: #62d18d;
+
+  --chart-cursor: rgba(237, 237, 237, 0.18);
+  --kg-label-stroke: transparent;
+  --sm-accent-text: #a78bfa;
+
+  --shadow-raised:
+    rgba(255, 255, 255, 0.12) 0px 0px 0px 1px,
+    rgba(0, 0, 0, 0.35) 0px 1px 2px;
+  --shadow-popover:
+    rgba(255, 255, 255, 0.1) 0px 0px 0px 1px,
+    rgba(0, 0, 0, 0.5) 0px 8px 24px;
+  --shadow-dialog:
+    rgba(255, 255, 255, 0.08) 0px 0px 0px 1px,
+    0 28px 64px -20px rgba(0, 0, 0, 0.65);
+  --shadow-toast:
+    rgba(255, 255, 255, 0.08) 0px 0px 0px 1px,
+    rgba(0, 0, 0, 0.5) 0px 8px 24px;
+
+  --frost-backdrop-bg: rgba(0, 0, 0, 0.46);
+}

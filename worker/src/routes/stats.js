@@ -1,9 +1,15 @@
 import { Hono } from 'hono';
 import { dbAll, dbGet } from '../db.js';
 import { readEdgeCache, respondWithEdgeCache } from '../cache.js';
+import {
+  DAY_MS as DAY,
+  STATS_CACHE_TTL_SEC,
+  STATS_RECENT_LIMIT,
+  STATS_TOP_DOWNLOADS_LIMIT,
+  STATS_TYPE_LIMIT,
+} from '../constants.js';
 
 const app = new Hono();
-const DAY = 86400000;
 
 function startOfToday() {
   const d = new Date();
@@ -55,7 +61,7 @@ app.get('/heatmap', async (c) => {
   if (cached) return cached;
 
   const series = await dailySeries(c.env.DB, days, startOfToday());
-  return respondWithEdgeCache(c, cachePath, { days, series }, 30);
+  return respondWithEdgeCache(c, cachePath, { days, series }, STATS_CACHE_TTL_SEC);
 });
 
 app.get('/', async (c) => {
@@ -108,7 +114,7 @@ app.get('/', async (c) => {
     c.env.DB,
     `SELECT ext, COUNT(*) AS count, COALESCE(SUM(size), 0) AS size
      FROM (SELECT COALESCE(NULLIF(LOWER(ext), ''), 'other') AS ext, size FROM files)
-     GROUP BY ext ORDER BY count DESC LIMIT 8`
+     GROUP BY ext ORDER BY count DESC LIMIT ${STATS_TYPE_LIMIT}`
   );
 
   const typeTotalRow = await dbGet(
@@ -124,13 +130,13 @@ app.get('/', async (c) => {
      JOIN files f ON f.id = dl.file_id
      WHERE dl.downloaded_at >= ?
      GROUP BY dl.file_id
-     ORDER BY count DESC, f.name ASC LIMIT 10`,
+     ORDER BY count DESC, f.name ASC LIMIT ${STATS_TOP_DOWNLOADS_LIMIT}`,
     last30Start
   );
 
   const recent_uploads = await dbAll(
     c.env.DB,
-    'SELECT id, name, ext, size, folder_id, created_at FROM files ORDER BY created_at DESC LIMIT 8'
+    `SELECT id, name, ext, size, folder_id, created_at FROM files ORDER BY created_at DESC LIMIT ${STATS_RECENT_LIMIT}`
   );
 
   const recent_downloads = await dbAll(
@@ -139,7 +145,7 @@ app.get('/', async (c) => {
      FROM download_logs dl
      JOIN files f ON f.id = dl.file_id
      GROUP BY dl.file_id
-     ORDER BY downloaded_at DESC LIMIT 8`
+     ORDER BY downloaded_at DESC LIMIT ${STATS_RECENT_LIMIT}`
   );
 
   return respondWithEdgeCache(
@@ -168,7 +174,7 @@ app.get('/', async (c) => {
       recent_uploads,
       recent_downloads,
     },
-    30
+    STATS_CACHE_TTL_SEC
   );
 });
 

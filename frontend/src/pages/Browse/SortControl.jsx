@@ -40,7 +40,7 @@ export default function SortControl({ sort, order, onChange }) {
     <div className="rb-toolbar-btn max-w-full !px-0">
       <div ref={listRef} className="sort-scroll relative flex max-w-full items-center overflow-x-auto text-xs">
         <span
-          className="pointer-events-none absolute inset-y-0 rounded-[14px] bg-surface shadow-[inset_0_0_0_1px_var(--line-strong)]"
+          className="pointer-events-none absolute inset-y-0 rounded-panel bg-surface shadow-[inset_0_0_0_1px_var(--line-strong)]"
           style={{
             width: indicator.width,
             transform: `translateX(${indicator.left}px)`,

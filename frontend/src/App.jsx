@@ -26,7 +26,6 @@ import useMediaQuery from './hooks/useMediaQuery.js';
 import useTheme from './hooks/useTheme.js';
 import useLocale from './hooks/useLocale.js';
 import NoticeModal from './components/NoticeModal.jsx';
-import { EASE_COLLAPSE } from './components/ui.js';
 
 // Social links shown in the menu footer, static (brand names are not translated).
 const socialItems = [
@@ -43,22 +42,19 @@ const STATUS_URL = 'https://stats.uptimerobot.com/dD0YPS6tpQ';
 // 字面量类名，规则从未生成，动画会静默退化成 `transition-*` 的默认 150ms + 默认缓动。
 // 同理，别给「不总是需要过渡」的元素单独挂 transitionDuration：transition-property 的
 // 初始值是 all，会把该元素所有可动画属性都带上过渡（BUG-112 的 padding 假入场会复发）。
+import {
+  EASE_COLLAPSE,
+  SIDEBAR_FADE_DELAY_MS,
+  SIDEBAR_FADE_IN_MS,
+  SIDEBAR_MS,
+} from './constants/motion.js';
+import { MEDIA_QUERIES } from './constants/layout.js';
+
 const SIDEBAR_EASE = EASE_COLLAPSE;
-const SIDEBAR_MS = 320;
 const SIDEBAR_TRANSITION = {
   transitionDuration: `${SIDEBAR_MS}ms`,
   transitionTimingFunction: SIDEBAR_EASE,
 };
-// 浮动「展开侧边栏」按钮的淡入延迟：左轨滑完要 320ms，但按钮不是「瞬间出现」——
-// 淡入是渐进的，opacity 爬到肉眼可见还需要几十毫秒。所以起点可以提前到 240ms：
-// 实测左轨让开按钮所在的 x=2 是 243ms，而按钮要到 276ms 才爬到 5% 可见，两者错开，
-// 看不出重叠。取 320ms 则是「一帧都不重叠」的保守值，代价是约 300ms 空窗、显得出现得晚。
-const SIDEBAR_FADE_DELAY_MS = 240;
-// 淡入比淡出快（150ms vs 320ms）：淡入只需「尽快就位」——150ms 让它在 376ms 完全
-// 显示出来；若也取 320ms，要到 640ms 才到 1，看着懒洋洋地浮出来。淡出必须与开合同长
-// 320ms——展开时左轨滑回来要 320ms，按钮若淡得更快，会在轨道还没盖住它时就先消失
-// （实测 150ms 时 58ms 处已只剩 0.28），看起来是「先没了」而不是「被轨道收走」。
-const SIDEBAR_FADE_IN_MS = 150;
 
 export default function App() {
   const { t } = useTranslation();
@@ -67,7 +63,7 @@ export default function App() {
   const { user, logout, ready } = useAuth();
   const navigate = useNavigate();
   const { pathname: pagePath } = useLocation();
-  const isLg = useMediaQuery('(min-width: 1100px)');
+  const isLg = useMediaQuery(MEDIA_QUERIES.LG_UP);
   useTheme();
   // Menus are language-reactive (labels come from the dictionary).
   const menuItems = useMemo(
@@ -174,7 +170,7 @@ export default function App() {
       aria-label={sidebarOpen ? t('app.collapsedSidebar') : t('app.expandSidebar')}
       aria-pressed={sidebarOpen}
       title={sidebarOpen ? t('app.collapsedSidebar') : t('app.expandSidebar')}
-      className={`flex items-center justify-center rounded-[7px] text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700 ${className}`}
+      className={`flex items-center justify-center rounded-sm text-ink-3 transition-colors duration-fast hover:bg-hover hover:text-ink ${className}`}
     >
       <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.7} />
     </button>
@@ -209,7 +205,7 @@ export default function App() {
   }, [t]);
 
   if (!ready) {
-    return <div className="h-full flex items-center justify-center text-slate-400">{t('app.loading')}</div>;
+    return <div className="h-full flex items-center justify-center text-ink-3">{t('app.loading')}</div>;
   }
 
   return (
@@ -283,7 +279,7 @@ export default function App() {
           title={t('app.expandSidebar')}
           aria-hidden={sidebarOpen}
           tabIndex={sidebarOpen ? -1 : 0}
-          className={`fixed left-[2px] top-[13px] z-20 hidden lg:flex h-7 w-7 items-center justify-center rounded-[7px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 ${
+          className={`fixed left-[2px] top-[13px] z-sticky hidden lg:flex h-7 w-7 items-center justify-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink ${
             sidebarOpen ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'
           }`}
           style={{
@@ -316,7 +312,7 @@ export default function App() {
         <ErrorBoundary>
           <Suspense
             fallback={
-              <div className="h-full flex items-center justify-center text-slate-400 py-24">
+              <div className="h-full flex items-center justify-center text-ink-3 py-24">
                 {t('app.loading')}
               </div>
             }

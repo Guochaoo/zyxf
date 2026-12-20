@@ -21,7 +21,7 @@ export default function NamePromptDialog({ open, title, placeholder, initial = '
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-[220] flex items-center justify-center bg-black/35 px-4"
+      className="fixed inset-0 z-confirm flex items-center justify-center bg-black/35 px-4"
       onClick={onClose}
     >
       <form
@@ -43,7 +43,7 @@ export default function NamePromptDialog({ open, title, placeholder, initial = '
           value={value}
           placeholder={placeholder}
           onChange={(e) => setValue(e.target.value)}
-          className="mt-4 w-full rounded-[6px] border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden"
+          className="mt-4 w-full rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-hidden"
         />
         <div className="mt-4 flex justify-end gap-2">
           <button

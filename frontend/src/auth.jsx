@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import api, { exchangeOAuthCode, login as loginApi } from './api.js';
 import { getToken, setToken, clearToken } from './ui.js';
+import { EVENTS } from './constants/events.js';
 
 const AuthContext = createContext(null);
 
@@ -24,8 +25,8 @@ export function AuthProvider({ children }) {
   // A 401 response clears the token in api.js; sync the UI state here.
   useEffect(() => {
     const onExpired = () => setUser(null);
-    window.addEventListener('auth:expired', onExpired);
-    return () => window.removeEventListener('auth:expired', onExpired);
+    window.addEventListener(EVENTS.AUTH_EXPIRED, onExpired);
+    return () => window.removeEventListener(EVENTS.AUTH_EXPIRED, onExpired);
   }, []);
 
   const login = useCallback(async (username, password) => {
