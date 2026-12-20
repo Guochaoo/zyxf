@@ -3,14 +3,16 @@ name = "zyxf"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
-preview_urls = false
+preview_urls = true
 
-# 生产域名绑定（Workers Custom Domains；previews_enabled 让非生产分支自动获得 https://<branch>.zyxf.top，如 dev.zyxf.top）
-# 注：需合入 main 发布一次生产后，自定义域预览路由才会正式生效。
+# 生产域名绑定（Workers Custom Domains）
+# 警告：切勿在 apex 域名 zyxf.top 上开启 previews_enabled = true！
+# 开启后会挂 *.zyxf.top 通配符路由，配合 Zero Trust 的 preview_worker Access 策略会误拦
+# dl.zyxf.top（R2 下载域）和 bbs.zyxf.top 等所有生产子域。预览改走独立的 *.workers.dev URL。
 [[routes]]
 pattern = "zyxf.top"
 custom_domain = true
-previews_enabled = true
+previews_enabled = false
 
 # Workers Static Assets 前端一体化托管
 [assets]
