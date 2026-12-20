@@ -5,7 +5,7 @@ import { uploadFile } from '../api.js';
 import { errMsg, formatSize } from '../utils.js';
 import { useModalDialog } from '../hooks/useModalDialog.js';
 
-const CONCURRENCY = 3; // files upload in parallel; each is an independent R2 presigned PUT upload
+const CONCURRENCY = 3; // files upload in parallel through Worker R2 binding (PUT /api/files/upload)
 
 // Progress-bar color per upload status (pending/uploading default to brand).
 const PROGRESS_BAR_COLOR = { error: 'bg-red', done: 'bg-[#1E8E3E]' };

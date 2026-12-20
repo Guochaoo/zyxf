@@ -1,7 +1,5 @@
-import { AwsClient } from 'aws4fetch';
-
 /**
- * Cloudflare R2 存储封装（支持 Worker R2 binding 与 S3 presigned PUT 直传）。
+ * Cloudflare R2 存储封装（全部通过 Worker 原生 env.BUCKET 绑定访问，无需 S3 API 密钥）。
  */
 
 export function getPublicBase(env) {
@@ -21,43 +19,17 @@ export function buildFileDownloadUrl(key, env, fileId) {
 }
 
 /**
- * 生成 R2 预签名 PUT 直传目标。
+ * 通过 Worker 原生 R2 绑定流式写入对象
  */
-export async function buildUploadTarget(key, env, { expiresSec = 900 } = {}) {
-  const accountId = (env.R2_ACCOUNT_ID || '').trim();
-  const accessKeyId = (env.R2_ACCESS_KEY_ID || '').trim();
-  const secretAccessKey = (env.R2_SECRET_ACCESS_KEY || env.R2_ACCESS_KEY_SECRET || '').trim();
-  const bucket = (env.R2_BUCKET || 'zyxf').trim();
-
-  if (!accountId || !accessKeyId || !secretAccessKey) {
-    const err = new Error('未配置 R2 S3 直传凭据（R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY）');
+export async function putStorageObject(key, body, env, { contentType } = {}) {
+  if (!env.BUCKET) {
+    const err = new Error('未绑定 R2 存储桶');
     err.status = 503;
     throw err;
   }
-
-  const aws = new AwsClient({
-    accessKeyId,
-    secretAccessKey,
-    service: 's3',
-    region: 'auto',
-  });
-
-  const endpoint = `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${encodeKey(key)}`;
-  const url = new URL(endpoint);
-  url.searchParams.set('X-Amz-Expires', String(expiresSec));
-  // 不传 datetime：aws4fetch 仅在缺省时才会把时间戳规整为 SigV4 的 YYYYMMDDTHHMMSSZ，
-  // 传入 ISO 字符串会导致 X-Amz-Date 含连字符/毫秒且 Credential 日期被截成 YYYY-MM-。
-  const signed = await aws.sign(url.toString(), {
-    method: 'PUT',
-    aws: { signQuery: true },
-  });
-
-  return {
-    method: 'PUT',
-    url: signed.url,
-    key,
-    expiresSec,
-  };
+  const payload = body ?? new Uint8Array(0);
+  const options = contentType ? { httpMetadata: { contentType } } : undefined;
+  return await env.BUCKET.put(key, payload, options);
 }
 
 /**
@@ -66,7 +38,6 @@ export async function buildUploadTarget(key, env, { expiresSec = 900 } = {}) {
 export async function deleteStorageObject(key, env) {
   if (env.BUCKET) {
     await env.BUCKET.delete(key);
-    return;
   }
 }
 
@@ -76,7 +47,6 @@ export async function deleteStorageObject(key, env) {
 export async function putEmptyStorageObject(key, env) {
   if (env.BUCKET) {
     await env.BUCKET.put(key, new Uint8Array(0));
-    return;
   }
 }
 
@@ -91,7 +61,6 @@ export async function copyStorageObject(fromKey, toKey, env) {
       httpMetadata: obj.httpMetadata,
       customMetadata: obj.customMetadata,
     });
-    return;
   }
 }
 

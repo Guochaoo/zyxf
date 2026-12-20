@@ -1,10 +1,18 @@
 import { Hono } from 'hono';
-import { dbAll, dbGet, dbRun } from '../db.js';
+import { dbGet, dbRun } from '../db.js';
 import { requireAdmin } from '../auth.js';
-import { buildUploadTarget, buildFileDownloadUrl, getPublicBase, deleteStorageObject, copyStorageObject } from '../storage.js';
+import { BLOCKED_EXTS, normalizeExt } from '../extPolicy.js';
+import {
+  buildFileDownloadUrl,
+  copyStorageObject,
+  deleteStorageObject,
+  getPublicBase,
+  putStorageObject,
+} from '../storage.js';
 import { invalidateLibraryCaches } from '../cache.js';
 
 const app = new Hono();
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024; // Cloudflare Free/Pro 单次请求体上限 100 MB
 
 const MIME_MAP = {
   pdf: 'application/pdf',
@@ -78,27 +86,46 @@ function parseOptionalFolderId(raw) {
   return Number.isInteger(n) && n > 0 ? n : NaN;
 }
 
-// 1. 获取直传 URL
-app.post('/upload-url', requireAdmin, async (c) => {
-  const body = await c.req.json().catch(() => ({}));
-  const filename = String(body.filename || '').trim().normalize('NFC');
-  const folderId = parseOptionalFolderId(body.folder_id);
+// 1. 流式上传到 R2（原生 env.BUCKET 绑定，零 S3 密钥；单文件上限 100 MB）
+app.put('/upload', requireAdmin, async (c) => {
+  const filename = String(c.req.query('filename') || '').trim().normalize('NFC');
+  const folderId = parseOptionalFolderId(c.req.query('folder_id'));
 
   if (!filename) return c.json({ error: '文件名不能为空' }, 400);
   if (/[\/\\]/.test(filename)) return c.json({ error: '文件名不能包含路径分隔符' }, 400);
   if (Number.isNaN(folderId)) return c.json({ error: '无效的文件夹 ID' }, 400);
+
+  const extMatch = filename.match(/\.([a-zA-Z0-9]+)$/);
+  const ext = extMatch ? normalizeExt(extMatch[1]) : '';
+  if (ext && BLOCKED_EXTS.has(ext)) {
+    return c.json({ error: '不支持上传该文件类型' }, 400);
+  }
+
+  const rawSizeParam = c.req.query('size');
+  const contentLengthHeader = c.req.header('content-length');
+  const declaredSize = rawSizeParam !== undefined && rawSizeParam !== ''
+    ? Number(rawSizeParam)
+    : contentLengthHeader !== undefined && contentLengthHeader !== ''
+      ? Number(contentLengthHeader)
+      : 0;
+
+  if (!Number.isInteger(declaredSize) || declaredSize < 0) {
+    return c.json({ error: '无效的文件大小' }, 400);
+  }
+  if (declaredSize > MAX_UPLOAD_BYTES) {
+    return c.json({ error: '单文件大小不能超过 100 MB' }, 413);
+  }
 
   if (folderId !== null) {
     const folder = await dbGet(c.env.DB, 'SELECT id FROM folders WHERE id = ?', folderId);
     if (!folder) return c.json({ error: '目标文件夹不存在' }, 404);
   }
 
-  // 查重（同目录下文件名查重 + 存储 key 查重）
-  const dup = folderId === null
+  // 写入 R2 前完成重名查重，避免产生孤儿对象
+  const dupName = folderId === null
     ? await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id IS NULL AND name = ?', filename)
     : await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id = ? AND name = ?', folderId, filename);
-
-  if (dup) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
+  if (dupName) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
 
   const prefix = c.env.R2_KEY_PREFIX || 'zyxf/';
   const key = await calculateObjectKey(c.env.DB, folderId, filename, prefix);
@@ -106,69 +133,44 @@ app.post('/upload-url', requireAdmin, async (c) => {
   const dupKey = await dbGet(c.env.DB, 'SELECT id FROM files WHERE oss_key = ?', key);
   if (dupKey) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
 
-  const target = await buildUploadTarget(key, c.env);
-  return c.json(target);
-});
+  const contentType = getContentType(ext);
+  const putResult = await putStorageObject(key, c.req.raw.body, c.env, { contentType });
+  const storedSize = typeof putResult?.size === 'number' ? putResult.size : declaredSize;
 
-// 2. 注册已上传文件
-app.post('/', requireAdmin, async (c) => {
-  const body = await c.req.json().catch(() => ({}));
-  const name = String(body.name || '').trim().normalize('NFC');
-  const ossKey = String(body.oss_key || '').trim();
-  const rawSize = body.size;
-  const size = typeof rawSize === 'boolean' || rawSize === null || rawSize === '' ? NaN : Number(rawSize);
-  const folderId = parseOptionalFolderId(body.folder_id);
-
-  if (!name || !ossKey || !Number.isInteger(size) || size < 0) {
-    return c.json({ error: '无效的文件参数' }, 400);
-  }
-  if (/[\/\\]/.test(name)) return c.json({ error: '文件名不能包含路径分隔符' }, 400);
-  if (Number.isNaN(folderId)) return c.json({ error: '无效的文件夹 ID' }, 400);
-
-  if (folderId !== null) {
-    const folder = await dbGet(c.env.DB, 'SELECT id FROM folders WHERE id = ?', folderId);
-    if (!folder) return c.json({ error: '目标文件夹不存在' }, 404);
-  }
-
-  // 查重
-  const dupKey = await dbGet(c.env.DB, 'SELECT id FROM files WHERE oss_key = ?', ossKey);
-  if (dupKey) return c.json({ error: '文件已注册' }, 409);
-
-  const dupName = folderId === null
-    ? await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id IS NULL AND name = ?', name)
-    : await dbGet(c.env.DB, 'SELECT id FROM files WHERE folder_id = ? AND name = ?', folderId, name);
-  if (dupName) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
-
-  const extMatch = name.match(/\.([a-zA-Z0-9]+)$/);
-  const ext = extMatch ? extMatch[1].toLowerCase() : '';
   const uploader = c.get('user')?.username || 'admin';
   const now = Date.now();
 
-  const res = await dbRun(
-    c.env.DB,
-    `INSERT INTO files (folder_id, name, oss_key, size, mime_type, ext, uploader, created_at, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-    folderId,
-    name,
-    ossKey,
-    size,
-    getContentType(ext),
-    ext,
-    uploader,
-    now
-  );
+  let newId;
+  try {
+    const res = await dbRun(
+      c.env.DB,
+      `INSERT INTO files (folder_id, name, oss_key, size, mime_type, ext, uploader, created_at, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+      folderId,
+      filename,
+      key,
+      storedSize,
+      contentType,
+      ext,
+      uploader,
+      now
+    );
+    newId = res.lastInsertRowid;
+    await dbRun(c.env.DB, 'UPDATE files SET sort_order = ? WHERE id = ?', newId, newId);
+  } catch (err) {
+    await deleteStorageObject(key, c.env).catch(() => {});
+    throw err;
+  }
 
-  const newId = res.lastInsertRowid;
-  await dbRun(c.env.DB, 'UPDATE files SET sort_order = ? WHERE id = ?', newId, newId);
   await invalidateLibraryCaches(c);
 
   return c.json(
     {
       id: newId,
-      name,
+      name: filename,
       folder_id: folderId,
-      oss_key: ossKey,
-      size,
+      oss_key: key,
+      size: storedSize,
       ext,
       uploader,
       created_at: now,
@@ -376,22 +378,6 @@ app.delete('/:id', requireAdmin, async (c) => {
   await invalidateLibraryCaches(c);
 
   return c.json({ ok: true, removed: id });
-});
-
-// 6. 清理未完成上传的废弃对象
-app.post('/cleanup-upload', requireAdmin, async (c) => {
-  const body = await c.req.json().catch(() => ({}));
-  const ossKey = String(body.oss_key || '').trim();
-  if (!ossKey) return c.json({ error: '缺少 oss_key' }, 400);
-
-  // 必须确保该 key 没有被成功落库的文件所引用
-  const file = await dbGet(c.env.DB, 'SELECT id FROM files WHERE oss_key = ?', ossKey);
-  if (file) {
-    return c.json({ error: '已入库文件不可清理' }, 400);
-  }
-
-  await deleteStorageObject(ossKey, c.env).catch(() => {});
-  return c.json({ ok: true });
 });
 
 export default app;

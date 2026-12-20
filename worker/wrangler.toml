@@ -73,9 +73,7 @@ bucket_name = "zyxf"
 [previews.ai]
 binding = "AI"
 
-# 敏感密钥通过 wrangler secret put 写入：
-# wrangler secret put JWT_SECRET
-# wrangler secret put ADMIN_PASSWORD
-# wrangler secret put ADMIN_USER
-# wrangler secret put GITHUB_CLIENT_ID
-# wrangler secret put GITHUB_CLIENT_SECRET
+# 敏感密钥（仅需 3 项，在 Cloudflare 控制台或 wrangler secret put 写入；R2 走原生绑定无需 S3 密钥）：
+# - JWT_SECRET
+# - GITHUB_CLIENT_ID
+# - GITHUB_CLIENT_SECRET

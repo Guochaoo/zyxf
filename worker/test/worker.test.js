@@ -1,7 +1,7 @@
 import { describe, test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { app, scheduled } from '../src/index.js';
-import { buildUploadTarget, listStorageObjects } from '../src/storage.js';
+import { listStorageObjects } from '../src/storage.js';
 import { signToken } from '../src/auth.js';
 
 describe('Cloudflare Worker API Integration Tests', () => {
@@ -364,53 +364,26 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.ok(calls[1].sql.includes('DELETE FROM oauth_exchange_codes'));
   });
 
-  test('buildUploadTarget generates valid SigV4 presigned PUT URL for R2', async () => {
-    const target = await buildUploadTarget('zyxf/高数/高数讲义 2026.pdf', {
-      R2_ACCOUNT_ID: 'acc123456',
-      R2_ACCESS_KEY_ID: 'key123456',
-      R2_SECRET_ACCESS_KEY: 'secret123456',
-      R2_BUCKET: 'zyxf',
-    });
-
-    assert.equal(target.method, 'PUT');
-    assert.equal(target.key, 'zyxf/高数/高数讲义 2026.pdf');
-    assert.equal(target.expiresSec, 900);
-
-    const parsed = new URL(target.url);
-    assert.equal(parsed.origin, 'https://acc123456.r2.cloudflarestorage.com');
-    assert.equal(parsed.pathname, '/zyxf/zyxf/%E9%AB%98%E6%95%B0/%E9%AB%98%E6%95%B0%E8%AE%B2%E4%B9%89%202026.pdf');
-    assert.equal(parsed.searchParams.get('X-Amz-Algorithm'), 'AWS4-HMAC-SHA256');
-    assert.equal(parsed.searchParams.get('X-Amz-SignedHeaders'), 'host');
-    assert.equal(parsed.searchParams.get('X-Amz-Expires'), '900');
-
-    const amzDate = parsed.searchParams.get('X-Amz-Date');
-    assert.match(amzDate, /^\d{8}T\d{6}Z$/);
-    const amzCred = parsed.searchParams.get('X-Amz-Credential');
-    assert.equal(amzCred, `key123456/${amzDate.slice(0, 8)}/auto/s3/aws4_request`);
-    assert.match(parsed.searchParams.get('X-Amz-Signature'), /^[0-9a-f]{64}$/);
-  });
-
-  test('buildUploadTarget throws 503 when R2 S3 credentials are missing', async () => {
-    await assert.rejects(
-      () =>
-        buildUploadTarget('zyxf/a.pdf', {
-          R2_PUBLIC_BASE: 'https://dl.zyxf.top',
-        }),
-      (err) => err.status === 503
-    );
-  });
-
-  test('POST /api/files/upload-url and POST /api/files handle admin upload flow', async () => {
+  test('PUT /api/files/upload streams directly to R2 binding with validation', async () => {
     const token = await signToken(
       { id: 1, username: 'admin', role: 'admin', epoch: 0 },
       mockEnv.JWT_SECRET
     );
+    const putCalls = [];
+    const deletedKeys = [];
     const uploadEnv = {
       ...mockEnv,
-      R2_ACCOUNT_ID: 'acc123',
-      R2_ACCESS_KEY_ID: 'key123',
-      R2_SECRET_ACCESS_KEY: 'sec123',
       R2_KEY_PREFIX: 'zyxf/',
+      BUCKET: {
+        ...mockEnv.BUCKET,
+        async put(key, body, options) {
+          putCalls.push({ key, body, options });
+          return { key, size: 12 };
+        },
+        async delete(key) {
+          deletedKeys.push(key);
+        },
+      },
       DB: {
         prepare(sql) {
           return {
@@ -435,60 +408,107 @@ describe('Cloudflare Worker API Integration Tests', () => {
     };
 
     const unauth = await app.request(
-      '/api/files/upload-url',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: 'test.pdf', folder_id: 1 }),
-      },
+      '/api/files/upload?filename=test.pdf&folder_id=1&size=4',
+      { method: 'PUT', body: new Uint8Array([1, 2, 3, 4]) },
       uploadEnv
     );
     assert.equal(unauth.status, 401);
 
     const badFolder = await app.request(
-      '/api/files/upload-url',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ filename: 'test.pdf', folder_id: 'abc' }),
-      },
+      '/api/files/upload?filename=test.pdf&folder_id=abc&size=4',
+      { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: new Uint8Array(4) },
       uploadEnv
     );
     assert.equal(badFolder.status, 400);
 
-    const urlRes = await app.request(
-      '/api/files/upload-url',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ filename: '新讲义.pdf', folder_id: 1 }),
-      },
+    const blocked = await app.request(
+      '/api/files/upload?filename=malware.exe&folder_id=1&size=4',
+      { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: new Uint8Array(4) },
       uploadEnv
     );
-    assert.equal(urlRes.status, 200);
-    const policy = await urlRes.json();
-    assert.equal(policy.method, 'PUT');
-    assert.equal(policy.key, 'zyxf/高数/新讲义.pdf');
-    const signedUrl = new URL(policy.url);
-    assert.match(signedUrl.searchParams.get('X-Amz-Date'), /^\d{8}T\d{6}Z$/);
+    assert.equal(blocked.status, 400);
 
-    const regRes = await app.request(
-      '/api/files',
+    const tooLarge = await app.request(
+      `/api/files/upload?filename=huge.pdf&folder_id=1&size=${101 * 1024 * 1024}`,
+      { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: new Uint8Array(0) },
+      uploadEnv
+    );
+    assert.equal(tooLarge.status, 413);
+    assert.equal(putCalls.length, 0);
+
+    const okRes = await app.request(
+      '/api/files/upload?filename=%E6%96%B0%E8%AE%B2%E4%B9%89.pdf&folder_id=1&size=12',
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          name: '新讲义.pdf',
-          oss_key: policy.key,
-          size: 1024,
-          folder_id: 1,
-        }),
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/octet-stream',
+        },
+        body: new Uint8Array(12),
       },
       uploadEnv
     );
-    assert.equal(regRes.status, 201);
-    const created = await regRes.json();
+    assert.equal(okRes.status, 201);
+    const created = await okRes.json();
     assert.equal(created.id, 42);
     assert.equal(created.oss_key, 'zyxf/高数/新讲义.pdf');
+    assert.equal(created.size, 12);
+    assert.equal(putCalls.length, 1);
+    assert.equal(putCalls[0].key, 'zyxf/高数/新讲义.pdf');
+    assert.equal(putCalls[0].options?.httpMetadata?.contentType, 'application/pdf');
+    assert.equal(deletedKeys.length, 0);
+  });
+
+  test('PUT /api/files/upload deletes R2 object if D1 insert fails', async () => {
+    const token = await signToken(
+      { id: 1, username: 'admin', role: 'admin', epoch: 0 },
+      mockEnv.JWT_SECRET
+    );
+    const deletedKeys = [];
+    const failEnv = {
+      ...mockEnv,
+      R2_KEY_PREFIX: 'zyxf/',
+      BUCKET: {
+        ...mockEnv.BUCKET,
+        async put(key) {
+          return { key, size: 5 };
+        },
+        async delete(key) {
+          deletedKeys.push(key);
+        },
+      },
+      DB: {
+        prepare(sql) {
+          return {
+            bind() {
+              return this;
+            },
+            async first() {
+              if (sql.includes('FROM users')) {
+                return { id: 1, username: 'admin', role: 'admin', token_epoch: 0 };
+              }
+              if (sql.includes('FROM folders')) {
+                return { id: 1, name: '高数', parent_id: null };
+              }
+              return null;
+            },
+            async run() {
+              if (sql.includes('INSERT INTO files')) {
+                throw new Error('D1 write error');
+              }
+              return { meta: { changes: 1, last_row_id: 1 } };
+            },
+          };
+        },
+      },
+    };
+
+    const res = await app.request(
+      '/api/files/upload?filename=rollback.pdf&folder_id=1&size=5',
+      { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: new Uint8Array(5) },
+      failEnv
+    );
+    assert.equal(res.status, 500);
+    assert.deepEqual(deletedKeys, ['zyxf/高数/rollback.pdf']);
   });
 });

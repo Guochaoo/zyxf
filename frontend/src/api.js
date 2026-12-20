@@ -207,35 +207,20 @@ export async function search(q, { signal } = {}) {
   return data;
 }
 
-// Direct-to-R2 upload using a presigned PUT URL returned by the Worker.
+// Upload file directly through Worker native R2 binding (single PUT, max 100 MB).
 export async function uploadFile({ file, folderId, onProgress }) {
-  const { data: policy } = await api.post('/files/upload-url', {
-    filename: file.name,
-    folder_id: folderId || null,
-  });
-
   const reportProgress = (e) => {
     if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
   };
 
-  // R2：签名只覆盖 host，Content-Type 不参与签名，可以按文件真实类型发。
-  await axios.put(policy.url, file, {
-    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+  const { data } = await api.put('/files/upload', file, {
+    params: {
+      filename: file.name,
+      folder_id: folderId || null,
+      size: file.size,
+    },
+    headers: { 'Content-Type': 'application/octet-stream' },
     onUploadProgress: reportProgress,
   });
-
-  try {
-    const { data } = await api.post('/files', {
-      name: file.name,
-      oss_key: policy.key,
-      size: file.size,
-      folder_id: folderId || null,
-      // 不上报 mime_type：服务端按扩展名派生为权威值（BUG-26）。
-    });
-    return data;
-  } catch (e) {
-    // Attempt to clean up the orphaned R2 object so it doesn't waste storage.
-    api.post('/files/cleanup-upload', { oss_key: policy.key }).catch(() => {});
-    throw e;
-  }
+  return data;
 }

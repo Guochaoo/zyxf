@@ -7,7 +7,7 @@
 
 ## 功能特性
 
-- **资料管理**：文件夹任意嵌套；按名称、大小、时间排序，升降序可切换；拖拽 / 点击上传（前端 S3 Presigned PUT 直传 R2）；后端返回面包屑数据（前端当前未在 UI 展示）
+- **资料管理**：文件夹任意嵌套；按名称、大小、时间排序，升降序可切换；拖拽 / 点击上传（经 Worker 原生 R2 绑定流式上传，单文件 ≤ 100 MB，零 S3 密钥）；后端返回面包屑数据（前端当前未在 UI 展示）
 - **智能搜索**：名称子串、汉字缩写（搜「高数」命中「高等数学」）、拼音全拼与首字母（`gaoshu` / `gdsx`）、所在文件夹路径命中；名称命中排在路径命中之前，结果标注所属文件夹
 - **AI 搜索**：搜索候选框顶部提供「AI 搜索更多结果」入口，点击即用当前关键词触发一次 AI 检索——LLM 按需调用资料库工具检索，命中的资料以可点击条目列在卡片里（跳转 / 预览），**不展示 LLM 正文**。直接使用 **Cloudflare Workers AI**（`@cf/zai-org/glm-4.7-flash`），免 Key 开箱即用
 - **全格式在线查看**：PDF 在浮层内用浏览器自带阅读器打开；代码 / 纯文本 / Markdown（30+ 种格式）按纯文本解码渲染（兼容 UTF-8 / GB18030）；图片（PNG、JPG、WebP、GIF、SVG 等）支持缩放、旋转、拖拽平移；音视频（MP4、WebM、MP3、WAV、OGG 等）支持 `Range` 分片流式播放；Office 文档（Word / PPT / Excel）通过微软官方 Office Web Viewer 免下载预览；压缩包及可执行文件提示安全下载
@@ -24,7 +24,7 @@
 | 构建 / 测试 | Vite 8 · Vitest 5 + Testing Library | 前端测试跑 jsdom；Worker 测试使用 Node 内置 `node:test` |
 | 样式 | TailwindCSS 4 | 设计 token 与断点覆写见 `tailwind.config.js` / [docs/DESIGN.md](docs/DESIGN.md) |
 | 动效 / 可视化 | framer-motion · GSAP · three.js · d3-force · lucide-react · react-icons | three.js 渲染登录页 WebGL 背景；d3-force 驱动知识图谱；图标用 lucide-react 与 react-icons |
-| 边缘后端 | Cloudflare Workers · Hono · D1 · R2 · Workers AI | `worker/` 承担 API、Static Assets SPA 兜底、Edge Cache、Cron 日志清理与 R2 预签名 |
+| 边缘后端 | Cloudflare Workers · Hono · D1 · R2 · Workers AI | `worker/` 承担 API、Static Assets SPA 兜底、Edge Cache、Cron 日志清理与 R2 原生绑定流式读写 |
 | 安全与搜索 | WebCrypto JWT · scrypt / bcryptjs · pinyin-pro | 原生 WebCrypto JWT（兼容历史 bcrypt 密码与 `epoch` 声明）；拼音全拼 / 首字母 / 汉字缩写匹配 |
 | 部署与 CI | Cloudflare Workers Builds · GitHub Actions | 推代码触发 GitHub Actions 测试与 `npm audit`；合入 `main` 后由 Workers Builds 自动构建并发布 |
 
@@ -56,9 +56,7 @@ npm run dev
 
 | Secret / 变量 | 位置 | 说明 |
 |---|---|---|
-| `JWT_SECRET` | Secret（必填） | ≥ 32 位随机串，用于签发/校验 HMAC-SHA256 JWT |
-| `ADMIN_USER` / `ADMIN_PASSWORD` | Secret（必填） | 管理员账号凭证（密码走 `scrypt`/兼容历史 `bcrypt`） |
-| `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | Secret（上传必填） | R2 S3 API 凭证，用于签发浏览器直传预签名 `PUT` URL |
+| `JWT_SECRET` | Secret（必填） | ≥ 32 位随机串，用于签发/校验 HMAC-SHA256 JWT 及 OAuth State Cookie |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Secret（GitHub 登录） | GitHub OAuth App 凭据（未配置时自动隐藏前端 GitHub 登录按钮） |
 | `GITHUB_ORG` / `GITHUB_ADMIN_TEAM` / `OAUTH_PUBLIC_ORIGIN` | `wrangler.toml` `[vars]` | 组织与管理员团队校验配置（默认 `xjtu-zyxf` / `web-admin`）及 OAuth 回调基址（`https://zyxf.top`） |
 | `R2_PUBLIC_BASE` / `R2_KEY_PREFIX` | `wrangler.toml` `[vars]` | 下载自定义域（`https://dl.zyxf.top`）与对象键前缀（`zyxf/`） |
