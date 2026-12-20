@@ -1068,3 +1068,50 @@ input[type='password']::-ms-clear {
     padding: 0 16px;
   }
 }
+
+/* ---- 左侧文件树（借鉴 BoardUI TreeView：连接主干 + 弧形分支 + 柔雾展开）---- */
+@keyframes rb-tree-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+.rb-tree-branch {
+  animation: rb-tree-enter 240ms var(--ease-out) both;
+}
+.rb-tree-guides {
+  color: var(--line-strong);
+}
+.rb-tree-row {
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
+}
+.rb-tree-row:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.rb-tree-row[data-active='true'] {
+  background: var(--inset);
+  color: var(--ink);
+  font-weight: 500;
+}
+.rb-tree-row:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px inset var(--focus-ring);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-tree-branch {
+    animation: none;
+  }
+  .rb-tree-row {
+    transition: none;
+  }
+}

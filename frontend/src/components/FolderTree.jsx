@@ -1,21 +1,22 @@
+// 左侧目录树（借鉴 BoardUI TreeView：连接主干 + 弧形 SVG 分支 + 柔雾展开动画）：
+// - 文件夹图标保留用户偏好的 BsFolder / BsFolder2Open，文件图标走 FileIcon（BsFiletype*）；
+// - 展开箭头独立于跳转链接，键盘 Enter/Space 均可切换；
+// - 祖先链随当前路由自动展开，并监听全局 folders-changed 自动刷新。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Folder } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { BsFolder, BsFolder2Open } from 'react-icons/bs';
 import FileIcon from './FileIcon.jsx';
-import GlideList from './GlideList.jsx';
 import { FolderTreeSkeleton } from './Skeleton.jsx';
 import { useFolderTree } from '../hooks/useFolderTree.js';
 import { openFilePreview } from '../ui.js';
 import { SCROLL_HIDE_DELAY_MS } from '../constants/interaction.js';
 
-/**
- * Sidebar folder tree, Vercel-docs style:
- * - recursive expand/collapse, chevron toggles a subtree without navigating
- * - clicking a folder name navigates into it; the current folder is highlighted
- * - the ancestor chain of the current folder auto-expands
- * - listens for the global 'folders-changed' event to refresh after admin ops
- */
+const INDENT_BASE = 8;
+const INDENT_STEP = 18;
+const axisX = (depth) => `${INDENT_BASE + 10 + depth * INDENT_STEP}px`;
+
 export default function FolderTree({ currentId = 0, className = '' }) {
   const { t } = useTranslation();
   const { tree, rootFiles, loading } = useFolderTree();
@@ -24,7 +25,6 @@ export default function FolderTree({ currentId = 0, className = '' }) {
   const currentRef = useRef(currentId);
   currentRef.current = currentId;
 
-  // Collapse everything when switching folders unless it's on the active path.
   const toggle = useCallback((id) => {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -48,27 +48,28 @@ export default function FolderTree({ currentId = 0, className = '' }) {
     };
     walk(tree);
     return ids;
-  }, [tree, location.pathname]);
+  }, [tree, location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setExpanded((prev) => {
       const next = new Set(prev);
-      // #62：根节点（id 0）不在 activePath 里（那里只遍历 tree），必须无条件展开，否则深链/刷新 /folder/:id 时整棵树只剩「首页」一行。
+      // #62：根节点（id 0）不在 activePath 里（那里只遍历 tree），必须无条件展开。
       next.add(0);
       for (const id of activePath) next.add(id);
       return next;
     });
   }, [activePath]);
 
-  // 滚动时显示滑块，停止 700ms 后渐隐（配合 .rb-side-scroll 的 CSS 过渡）。
-  // 直接操作 class 避免 setState 在滚动事件里触发重渲染。
   const scrollHideTimer = useRef(null);
   useEffect(() => () => clearTimeout(scrollHideTimer.current), []);
   const handleTreeScroll = (e) => {
     const el = e.currentTarget;
     el.classList.add('is-scrolling');
     clearTimeout(scrollHideTimer.current);
-    scrollHideTimer.current = setTimeout(() => el.classList.remove('is-scrolling'), SCROLL_HIDE_DELAY_MS);
+    scrollHideTimer.current = setTimeout(
+      () => el.classList.remove('is-scrolling'),
+      SCROLL_HIDE_DELAY_MS
+    );
   };
 
   if (loading && !tree) return <FolderTreeSkeleton />;
@@ -81,47 +82,114 @@ export default function FolderTree({ currentId = 0, className = '' }) {
       <div className="px-2 pb-2 text-meta font-medium text-ink-3">{t('tree.title')}</div>
       <nav
         aria-label={t('tree.title')}
-        className="rb-side-scroll -mx-1 min-h-0 flex-1 overflow-y-auto px-1"
+        className="rb-side-scroll -mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-2"
         onScroll={handleTreeScroll}
       >
-        <GlideList className="-mx-1 px-1">
+        <div role="tree" aria-label={t('tree.title')} className="flex min-w-0 flex-col">
           <TreeNode
             node={{ id: 0, name: t('tree.home'), children: tree || [], files: rootFiles }}
             depth={0}
             currentId={rootId}
             expanded={expanded}
             onToggle={toggle}
+            continuingLevels={[]}
+            hasNext={false}
           />
-        </GlideList>
+        </div>
       </nav>
     </aside>
   );
 }
 
-function TreeNode({ node, depth, currentId, expanded, onToggle }) {
+/** 连接主干 + 弧形分支 SVG（借鉴 BoardUI TreeGuides）。 */
+function TreeGuides({ depth, continuingLevels, hasNext, expanded, branchWidth }) {
+  return (
+    <span aria-hidden className="rb-tree-guides pointer-events-none absolute inset-0">
+      {continuingLevels.map((lvl) => (
+        <span
+          key={lvl}
+          className="absolute -inset-y-px w-px bg-current"
+          style={{ left: axisX(lvl) }}
+        />
+      ))}
+      {depth > 0 && (
+        <span
+          className="absolute -inset-y-px"
+          style={{ left: axisX(depth - 1), width: branchWidth }}
+        >
+          <span
+            className="absolute left-0 top-0 w-px bg-current"
+            style={{ bottom: 'calc(50% + 5px)' }}
+          />
+          <svg
+            width={branchWidth}
+            height="7"
+            viewBox={`0 0 ${branchWidth} 7`}
+            fill="none"
+            className="absolute left-0"
+            style={{ top: 'calc(50% - 5px)' }}
+          >
+            <path
+              d={`M0.5 0 Q0.5 6 6.5 6 H${branchWidth - 0.5}`}
+              stroke="currentColor"
+              strokeWidth="1"
+            />
+          </svg>
+          {hasNext && (
+            <span
+              className="absolute left-0 bottom-0 w-px bg-current"
+              style={{ top: 'calc(50% - 5px)' }}
+            />
+          )}
+        </span>
+      )}
+      {expanded && (
+        <span
+          className="absolute -bottom-px w-px bg-current"
+          style={{ left: axisX(depth), top: 'calc(50% + 8px)' }}
+        />
+      )}
+    </span>
+  );
+}
+
+function TreeNode({ node, depth, currentId, expanded, onToggle, continuingLevels, hasNext }) {
   const { t } = useTranslation();
   const isCurrent = node.id === currentId;
-  const hasChildren = node.children && node.children.length > 0;
-  const hasFiles = node.files && node.files.length > 0;
+  const children = node.children || [];
+  const files = node.files || [];
+  const hasChildren = children.length > 0;
+  const hasFiles = files.length > 0;
   const expandable = hasChildren || hasFiles;
   const open = expanded.has(node.id);
+  const FolderIcon = open && expandable ? BsFolder2Open : BsFolder;
+
+  const nextContinuing = depth > 0 && hasNext ? [...continuingLevels, depth - 1] : continuingLevels;
+  const totalItems = children.length + files.length;
 
   const row = (
     <span
-      data-glide-row
-      className={`flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-body leading-none transition-[color,transform] duration-150 active:scale-[0.98] ${
-        isCurrent
-          ? 'bg-inset font-medium text-ink'
-          : 'text-ink-2 hover:text-ink'
-      }`}
-      style={{ paddingLeft: `${8 + depth * 16}px` }}
+      data-active={isCurrent ? 'true' : undefined}
+      className="rb-tree-row relative flex h-8 min-w-0 w-full items-center gap-1.5 rounded-sm pr-2 text-body leading-none text-ink-2"
+      style={{ paddingLeft: `${INDENT_BASE + depth * INDENT_STEP}px` }}
     >
+      <TreeGuides
+        depth={depth}
+        continuingLevels={continuingLevels}
+        hasNext={hasNext}
+        expanded={expandable && open}
+        branchWidth={expandable ? 10 : 14}
+      />
       {expandable ? (
         <span
           role="button"
           tabIndex={0}
           aria-expanded={open}
-          aria-label={open ? t('tree.collapseAria', { name: node.name }) : t('tree.expandAria', { name: node.name })}
+          aria-label={
+            open
+              ? t('tree.collapseAria', { name: node.name })
+              : t('tree.expandAria', { name: node.name })
+          }
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -134,32 +202,37 @@ function TreeNode({ node, depth, currentId, expanded, onToggle }) {
               onToggle(node.id);
             }
           }}
-          className="-ml-1 flex h-6 w-5 shrink-0 items-center justify-center text-ink-3"
+          className="relative z-raised flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-xs text-ink-3 transition-colors hover:text-ink"
         >
           <ChevronRight
-            className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? 'rotate-90' : ''}`}
+            className={`h-3.5 w-3.5 transition-transform duration-150 ${open ? 'rotate-90' : ''}`}
+            strokeWidth={1.75}
+            aria-hidden
           />
         </span>
       ) : (
-        <span className="w-5 shrink-0" />
+        <span aria-hidden className={`h-5 shrink-0 ${depth > 0 ? 'w-2' : 'w-5'}`} />
       )}
-      <Folder className="h-4 w-4 shrink-0 text-ink-3" strokeWidth={1.75} />
+      <FolderIcon
+        aria-hidden
+        className={`h-4 w-4 shrink-0 ${isCurrent ? 'text-ink' : 'text-ink-3'}`}
+      />
       <span className="min-w-0 flex-1 truncate">{node.name}</span>
     </span>
   );
 
   return (
-    <div>
+    <div role="treeitem" aria-expanded={expandable ? open : undefined} aria-selected={isCurrent}>
       {isCurrent ? (
         <div aria-current="page">{row}</div>
       ) : (
-        <Link className="block" to={node.id === 0 ? '/' : `/folder/${node.id}`}>
+        <Link className="block rounded-sm focus-visible:outline-hidden" to={node.id === 0 ? '/' : `/folder/${node.id}`}>
           {row}
         </Link>
       )}
       {expandable && open && (
-        <div>
-          {node.children.map((c) => (
+        <div role="group" className="rb-tree-branch">
+          {children.map((c, idx) => (
             <TreeNode
               key={c.id}
               node={c}
@@ -167,10 +240,18 @@ function TreeNode({ node, depth, currentId, expanded, onToggle }) {
               currentId={currentId}
               expanded={expanded}
               onToggle={onToggle}
+              continuingLevels={nextContinuing}
+              hasNext={idx < totalItems - 1}
             />
           ))}
-          {(node.files || []).map((f) => (
-            <FileRow key={`f-${f.id}`} file={f} depth={depth + 1} />
+          {files.map((f, idx) => (
+            <FileRow
+              key={`f-${f.id}`}
+              file={f}
+              depth={depth + 1}
+              continuingLevels={nextContinuing}
+              hasNext={children.length + idx < totalItems - 1}
+            />
           ))}
         </div>
       )}
@@ -178,22 +259,29 @@ function TreeNode({ node, depth, currentId, expanded, onToggle }) {
   );
 }
 
-// File leaf — clicking navigates to its folder and opens the preview.
-function FileRow({ file, depth }) {
+function FileRow({ file, depth, continuingLevels, hasNext }) {
   const navigate = useNavigate();
 
   return (
     <button
       type="button"
+      role="treeitem"
+      aria-selected={false}
       onClick={() => openFilePreview(file, navigate)}
       className="block w-full text-left"
     >
       <span
-        data-glide-row
-        className="flex h-8 w-full items-center gap-1.5 rounded-md px-2 text-body leading-none text-ink-2 transition-[color,transform] duration-150 active:scale-[0.98] hover:text-ink"
-        style={{ paddingLeft: `${8 + depth * 16}px` }}
+        className="rb-tree-row relative flex h-8 min-w-0 w-full items-center gap-1.5 rounded-sm pr-2 text-body leading-none text-ink-2"
+        style={{ paddingLeft: `${INDENT_BASE + depth * INDENT_STEP}px` }}
       >
-        <span className="w-5 shrink-0" />
+        <TreeGuides
+          depth={depth}
+          continuingLevels={continuingLevels}
+          hasNext={hasNext}
+          expanded={false}
+          branchWidth={14}
+        />
+        <span aria-hidden className={`h-5 shrink-0 ${depth > 0 ? 'w-2' : 'w-5'}`} />
         <FileIcon type="file" ext={file.ext} className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{file.name}</span>
       </span>
