@@ -57,6 +57,19 @@ describe('AuthPage', () => {
     expect(link).toHaveAttribute('href', '/api/auth/oauth/github/start');
   });
 
+  test('shows disabled QQ button when qq provider is not enabled yet', async () => {
+    renderPage(['/login']);
+    const btn = await screen.findByRole('button', { name: '使用 QQ 登录（暂未开放）' });
+    expect(btn).toBeDisabled();
+  });
+
+  test('shows active QQ login link when qq provider is enabled', async () => {
+    getAuthProviders.mockResolvedValue(['qq']);
+    renderPage(['/login']);
+    const link = await screen.findByRole('link', { name: '使用 QQ 登录' });
+    expect(link).toHaveAttribute('href', '/api/auth/oauth/qq/start');
+  });
+
   test('shows mapped error toast from oauth_error query parameter', async () => {
     renderPage(['/login?oauth_error=oauth_denied']);
     expect(await screen.findByText('已取消授权登录')).toBeInTheDocument();

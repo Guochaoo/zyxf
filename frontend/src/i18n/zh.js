@@ -107,6 +107,9 @@ const zh = {
     loginLoading: '登录中…',
     orContinueWith: '或使用以下方式登录',
     githubLogin: '使用 GitHub 登录',
+    qqLogin: '使用 QQ 登录',
+    qqLoginSoon: '使用 QQ 登录（暂未开放）',
+    qqComingSoon: 'QQ 登录暂未开放，需完成域名备案与 QQ 互联审核后启用',
     oauthCompleting: '正在完成登录…',
     oauthErrors: {
       oauth_denied: '已取消授权登录',
