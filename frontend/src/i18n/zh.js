@@ -83,6 +83,7 @@ const zh = {
     newFolderName: '新建文件夹',
     download: '下载',
     openFolder: '打开文件夹',
+    breadcrumbAria: '当前位置',
     deleteError: '删除失败',
     createError: '新建失败',
     syncError: '同步失败',

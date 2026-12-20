@@ -77,6 +77,7 @@ const en = {
     newFolderName: 'New folder',
     download: 'Download',
     openFolder: 'Open folder',
+    breadcrumbAria: 'Breadcrumb',
     deleteError: 'Delete failed',
     renameError: 'Rename failed',
     createError: 'Create failed',

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, CloudUpload, FolderPlus, RotateCw } from 'lucide-react';
+import { ArrowLeft, CloudUpload, FolderPlus, Home, RotateCw } from 'lucide-react';
 import {
   createFolder,
   deleteFile,
@@ -21,6 +21,7 @@ import Toast from '../components/Toast.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import NamePromptDialog from '../components/NamePromptDialog.jsx';
 import SearchBar from '../components/SearchBar.jsx';
+import { Breadcrumb, BreadcrumbItem } from '../components/Breadcrumb.jsx';
 import { downloadAndAlert, errMsg, notifyFoldersChanged } from '../utils.js';
 import { useFolderContents } from './Browse/useFolderContents.js';
 import { useItemDragDrop } from './Browse/useItemDragDrop.js';
@@ -184,6 +185,8 @@ export default function BrowsePage() {
     }
   };
 
+  const trail = data?.breadcrumbs ?? data?.breadcrumb ?? [];
+
   return (
     <div className="space-y-4">
       {/* 工具栏这一行在侧栏收起时要让开左上角的「展开侧边栏」浮动按钮（x=2~30）。
@@ -262,8 +265,26 @@ export default function BrowsePage() {
         />
       )}
 
-      {/* Body: file list spans the full main column width (two-column layout). */}
-      <div className="bg-surface rounded-panel overflow-hidden">
+      {/* Body: breadcrumb trail + full-width file list (two-column layout). */}
+      <div className="space-y-2.5">
+        <Breadcrumb ariaLabel={t('browse.breadcrumbAria')}>
+          <BreadcrumbItem icon={Home} to={folderId === 0 ? undefined : '/'} current={folderId === 0}>
+            {t('tree.home')}
+          </BreadcrumbItem>
+          {trail.map((seg, idx) => {
+            const isLast = idx === trail.length - 1;
+            return (
+              <BreadcrumbItem
+                key={seg.id}
+                to={isLast ? undefined : `/folder/${seg.id}`}
+                current={isLast}
+              >
+                {seg.name}
+              </BreadcrumbItem>
+            );
+          })}
+        </Breadcrumb>
+        <div className="bg-surface rounded-panel overflow-hidden">
         {err ? (
           <div className="py-16 text-center text-red">{err}</div>
         ) : (
@@ -290,6 +311,7 @@ export default function BrowsePage() {
             onRowDrop={onRowDrop}
           />
         )}
+        </div>
       </div>
 
       {/* 页脚法务条：仅首页显示，文件夹页不展示。ICP 备案号跳工信部备案系统。
