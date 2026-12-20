@@ -14,6 +14,14 @@ pattern = "zyxf.top"
 custom_domain = true
 previews_enabled = false
 
+# 独立预览父域（enabled = false 表示仅启用子域预览 *.preview.zyxf.top，不占 *.zyxf.top）
+# dev 分支自动映射为 https://dev.preview.zyxf.top，不干扰 dl.zyxf.top / bbs.zyxf.top。
+[[routes]]
+pattern = "preview.zyxf.top"
+custom_domain = true
+enabled = false
+previews_enabled = true
+
 # Workers Static Assets 前端一体化托管
 [assets]
 directory = "../frontend/dist"
@@ -62,7 +70,7 @@ R2_PUBLIC_BASE = "https://dl.zyxf.top"
 R2_KEY_PREFIX = "zyxf/"
 GITHUB_ORG = "xjtu-zyxf"
 GITHUB_ADMIN_TEAM = "web-admin"
-OAUTH_PUBLIC_ORIGIN = "https://dev.zyxf.top"
+OAUTH_PUBLIC_ORIGIN = "https://dev.preview.zyxf.top"
 
 [[previews.d1_databases]]
 binding = "DB"
