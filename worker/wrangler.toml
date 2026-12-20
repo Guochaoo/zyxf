@@ -3,7 +3,7 @@ name = "zyxf"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
-preview_urls = true
+preview_urls = false
 
 # 生产域名绑定（Workers Custom Domains；previews_enabled 让非生产分支自动获得 https://<branch>.zyxf.top，如 dev.zyxf.top）
 # 注：需合入 main 发布一次生产后，自定义域预览路由才会正式生效。
