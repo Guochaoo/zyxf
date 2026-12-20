@@ -10,9 +10,10 @@ import {
   putStorageObject,
 } from '../storage.js';
 import { invalidateLibraryCaches } from '../cache.js';
+import { MAX_UPLOAD_BYTES } from '../constants.js';
+import { logWarn } from '../logger.js';
 
 const app = new Hono();
-const MAX_UPLOAD_BYTES = 100 * 1024 * 1024; // Cloudflare Free/Pro 单次请求体上限 100 MB
 
 const MIME_MAP = {
   pdf: 'application/pdf',
@@ -54,6 +55,7 @@ function getContentType(ext) {
 
 // 辅助：获取对象存储 Key
 async function calculateObjectKey(d1, folderId, filename, prefix = 'zyxf/') {
+  // eslint-disable-next-line no-control-regex
   const cleanSeg = (s) => String(s || '').normalize('NFC').replace(/[\\/\u0000-\u001f\u007f]/g, '-').trim().replace(/^\.+$/, '_');
   const cleanPrefix = (prefix || '').replace(/^\/+|\/+$/g, '');
   const parts = cleanPrefix ? [cleanPrefix] : [];
@@ -92,7 +94,7 @@ app.put('/upload', requireAdmin, async (c) => {
   const folderId = parseOptionalFolderId(c.req.query('folder_id'));
 
   if (!filename) return c.json({ error: '文件名不能为空' }, 400);
-  if (/[\/\\]/.test(filename)) return c.json({ error: '文件名不能包含路径分隔符' }, 400);
+  if (/[/\\]/.test(filename)) return c.json({ error: '文件名不能包含路径分隔符' }, 400);
   if (Number.isNaN(folderId)) return c.json({ error: '无效的文件夹 ID' }, 400);
 
   const extMatch = filename.match(/\.([a-zA-Z0-9]+)$/);
@@ -158,7 +160,9 @@ app.put('/upload', requireAdmin, async (c) => {
     newId = res.lastInsertRowid;
     await dbRun(c.env.DB, 'UPDATE files SET sort_order = ? WHERE id = ?', newId, newId);
   } catch (err) {
-    await deleteStorageObject(key, c.env).catch(() => {});
+    await deleteStorageObject(key, c.env).catch((delErr) => {
+      logWarn('r2.rollback_delete_failed', c, delErr, { key });
+    });
     throw err;
   }
 
@@ -190,7 +194,7 @@ app.get('/:id/url', async (c) => {
 
   const isDownload = c.req.query('download') === '1';
   const publicBase = getPublicBase(c.env);
-  let fullUrl = '';
+  let fullUrl;
 
   // 配置了 R2 自定义域（如 https://dl.zyxf.top）时优先边缘直出以节省 Worker CPU 与子请求；
   // 未配置公共下载域时回落到同源 /api/files/:id/raw 流式直出。
@@ -228,7 +232,7 @@ app.get('/:id/url', async (c) => {
 });
 
 // 3.1 获取文件原生流（支持 R2 内网直出与 Range 分片预览）
-const handleRawOptions = (c) => {
+const handleRawOptions = () => {
   return new Response(null, {
     status: 204,
     headers: {
@@ -319,7 +323,7 @@ app.patch('/:id', requireAdmin, async (c) => {
     : file.folder_id;
 
   if (!newName) return c.json({ error: '文件名不能为空' }, 400);
-  if (/[\/\\]/.test(newName)) return c.json({ error: '文件名不能包含路径分隔符' }, 400);
+  if (/[/\\]/.test(newName)) return c.json({ error: '文件名不能包含路径分隔符' }, 400);
 
   if (newFolderId !== null) {
     const targetFolder = await dbGet(c.env.DB, 'SELECT id FROM folders WHERE id = ?', newFolderId);
@@ -372,7 +376,9 @@ app.delete('/:id', requireAdmin, async (c) => {
   if (!file) return c.json({ error: '文件不存在' }, 404);
 
   // 从存储中删除
-  await deleteStorageObject(file.oss_key, c.env).catch(() => {});
+  await deleteStorageObject(file.oss_key, c.env).catch((delErr) => {
+    logWarn('r2.delete_failed', c, delErr, { key: file.oss_key });
+  });
   // 从数据库中删除
   await dbRun(c.env.DB, 'DELETE FROM files WHERE id = ?', id);
   await invalidateLibraryCaches(c);

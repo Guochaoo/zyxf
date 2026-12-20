@@ -772,7 +772,9 @@ paths:
   /api/sync:
     post:
       tags: [sync]
-      summary: 从 R2 存储桶同步目录与文件到 D1
+      summary: 从 R2 存储桶同步目录与文件到 D1（需管理员权限）
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: 同步统计结果
@@ -784,11 +786,18 @@ paths:
                   scanned:
                     type: integer
                   added:
-                    type: integer
+                    type: object
+                    properties:
+                      folders:
+                        type: integer
+                      files:
+                        type: integer
                   removed:
                     type: object
                     properties:
                       files:
+                        type: integer
+                      folders:
                         type: integer
                       folder_paths:
                         type: array
@@ -796,6 +805,10 @@ paths:
                           type: string
                   repaired_files:
                     type: integer
+        '401':
+          description: 未登录
+        '403':
+          description: 非管理员无权限
 
 components:
   securitySchemes:

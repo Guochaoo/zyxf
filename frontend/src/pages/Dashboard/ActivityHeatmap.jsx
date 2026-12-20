@@ -2,20 +2,18 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDown } from 'lucide-react';
 import { ChartTooltip, IconBadge } from '../../components/InsightCards.jsx';
+import { DAY_MS } from '@worker/constants.js';
 
 // GitHub 式年度下载热力图（IMPROVE-01：从 DashboardPage 抽出）。自包含，只依赖传入的 rows。
 // IMPROVE-52：网格抽成 memo 子组件并改用事件委托——hover 状态原先让 ~365 个单元格
 // 整体重渲染，现在只有 tooltip 一小块 React 树随 hover 变化。
 
-const DAY_MS = 86400000;
-const ACCENT = '#3d9aff';
-
 /* accent ramp over the field token; level 0 is an empty day */
 const HEAT_LEVELS = [
   'var(--field)',
-  'rgba(61, 154, 255, 0.35)',
-  'rgba(61, 154, 255, 0.55)',
-  'rgba(61, 154, 255, 0.78)',
+  'color-mix(in srgb, var(--accent) 35%, transparent)',
+  'color-mix(in srgb, var(--accent) 55%, transparent)',
+  'color-mix(in srgb, var(--accent) 78%, transparent)',
   'var(--accent)',
 ];
 
@@ -69,7 +67,7 @@ const HeatGrid = memo(function HeatGrid({ visWeeks, months, max, cell, weekdays,
           <span
             key={w}
             style={{ width: cell }}
-            className="whitespace-nowrap text-[10px] leading-none text-ink-3"
+            className="whitespace-nowrap text-micro leading-none text-ink-3"
           >
             {m != null ? monthNames[m] : ''}
           </span>
@@ -83,7 +81,7 @@ const HeatGrid = memo(function HeatGrid({ visWeeks, months, max, cell, weekdays,
             <span
               key={i}
               style={{ height: cell, lineHeight: `${cell}px` }}
-              className="text-[10px] text-ink-3"
+              className="text-micro text-ink-3"
             >
               {i % 2 === 0 ? name : ''}
             </span>
@@ -243,13 +241,13 @@ export default function ActivityHeatmap({ rows }) {
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-control bg-surface">
       <div className="flex items-center justify-between gap-3 px-3 pb-1.5 pt-3">
-        <span className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-ink">
+        <span className="flex min-w-0 items-center gap-1.5 text-meta font-medium text-ink">
           <IconBadge className="bg-accent">
             <ArrowDown className="size-2" strokeWidth={3} />
           </IconBadge>
           {t('dashboard.downloadHeatmap')}
         </span>
-        <span className="flex shrink-0 items-center gap-1 text-[10px] text-ink-3">
+        <span className="flex shrink-0 items-center gap-1 text-micro text-ink-3">
           {t('dashboard.heatmapLegendLow')}
           {HEAT_LEVELS.map((c) => (
             <span key={c} className="size-[9px] rounded-[2px]" style={{ background: c }} />
@@ -287,7 +285,7 @@ export default function ActivityHeatmap({ rows }) {
                 <ChartTooltip
                   time={fmtFullDate(hover.cell.ts)}
                   rows={[
-                    { label: t('dashboard.download'), value: String(hover.cell.downloads), color: ACCENT },
+                    { label: t('dashboard.download'), value: String(hover.cell.downloads), color: 'var(--accent)' },
                   ]}
                 />
               </div>
@@ -295,7 +293,7 @@ export default function ActivityHeatmap({ rows }) {
           </div>
         </div>
       ) : (
-        <div className="py-16 text-center text-[12px] text-ink-3">
+        <div className="py-16 text-center text-meta text-ink-3">
           {rows ? t('dashboard.noData') : t('common.loading')}
         </div>
       )}

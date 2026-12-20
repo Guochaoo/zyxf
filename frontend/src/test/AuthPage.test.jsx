@@ -47,11 +47,14 @@ describe('AuthPage', () => {
     expect(screen.getByRole('button', { name: '登录' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '注册账号' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('邮箱验证码')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: '使用 GitHub 登录' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '使用 GitHub 登录' })).toHaveAttribute(
+      'href',
+      '/api/auth/oauth/github/start'
+    );
   });
 
-  test('shows GitHub login link when github provider is enabled', async () => {
-    getAuthProviders.mockResolvedValue(['github']);
+  test('always shows GitHub login link even when providers request fails', async () => {
+    getAuthProviders.mockRejectedValue(new Error('network error'));
     renderPage(['/login']);
     const link = await screen.findByRole('link', { name: '使用 GitHub 登录' });
     expect(link).toHaveAttribute('href', '/api/auth/oauth/github/start');

@@ -7,6 +7,7 @@ import { folderTarget } from '../ui.js';
 import { useResource } from '../data/resource.js';
 import FileIcon from '../components/FileIcon.jsx';
 import PageTitle from '../components/PageTitle.jsx';
+import { DashboardSkeleton } from '../components/Skeleton.jsx';
 import { AnomalyCard, AllocationCard, densifyBySpline } from '../components/InsightCards.jsx';
 import { ArrowDown, ArrowUp, BarChart3 } from 'lucide-react';
 // 页面级子模块（IMPROVE-01）：无状态展示已迁出，页面只保留数据编排。
@@ -34,8 +35,8 @@ const PALETTE = [
   { cls: 'bg-accent', tone: 'text-accent', color: 'var(--accent)' },
   { cls: 'bg-green', tone: 'text-green', color: 'var(--green)' },
   { cls: 'bg-red', tone: 'text-red', color: 'var(--red)' },
-  { cls: 'bg-[#8b5cf6]', tone: 'text-[#8b5cf6]', color: '#8b5cf6' },
-  { cls: 'bg-[#14b8a6]', tone: 'text-[#14b8a6]', color: '#14b8a6' },
+  { cls: 'bg-chart-5', tone: 'text-chart-5', color: 'var(--chart-5)' },
+  { cls: 'bg-chart-6', tone: 'text-chart-6', color: 'var(--chart-6)' },
 ];
 
 /* ---- List cards (top downloads / recent uploads / recent downloads) ---- */
@@ -51,11 +52,11 @@ function TopDownloads({ items }) {
           key={f.file_id || `${f.file_name}-${i}`}
           className="group flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-hover"
         >
-          <span className="w-5 text-right text-[11px] tabular-nums text-ink-3">{i + 1}</span>
+          <span className="w-5 text-right text-caption tabular-nums text-ink-3">{i + 1}</span>
           <FileIcon type="file" ext={f.ext} className="h-4 w-4 shrink-0" />
           <Link
             to={folderTarget(f.folder_id)}
-            className="min-w-0 flex-1 truncate text-[13px] text-ink hover:text-ink-2"
+            className="min-w-0 flex-1 truncate text-ui text-ink hover:text-ink-2"
             title={f.file_name}
           >
             {f.file_name}
@@ -67,7 +68,7 @@ function TopDownloads({ items }) {
                 style={{ width: `${(f.count / max) * 100}%` }}
               />
             </div>
-            <span className="w-8 text-right text-[11px] tabular-nums text-ink-2">{f.count}</span>
+            <span className="w-8 text-right text-caption tabular-nums text-ink-2">{f.count}</span>
           </div>
         </li>
       ))}
@@ -90,11 +91,11 @@ function RecentFileList({ items, timeKey }) {
             className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-hover"
           >
             <FileIcon type="file" ext={f.ext} className="h-4 w-4 shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-[13px] text-ink" title={f.name}>
+            <span className="min-w-0 flex-1 truncate text-ui text-ink" title={f.name}>
               {f.name}
             </span>
-            <span className="shrink-0 text-[11px] tabular-nums text-ink-2">{formatSize(f.size)}</span>
-            <span className="w-16 shrink-0 text-right text-[11px] text-ink-3">
+            <span className="shrink-0 text-caption tabular-nums text-ink-2">{formatSize(f.size)}</span>
+            <span className="w-16 shrink-0 text-right text-caption text-ink-3">
               {timeAgo(f[timeKey])}
             </span>
           </Link>
@@ -196,20 +197,15 @@ export default function DashboardPage() {
 
   // 只有「首次加载」才整页转圈；静默 revalidate 期间保留现有卡片，避免布局跳空。
   if (loading) {
-    return (
-      <div className="py-24 text-center">
-        <div className="mx-auto mb-3 h-5 w-5 animate-spin rounded-full border-2 border-line border-t-transparent" />
-        <p className="text-[13px] text-ink-3">{t('common.loading')}</p>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (err) {
-    return <div className="py-24 text-center text-[14px] text-red">{err}</div>;
+    return <div className="py-24 text-center text-body text-red">{err}</div>;
   }
 
   if (!stats) {
-    return <div className="py-24 text-center text-[14px] text-red">{t('dashboard.noData')}</div>;
+    return <div className="py-24 text-center text-body text-red">{t('dashboard.noData')}</div>;
   }
 
   // 用后端返回的真实类型总数算「其余」：type_breakdown 只含前 8 类，

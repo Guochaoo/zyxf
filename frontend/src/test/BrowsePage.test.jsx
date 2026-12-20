@@ -118,7 +118,7 @@ describe('BrowsePage', () => {
   });
 
   test('后端未给 items 时回退「文件夹在前、文件在后」', async () => {
-    const { items, ...noItems } = MANUAL_PAYLOAD;
+    const { items: _items, ...noItems } = MANUAL_PAYLOAD;
     listFolderMock.mockResolvedValue(noItems);
     renderPage();
     await screen.findByText('物理.pdf');
@@ -147,7 +147,7 @@ describe('BrowsePage', () => {
     expect(await screen.findByText('文件夹不存在')).toBeInTheDocument();
   });
 
-  test('切换排序会用新字段重新请求；再次点击同一项切换升降序', async () => {
+  test('点击列头排序在 asc → desc → manual 三态循环', async () => {
     renderPage();
     await screen.findByText('物理.pdf');
     expect(listFolderMock).toHaveBeenLastCalledWith(0, 'manual', 'asc', expect.anything());
@@ -157,13 +157,17 @@ describe('BrowsePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /名称/ }));
     await waitFor(() => expect(listFolderMock).toHaveBeenLastCalledWith(0, 'name', 'desc', expect.anything()));
+
+    fireEvent.click(screen.getByRole('button', { name: /名称/ }));
+    await waitFor(() => expect(listFolderMock).toHaveBeenLastCalledWith(0, 'manual', 'asc', expect.anything()));
   });
 
-  test('访客看不到管理入口', async () => {
+  test('访客看不到管理入口与刷新同步按钮', async () => {
     renderPage();
     await screen.findByText('物理.pdf');
     expect(screen.queryByText('新建文件夹')).toBeNull();
     expect(screen.queryByText('上传')).toBeNull();
+    expect(screen.queryByTitle('刷新（同步远端资料库）')).toBeNull();
   });
 
   test('管理员可见管理入口', async () => {
@@ -276,7 +280,7 @@ describe('BrowsePage', () => {
 
   test('刷新按钮同步远端，并用 Toast 通知卡提示同步结果（主行短、明细在副行）', async () => {
     syncOssMock.mockResolvedValue({ added: { folders: 1, files: 2 }, removed: { files: 3 } });
-    renderPage();
+    await renderPageAsAdmin();
     await screen.findByText('物理.pdf');
 
     fireEvent.click(screen.getByTitle('刷新（同步远端资料库）'));
@@ -294,8 +298,8 @@ describe('BrowsePage', () => {
   });
 
   test('同步无变化时副行给出「无新增、无清理」', async () => {
-    syncOssMock.mockResolvedValue({ added: {}, removed: {} });
-    renderPage();
+    syncOssMock.mockResolvedValue({ added: { folders: 0, files: 0 }, removed: { files: 0, folders: 0 } });
+    await renderPageAsAdmin();
     await screen.findByText('物理.pdf');
 
     fireEvent.click(screen.getByTitle('刷新（同步远端资料库）'));
@@ -308,10 +312,10 @@ describe('BrowsePage', () => {
   // 只剪目录时如果沿用旧文案会显示「无新增、无清理」，用户以为刷新什么都没做。
   test('只剪掉空文件夹时，副行报出剪枝数量而不是「无新增、无清理」', async () => {
     syncOssMock.mockResolvedValue({
-      added: {},
+      added: { folders: 0, files: 0 },
       removed: { folders: 2, files: 0, folder_paths: ['高数/过期', '高数/过期/更深'] },
     });
-    renderPage();
+    await renderPageAsAdmin();
     await screen.findByText('物理.pdf');
 
     fireEvent.click(screen.getByTitle('刷新（同步远端资料库）'));
@@ -323,7 +327,7 @@ describe('BrowsePage', () => {
 
   test('同步失败时同样走 Toast，但类型为 error', async () => {
     syncOssMock.mockRejectedValue({ response: { data: { error: 'OSS 不可用' } } });
-    renderPage();
+    await renderPageAsAdmin();
     await screen.findByText('物理.pdf');
 
     fireEvent.click(screen.getByTitle('刷新（同步远端资料库）'));

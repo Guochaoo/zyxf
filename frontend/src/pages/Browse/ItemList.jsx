@@ -1,19 +1,30 @@
-// 文件/文件夹列表（原 BrowsePage.jsx 内联定义，IMPROVE-01 拆分）。
-// 纯展示：拖拽状态与各类回调由容器传入，本模块不发起任何请求。
-// IMPROVE-52：行组件 memo 化——容器传入的处理器必须 useCallback 稳定（否则 memo
-// 失效）；拖拽高亮收敛为一个 `vis` 基元，行内操作按钮由 Row 自己构造，
-// 使拖拽经过无关行时它们整体跳过重渲染。
+// 文件/文件夹列表（借鉴 BoardUI Table：语义 <table>、列头排序、浮动横滚条、isLoading 骨架行）。
+// 纯展示：排序、拖拽状态与各类回调由容器传入，本模块不发起任何请求。
+// IMPROVE-52：行组件 memo 化——容器传入的处理器必须 useCallback 稳定，拖拽高亮收敛为单值 `vis`。
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, PenLine, Trash } from 'lucide-react';
-import { BsGripVertical } from 'react-icons/bs';
+import { Download, GripVertical, PenLine, Trash } from 'lucide-react';
 import FileIcon from '../../components/FileIcon.jsx';
-import GlideList from '../../components/GlideList.jsx';
+import { Skeleton } from '../../components/Skeleton.jsx';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableColumn,
+  TableHeader,
+  TableRow,
+} from '../../components/Table.jsx';
 import { formatDate, formatSize } from '../../utils.js';
 import { RowAction } from './primitives.jsx';
 
+const SKELETON_WIDTHS = ['w-2/5', 'w-3/5', 'w-1/2', 'w-2/3', 'w-2/5', 'w-1/2', 'w-3/5'];
+
 export default function ItemList({
   data,
+  isLoading = false,
+  sort = 'manual',
+  order = 'asc',
+  onSort,
   isAdmin,
   dragging,
   dropZone,
@@ -31,12 +42,10 @@ export default function ItemList({
   onRowDrop,
 }) {
   const { t } = useTranslation();
-  // data.items 存在（manual 模式）时它就是完整列表；否则 folders + files。
+  const actionWidthClass = isAdmin ? 'w-24 sm:w-28' : 'w-12 sm:w-20';
   const total = data?.items?.length ?? ((data?.folders?.length || 0) + (data?.files?.length || 0));
-  const actionWidthClass = isAdmin ? 'w-28' : 'w-16';
-  // 按当前列表实际大小数量等分成 6 段，得到 5 个分位阈值。
-  // 所有 hook 必须在 `total === 0` 的早返回**之前**调用（条件 hook 隐患：
-  // 空列表 → 非空列表的同实例更新会触发 "Rendered fewer hooks" 崩溃）。
+
+  // 所有 hook 必须在早返回之前调用，避免空列表 → 非空列表切换触发 hook 数量异常。
   const thresholds = useMemo(
     () =>
       sizeThresholds(
@@ -46,80 +55,120 @@ export default function ItemList({
       ),
     [data]
   );
-  if (total === 0) {
-    return <div className="py-16 text-center text-slate-500 text-sm">{t('browse.empty')}</div>;
-  }
-  // 手动排序下后端返回合并视图 items（文件夹与文件共享 sort_order 序列），
-  // 直接按它渲染才能保持拖拽出的交错顺序（BUG-27）；其余排序模式后端给不出
-  // 交错语义，仍按「文件夹在前、文件在后」渲染。
+
   const ordered = data?.items ?? [
     ...(data?.folders || []).map((f) => ({ ...f, type: 'folder' })),
     ...(data?.files || []).map((f) => ({ ...f, type: 'file' })),
   ];
 
+  const dirFor = (key) => (sort === key ? order : null);
+
   return (
-    <GlideList as="ul" highlightClassName="bg-hover">
-      <li className="rb-table-heading hidden sm:flex items-center gap-2 px-4 py-2 text-xs text-slate-500 bg-field">
-        {isAdmin && <span className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0" />}
-        <span className="flex-1 flex items-center gap-2 min-w-0">
-          <span className="w-5 h-5 shrink-0" />
-          <span>{t('browse.colName')}</span>
-        </span>
-        <span className="w-24 text-right">{t('browse.colSize')}</span>
-        <span className="w-28 text-right">{t('browse.colModified')}</span>
-        <span className={`${actionWidthClass} text-right`}>{t('browse.colAction')}</span>
-      </li>
-      {ordered.map((item) => {
-        const isFolder = item.type === 'folder';
-        const isSelf = dragging?.type === item.type && dragging.id === item.id;
-        const targetMatch =
-          dropZone && dropZone.targetType === item.type && dropZone.id === item.id;
-        // 拖拽高亮收敛为单值基元：'into' | 'before' | 'after' | 'self' | 'none'。
-        // 这是 Row memo 比较的唯一随拖拽变化的 prop——高亮落到别的行时，无关行
-        // 的 vis 不变，整行跳过重渲染。
-        const vis = targetMatch
-          ? dropZone.mode
-          : isSelf
-            ? 'self'
-            : 'none';
-        return (
-          <Row
-            key={`${isFolder ? 'd' : 'f'}-${item.id}`}
-            item={item}
-            tone={toneFor(item.size, thresholds)}
-            vis={vis}
-            isAdmin={isAdmin}
-            actionWidthClass={actionWidthClass}
-            onEnterFolder={onEnterFolder}
-            onPreviewFile={onPreviewFile}
-            onDeleteFolder={onDeleteFolder}
-            onDeleteFile={onDeleteFile}
-            onRenameFolder={onRenameFolder}
-            onRenameFile={onRenameFile}
-            onDownloadFile={onDownloadFile}
-            onDragStart={onDragStart}
-            onDragEnd={onDragEnd}
-            onRowDragOver={onRowDragOver}
-            onRowDragLeave={onRowDragLeave}
-            onRowDrop={onRowDrop}
-          />
-        );
-      })}
-    </GlideList>
+    <Table size="sm" ariaLabel={t('browse.colName')}>
+      <TableHeader>
+        <TableColumn
+          sortable={!!onSort}
+          sortDirection={dirFor('name')}
+          onSort={() => onSort?.('name')}
+          className="w-auto"
+        >
+          <span className={isAdmin ? 'sm:pl-6' : ''}>{t('browse.colName')}</span>
+        </TableColumn>
+        <TableColumn
+          align="right"
+          sortable={!!onSort}
+          sortDirection={dirFor('size')}
+          onSort={() => onSort?.('size')}
+          className="hidden sm:table-cell w-28"
+        >
+          {t('browse.colSize')}
+        </TableColumn>
+        <TableColumn
+          align="right"
+          sortable={!!onSort}
+          sortDirection={dirFor('created_at')}
+          onSort={() => onSort?.('created_at')}
+          className="hidden sm:table-cell w-32"
+        >
+          {t('browse.colModified')}
+        </TableColumn>
+        <TableColumn align="right" className={actionWidthClass}>
+          {t('browse.colAction')}
+        </TableColumn>
+      </TableHeader>
+      <TableBody isBusy={isLoading}>
+        {isLoading ? (
+          SKELETON_WIDTHS.map((w, i) => (
+            <TableRow key={`sk-${i}`}>
+              <TableCell>
+                <div className="flex items-center gap-2 min-w-0">
+                  {isAdmin && <span className="hidden sm:inline-block w-4 shrink-0" />}
+                  <Skeleton shape="text" className="w-5 h-5 shrink-0" />
+                  <Skeleton shape="text" className={`h-3.5 ${w}`} />
+                </div>
+              </TableCell>
+              <TableCell align="right" className="hidden sm:table-cell">
+                <div className="flex justify-end">
+                  <Skeleton shape="text" className="h-6 w-14" />
+                </div>
+              </TableCell>
+              <TableCell align="right" className="hidden sm:table-cell">
+                <div className="flex justify-end">
+                  <Skeleton shape="text" className="h-3.5 w-20" />
+                </div>
+              </TableCell>
+              <TableCell align="right">
+                <div className="flex justify-end gap-1.5">
+                  <Skeleton shape="circle" className="w-6 h-6" />
+                  {isAdmin && <Skeleton shape="circle" className="w-6 h-6" />}
+                </div>
+              </TableCell>
+            </TableRow>
+          ))
+        ) : total === 0 ? (
+          <TableRow>
+            <TableCell colSpan={4} align="center" className="py-16 text-body text-ink-2">
+              {t('browse.empty')}
+            </TableCell>
+          </TableRow>
+        ) : (
+          ordered.map((item) => {
+            const isFolder = item.type === 'folder';
+            const isSelf = dragging?.type === item.type && dragging.id === item.id;
+            const targetMatch =
+              dropZone && dropZone.targetType === item.type && dropZone.id === item.id;
+            const vis = targetMatch ? dropZone.mode : isSelf ? 'self' : 'none';
+            return (
+              <Row
+                key={`${isFolder ? 'd' : 'f'}-${item.id}`}
+                item={item}
+                tone={toneFor(item.size, thresholds)}
+                vis={vis}
+                isAdmin={isAdmin}
+                onEnterFolder={onEnterFolder}
+                onPreviewFile={onPreviewFile}
+                onDeleteFolder={onDeleteFolder}
+                onDeleteFile={onDeleteFile}
+                onRenameFolder={onRenameFolder}
+                onRenameFile={onRenameFile}
+                onDownloadFile={onDownloadFile}
+                onDragStart={onDragStart}
+                onDragEnd={onDragEnd}
+                onRowDragOver={onRowDragOver}
+                onRowDragLeave={onRowDragLeave}
+                onRowDrop={onRowDrop}
+              />
+            );
+          })
+        )}
+      </TableBody>
+    </Table>
   );
 }
 
-// 大小配色：6 档（小→大）的 背景/字体 色对
-const SIZE_TONES = [
-  { bg: '#DCF2E9', fg: '#3DAB7D' }, // 1 绿
-  { bg: '#E0F1F7', fg: '#50A8C4' }, // 2 蓝
-  { bg: '#EAE4FB', fg: '#896BD9' }, // 3 紫
-  { bg: '#F6E1F8', fg: '#CF81DA' }, // 4 粉紫
-  { bg: '#FCE1EA', fg: '#D982AB' }, // 5 粉（字体调深，浅粉底上更清晰）
-  { bg: '#FBE0DE', fg: '#D2615A' }, // 6 红（字体调深，浅粉底上更清晰）
-];
+// 大小配色：6 档语义色名（小→大），对应 tokens.css 的 --chip-*-{bg,fg} 成对令牌
+const SIZE_TONES = ['lime', 'cyan', 'blue', 'purple', 'orange', 'rose'];
 
-// 按当前列表实际大小数量等分成 6 段，返回 5 个分位阈值（单位：字节）
 function sizeThresholds(sizes) {
   const sorted = [...sizes].sort((a, b) => a - b);
   if (sorted.length === 0) return [];
@@ -131,18 +180,16 @@ function sizeThresholds(sizes) {
   return t;
 }
 
-// 大小落在哪一档（0..5）；越过所有阈值则落在最大档
 function toneFor(size, thresholds) {
   let i = 0;
   while (i < thresholds.length && size >= thresholds[i]) i += 1;
   return i;
 }
 
-// 大小标签徽章：按档位取对应配色并渲染格式化后的文件大小
 function SizeChip(size, tone) {
-  const c = SIZE_TONES[tone] ?? SIZE_TONES[0];
+  const key = SIZE_TONES[tone] ?? SIZE_TONES[0];
   return (
-    <span className="records-tag" style={{ background: c.bg, color: c.fg, '--tag-base': c.fg }}>
+    <span className="records-tag" data-tone={key}>
       {formatSize(size)}
     </span>
   );
@@ -153,7 +200,6 @@ const Row = memo(function Row({
   tone,
   vis,
   isAdmin,
-  actionWidthClass,
   onEnterFolder,
   onPreviewFile,
   onDeleteFolder,
@@ -169,13 +215,9 @@ const Row = memo(function Row({
 }) {
   const { t } = useTranslation();
   const isFolder = item.type === 'folder';
-  const isInto = vis === 'into';
-  const isBefore = vis === 'before';
-  const isAfter = vis === 'after';
   const isSelf = vis === 'self';
+  const dropAttr = vis === 'into' || vis === 'before' || vis === 'after' ? vis : undefined;
 
-  // 行内操作由 Row 自己构造（原先是容器每渲染重建一遍全部行的 actions JSX）：
-  // item + 稳定处理器之外不依赖任何随渲染漂移的东西，memo 才能生效。
   const actions = isFolder ? (
     isAdmin && (
       <>
@@ -204,59 +246,55 @@ const Row = memo(function Row({
       )}
     </>
   );
+
   const onClick = isFolder ? () => onEnterFolder(item) : () => onPreviewFile(item);
 
   return (
-    <li
+    <TableRow
       data-glide-row
+      data-interactive="true"
+      data-drop={dropAttr}
       draggable={isAdmin}
       onDragStart={(e) => onDragStart(e, { type: item.type, id: item.id, name: item.name })}
       onDragEnd={onDragEnd}
       onDragOver={(e) => onRowDragOver(e, { type: item.type, id: item.id })}
       onDragLeave={() => onRowDragLeave({ type: item.type, id: item.id })}
       onDrop={(e) => onRowDrop(e, { type: item.type, id: item.id })}
-      // BUG-66：行本身要能键盘打开（原先只有 onClick），行内按钮自行处理键盘。
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return; // 行内按钮自行处理键盘
+        if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault(); // 空格默认会滚屏
+          e.preventDefault();
           onClick();
         }
       }}
-      // 按在行内操作按钮上时不做 active 缩放：缩放以行的中心为原点，而按钮在行最右端，
-      // 按下时按钮会整体左移（实测 ~6.6px），光标抬起时已落在按钮外 → click 归给行，打开预览。
-      className={`relative flex items-center gap-2 px-3 sm:px-4 py-3 sm:py-2.5 cursor-pointer transition-[background-color,transform] duration-150 not-has-[button:active]:active:scale-[0.98] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/30 ${
-        isInto ? 'bg-black/5 ring-1 ring-inset ring-black/10' : ''
-      } ${
-        isBefore ? 'shadow-[inset_0_2px_0_0_rgba(0,0,0,0.6)]' : ''
-      } ${
-        isAfter ? 'shadow-[inset_0_-2px_0_0_rgba(0,0,0,0.6)]' : ''
-      } ${isSelf ? 'opacity-40' : ''}`}
       onClick={onClick}
+      className={`cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink/30 ${
+        isSelf ? 'opacity-40' : ''
+      }`}
     >
-      {isAdmin && (
-        <BsGripVertical className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0 cursor-grab" />
-      )}
-      <span className="flex-1 flex items-center gap-2 min-w-0">
-        <FileIcon type={item.type} ext={item.ext} />
-        <span className="min-w-0 truncate">{item.name}</span>
-      </span>
-      <span className="hidden sm:flex w-24 justify-end">
+      <TableCell>
+        <div className="flex items-center gap-2 min-w-0">
+          {isAdmin && (
+            <GripVertical className="hidden sm:block w-4 h-4 -ml-1 shrink-0 cursor-grab text-ink-3" />
+          )}
+          <FileIcon type={item.type} ext={item.ext} />
+          <span className="min-w-0 flex-1 truncate text-[15px] text-ink">{item.name}</span>
+        </div>
+      </TableCell>
+      <TableCell align="right" className="hidden sm:table-cell whitespace-nowrap">
         {SizeChip(item.size, tone)}
-      </span>
-      <span className="hidden sm:inline w-28 text-right text-xs text-slate-400">
-        {formatDate(item.created_at)}
-      </span>
-      {/* self-stretch + items-center：容器撑满行高、但按钮仍是 24px 居中。
-          原先容器只有按钮那么高，它上下那圈点下去会落到行上（文件开预览 / 文件夹进入）。 */}
-      <span
-        className={`flex items-center self-stretch ${isAdmin ? 'w-24 sm:w-28' : 'w-9 sm:w-16'} shrink-0 justify-end gap-1`}
-        onClick={(e) => e.stopPropagation()}
+      </TableCell>
+      <TableCell
+        align="right"
+        className="hidden sm:table-cell whitespace-nowrap text-meta text-ink-3 tabular-nums"
       >
-        {actions}
-      </span>
-    </li>
+        {formatDate(item.created_at)}
+      </TableCell>
+      <TableCell align="right" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-end gap-1">{actions}</div>
+      </TableCell>
+    </TableRow>
   );
 });

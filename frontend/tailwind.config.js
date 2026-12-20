@@ -6,28 +6,13 @@ export default {
       // （原 screens.lg: '1100px' 覆写已迁至 src/index.css 的 @theme --breakpoint-lg：
       //   v4 的 @config 兼容模式会把 JS screens 的媒体块排到 sm/md 之前，破坏级联顺序。）
       colors: {
-        // Vercel neutral scale (docs/DESIGN.md §2). slate is remapped to neutral
-        // grays so existing `text-slate-*`/`border-slate-*` classes render in
-        // the achromatic system.
-        slate: {
-          50: '#FAFAFA', // gray-50  subtle surface tint
-          100: '#F5F5F5', // soft fill
-          200: '#EBEBEB', // gray-100 borders, card outlines
-          300: '#D4D4D4',
-          400: '#808080', // gray-400 placeholder, disabled
-          500: '#666666', // gray-500 tertiary text
-          600: '#4D4D4D', // gray-600 secondary text
-          700: '#404040', // gray-700 hover text (sidebar toggle buttons)
-          800: '#262626',
-          900: '#171717', // gray-900 primary text (Vercel Black)
-        },
         brand: {
-          // docs/DESIGN.md §2 interaction palette (replaces legacy brand blue)
-          500: '#0A72EF', // Develop Blue
-          600: '#0072F5', // Link Blue (primary interactive)
-          700: '#0068D6', // Badge Blue Text
+          // docs/TOKENS.md interaction palette (bg-brand-* fills are overridden to monochrome ink)
+          500: '#0A72EF',
+          600: '#0072F5',
+          700: '#0068D6',
         },
-        // Insight card design system (liveline-style tokens, light theme)
+        // Semantic theme tokens (single source: src/styles/tokens.css)
         page: 'var(--page)',
         ink: 'var(--ink)',
         'ink-2': 'var(--ink-2)',
@@ -36,22 +21,70 @@ export default {
         inset: 'var(--inset)',
         field: 'var(--field)',
         hover: 'var(--hover)',
+        'hover-strong': 'var(--hover-strong)',
         line: 'var(--line)',
         'line-strong': 'var(--line-strong)',
+        'brand-text': 'var(--brand-text)',
         accent: 'var(--accent)',
         orange: 'var(--orange)',
         red: 'var(--red)',
         green: 'var(--green)',
+        'accent-soft': 'var(--accent-soft)',
+        'orange-soft': 'var(--orange-soft)',
+        'red-soft': 'var(--red-soft)',
+        'green-soft': 'var(--green-soft)',
+        'accent-text': 'var(--accent-text)',
+        'orange-text': 'var(--orange-text)',
+        'red-text': 'var(--red-text)',
+        'green-text': 'var(--green-text)',
+        'chart-5': 'var(--chart-5)',
+        'chart-6': 'var(--chart-6)',
       },
       boxShadow: {
-        // Insight card design system — raised button
-        btn: 'rgba(23, 23, 23, 0.12) 0px 1px 2px, rgba(23, 23, 23, 0.06) 0px 0px 0px 1px',
+        // btn preserved as alias of raised for backwards compatibility
+        btn: 'var(--shadow-raised)',
+        raised: 'var(--shadow-raised)',
+        hairline: 'var(--shadow-hairline)',
+        popover: 'var(--shadow-popover)',
+        dialog: 'var(--shadow-dialog)',
+        toast: 'var(--shadow-toast)',
       },
       borderRadius: {
-        card: '12px',
-        control: '10px',
+        xs: 'var(--radius-xs)',
+        sm: 'var(--radius-sm)',
+        control: 'var(--radius-control)',
+        card: 'var(--radius-card)',
+        panel: 'var(--radius-panel)',
+        pill: 'var(--radius-pill)',
+      },
+      zIndex: {
+        base: 'var(--z-base)',
+        raised: 'var(--z-raised)',
+        sticky: 'var(--z-sticky)',
+        menu: 'var(--z-menu)',
+        popover: 'var(--z-popover)',
+        modal: 'var(--z-modal)',
+        confirm: 'var(--z-confirm)',
+        toast: 'var(--z-toast)',
+        gate: 'var(--z-gate)',
+      },
+      fontSize: {
+        micro: ['10px', { lineHeight: '12px' }],
+        caption: ['11px', { lineHeight: '15px', letterSpacing: '0.018em' }],
+        meta: ['12px', { lineHeight: '16px', letterSpacing: '0.012em' }],
+        ui: ['13px', { lineHeight: '18px' }],
+        body: ['14px', { lineHeight: '20px' }],
+        title: ['17px', { lineHeight: '20px', letterSpacing: '-0.01em' }],
+      },
+      transitionTimingFunction: {
+        'out-ui': 'var(--ease-out)',
       },
       transitionDuration: {
+        fast: 'var(--duration-fast)',
+        normal: 'var(--duration-normal)',
+        panel: 'var(--duration-panel)',
+        chart: 'var(--duration-chart)',
+        slow: 'var(--duration-slow)',
         250: '250ms',
       },
       maxWidth: {

@@ -10,15 +10,15 @@ export function Card({ className = '', children }) {
 export function CardHeader({ title, sub, icon, badgeClass }) {
   return (
     <div>
-      <h2 className="flex items-center gap-1.5 text-[13px] font-semibold tracking-[-0.01em] text-ink">
+      <h2 className="flex items-center gap-1.5 text-ui font-semibold tracking-[-0.01em] text-ink">
         {icon && <IconBadge className={badgeClass}>{icon}</IconBadge>}
         {title}
       </h2>
-      {sub && <p className="mt-0.5 text-[11px] text-ink-3">{sub}</p>}
+      {sub && <p className="mt-0.5 text-caption text-ink-3">{sub}</p>}
     </div>
   );
 }
 
 export function Empty({ children }) {
-  return <div className="mt-6 py-8 text-center text-[12px] text-ink-3">{children}</div>;
+  return <div className="mt-6 py-8 text-center text-meta text-ink-3">{children}</div>;
 }

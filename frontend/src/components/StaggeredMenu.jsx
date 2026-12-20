@@ -1,11 +1,13 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { CircleUserRound, ExternalLink, Globe, LogIn, LogOut, Monitor, Moon, Sun } from 'lucide-react';
+import { ExternalLink, Monitor, Moon, Sun } from 'lucide-react';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import useTheme from '../hooks/useTheme.js';
 import useLocale from '../hooks/useLocale.js';
 import GithubStarButton from './GithubStarButton.jsx';
+import PrefsRow from './StaggeredMenu/PrefsRow.jsx';
+import AccountBar from './StaggeredMenu/AccountBar.jsx';
 import './StaggeredMenu.css';
 
 // IMPROVE-23：gsap 改为动态 import，避免常驻首屏预加载整个动画库；等待期间面板由 CSS
@@ -643,28 +645,15 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
             )}
           </ul>
           <div className="sm-panel-bottom">
-            <div className="sm-prefs" role="group" aria-label={t('menu.appearance')}>
-              <button
-                type="button"
-                className="sm-pref-btn"
-                aria-label={t('menu.themeSwitch', { mode: themeLabel })}
-                title={t('menu.themeSwitch', { mode: themeLabel })}
-                onClick={() => setTheme(nextTheme)}
-              >
-                <ThemeIcon size={15} strokeWidth={1.75} aria-hidden="true" />
-                <span>{themeLabel}</span>
-              </button>
-              <button
-                type="button"
-                className="sm-pref-btn"
-                aria-label={t('menu.langSwitch', { lang: langLabel })}
-                title={t('menu.langSwitch', { lang: langLabel })}
-                onClick={() => setLocale(nextLocale)}
-              >
-                <Globe size={15} strokeWidth={1.75} aria-hidden="true" />
-                <span>{langLabel}</span>
-              </button>
-            </div>
+            <PrefsRow
+              ThemeIcon={ThemeIcon}
+              themeLabel={themeLabel}
+              nextTheme={nextTheme}
+              setTheme={setTheme}
+              langLabel={langLabel}
+              nextLocale={nextLocale}
+              setLocale={setLocale}
+            />
             {displaySocials && socialItems && socialItems.length > 0 && (
               <div className="sm-socials" aria-label={t('menu.officialChannels')}>
                 <h3 className="sm-socials-title">{t('menu.officialChannels')}</h3>
@@ -682,66 +671,12 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
           </div>
         </div>
 
-        {account && (
-          <div className="sm-account-card" aria-label={t('menu.currentAccount')}>
-            {account.guest ? (
-              <button
-                type="button"
-                className="sm-account-go"
-                aria-label={t('menu.login')}
-                title={t('menu.login')}
-                onClick={() => handleAccountAction(account.onLogin)}
-              >
-                <span className="sm-account-avatar sm-account-avatar--guest" aria-hidden="true">
-                  <CircleUserRound className="h-5 w-5" strokeWidth={1.6} />
-                </span>
-                <span className="sm-account-meta">
-                  <span className="sm-account-name">{account.name}</span>
-                  {account.subtitle && (
-                    <span className="sm-account-sub">{account.subtitle}</span>
-                  )}
-                </span>
-              </button>
-            ) : (
-              <>
-                <span className="sm-account-avatar" aria-hidden="true">
-                  {account.avatarUrl && !avatarFailed ? (
-                    <img
-                      src={account.avatarUrl}
-                      alt=""
-                      className="sm-account-avatar-img"
-                      referrerPolicy="no-referrer"
-                      onError={() => setAvatarFailed(true)}
-                    />
-                  ) : (
-                    account.avatarText
-                  )}
-                </span>
-                <span className="sm-account-meta">
-                  <span className="sm-account-name">{account.name}</span>
-                  {account.subtitle && (
-                    <span className="sm-account-sub">{account.subtitle}</span>
-                  )}
-                </span>
-              </>
-            )}
-            <span className="sm-account-actions">
-              <button
-                type="button"
-                className={`sm-account-action ${account.guest ? 'sm-account-action--login' : 'sm-account-action--logout'}`}
-                aria-label={account.guest ? t('menu.login') : t('menu.logout')}
-                title={account.guest ? t('menu.login') : t('menu.logout')}
-                onClick={() => handleAccountAction(account.guest ? account.onLogin : account.onLogout)}
-              >
-                {account.guest ? (
-                  <LogIn size={18} strokeWidth={1.6} aria-hidden="true" />
-                ) : (
-                  <LogOut size={18} strokeWidth={1.6} aria-hidden="true" />
-                )}
-              </button>
-            </span>
-          </div>
-        )}
+        <AccountBar
+          account={account}
+          avatarFailed={avatarFailed}
+          setAvatarFailed={setAvatarFailed}
+          onAction={handleAccountAction}
+        />
       </aside>
     </div>
   );

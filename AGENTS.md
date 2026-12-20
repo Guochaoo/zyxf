@@ -11,27 +11,34 @@
 zyxf/
 ├── worker/                # Cloudflare Worker 后端（Hono + Static Assets + D1 + R2 + Workers AI）
 │   ├── src/
-│   │   ├── index.js       # 入口：CORS / 安全头 / 认证中间件 / Cron 日志清理 / Static Assets 兜底
+│   │   ├── index.js       # 入口：requestId / CORS / 安全头 / 认证中间件 / Cron 日志清理 / Static Assets 兜底
+│   │   ├── constants.js   # 前后端共享常量（DAY_MS / 搜索与 AI 限额 / 上传上限 / 缓存 TTL，前端经 @worker/constants.js 复用）
+│   │   ├── logger.js      # 结构化 JSON 日志（附带 requestId / method / path）
 │   │   ├── cache.js       # Cloudflare Cache API 封装（tree 60s / stats 30s，写路径失效）
 │   │   ├── db.js          # D1 查询封装
 │   │   ├── auth.js        # WebCrypto JWT 与 scrypt/bcrypt 密码校验
+│   │   ├── oauth.js       # OAuth 统一出口（实现拆在 src/oauth/{crypto,github,users}.js）
 │   │   ├── storage.js     # R2 预签名 PUT 与对象管理
 │   │   ├── searchMatch.js # 搜索匹配纯函数（前缀 / 子串 / 汉字缩写 / 拼音）
 │   │   ├── extPolicy.js   # 扩展名策略纯函数（前端经 vite @worker 别名复用）
 │   │   └── routes/        # auth / folders / files / search / chat / stats / sync
 │   ├── schema.sql         # D1 建表脚本
 │   ├── wrangler.toml      # Worker 绑定、Cron 与变量配置
-│   └── test/              # node:test 测试
-├── frontend/              # React 前端（Vite + TailwindCSS）
+│   └── test/              # node:test 测试（含 openapi.test.js 路由契约校验）
+├── frontend/              # React 前端（Vite + TailwindCSS + ESLint flat config）
 │   ├── src/
+│   │   ├── styles/        # tokens.css：全站唯一 CSS 变量定义源（详见 docs/TOKENS.md）
+│   │   ├── constants/     # layout / motion / interaction / events / storageKeys / routes
 │   │   ├── pages/         # BrowsePage / DashboardPage / AuthPage（登录） / AboutPage / DisclosurePage（公示栏）
 │   │   │                  #   页面级子模块：pages/Browse/、pages/Dashboard/、pages/Disclosure/
-│   │   ├── components/    # 文件列表 / 预览 / 知识图谱 / AI 搜索卡 / 菜单等
+│   │   ├── components/    # 文件列表 / 预览 / 菜单（StaggeredMenu/）/ AI 搜索卡等
 │   │   ├── hooks/         # 跨组件复用的 hook（useAiSearch / useTheme / useLocale / useMediaQuery 等）
 │   │   ├── data/          # resource.js：轻量数据层（请求去重/取消/缓存/失效），新数据请求优先复用
-│   │   └── test/          # vitest 测试
+│   │   └── test/          # vitest 测试（含 tokens.test.js 令牌/层叠/对比度门禁）
+│   └── eslint.config.js   # ESLint flat config（npm run lint，已接入 CI）
 └── docs/
-    ├── DESIGN.md          # 设计系统规范
+    ├── DESIGN.md          # 设计理念、布局与组件规范
+    ├── TOKENS.md          # 设计令牌与工程常量真值表
     └── openapi.yaml       # Cloudflare Web Assets 用 OpenAPI 3.0.3 架构
 ```
 

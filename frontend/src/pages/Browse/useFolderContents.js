@@ -23,11 +23,20 @@ export function useFolderContents(folderId) {
     reload();
   }, [reload]);
 
-  // Manual 模式没有升降序——重复点击同一项是 no-op。
+  // 列头排序三态循环：manual → asc → desc → manual（恢复管理员默认顺序）。
   const toggleSort = (key) => {
+    if (key === 'manual') {
+      setSort('manual');
+      setOrder('asc');
+      return;
+    }
     if (sort === key) {
-      if (key === 'manual') return;
-      setOrder((o) => (o === 'asc' ? 'desc' : 'asc'));
+      if (order === 'asc') {
+        setOrder('desc');
+      } else {
+        setSort('manual');
+        setOrder('asc');
+      }
     } else {
       setSort(key);
       setOrder('asc');

@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Download, Loader2, Search, X } from 'lucide-react';
-import { BsFolder } from 'react-icons/bs';
+import { Download, Folder, Loader2, Search, X } from 'lucide-react';
 import { getFileUrl, search as searchApi } from '../api.js';
 import { downloadAndAlert, errMsg } from '../utils.js';
 import FileIcon from './FileIcon.jsx';
@@ -12,6 +11,7 @@ import { openFolderOrFile } from '../ui.js';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { useAiSearch } from '../hooks/useAiSearch.js';
 import { useResource } from '../data/resource.js';
+import { SEARCH_DEBOUNCE_MS } from '../constants/interaction.js';
 
 export default function SearchBar({ className = '' }) {
   const { t } = useTranslation();
@@ -44,7 +44,7 @@ export default function SearchBar({ className = '' }) {
     // 有输入就展开候选框（AI 入口不依赖本地搜索结果，不必等请求回来）。
     if (v.trim()) setOpen(true);
     clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setDebouncedQ(v), 250);
+    timerRef.current = setTimeout(() => setDebouncedQ(v), SEARCH_DEBOUNCE_MS);
   };
 
   const clear = () => {
@@ -149,9 +149,9 @@ export default function SearchBar({ className = '' }) {
     : undefined;
 
   return (
-    <div ref={wrapRef} className={`relative z-[70] w-full ${maxW} ${className}`.trim()}>
+    <div ref={wrapRef} className={`relative z-sticky w-full ${maxW} ${className}`.trim()}>
       <div className="rb-search-pill relative">
-        <Search className="absolute left-[15px] top-1/2 w-4 h-4 -translate-y-1/2 text-slate-400 pointer-events-none" />
+        <Search className="absolute left-[15px] top-1/2 w-4 h-4 -translate-y-1/2 text-ink-3 pointer-events-none" />
         <input
           ref={inputRef}
           type="text"
@@ -159,14 +159,14 @@ export default function SearchBar({ className = '' }) {
           onChange={onChange}
           onFocus={() => hasQuery && setOpen(true)}
           placeholder={t('search.placeholder')}
-          className="w-full h-[34px] rounded-full border-0 bg-transparent py-0 pl-11 pr-10 text-sm text-slate-900 placeholder:text-slate-400 outline-hidden focus:outline-hidden focus:ring-0"
+          className="w-full h-[34px] rounded-full border-0 bg-transparent py-0 pl-11 pr-10 text-sm text-ink placeholder:text-ink-3 outline-hidden focus:outline-hidden focus:ring-0"
         />
         {q && (
           <button
             type="button"
             onClick={clear}
             aria-label={loading ? t('search.loadingAria') : t('search.clear')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink"
           >
             {loading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -180,14 +180,14 @@ export default function SearchBar({ className = '' }) {
       {open && hasQuery && dropdownRect && createPortal(
         <div
           ref={dropdownRef}
-          className="rb-search-dropdown app-theme fixed z-[200] flex flex-col overflow-hidden min-h-0"
+          className="rb-search-dropdown app-theme fixed z-popover flex flex-col overflow-hidden min-h-0"
           style={{
             top: dropdownRect.top,
             left: dropdownRect.left,
             width: dropdownRect.width,
             maxHeight: dropdownMaxHeight,
-            backdropFilter: 'blur(16px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(16px) saturate(180%)',
+            backdropFilter: 'blur(var(--blur-popover)) saturate(180%)',
+            WebkitBackdropFilter: 'blur(var(--blur-popover)) saturate(180%)',
           }}
         >
           {/* AI 搜索卡常驻顶部（有输入就在），本地命中在它下方；两者同处一个
@@ -217,7 +217,7 @@ export default function SearchBar({ className = '' }) {
             ) : total === 0 ? (
               // 请求在途时先不落「无匹配结果」——防抖 + 往返期间那句话会闪一下。
               loading ? null : (
-                <div className="px-4 py-6 text-center text-sm text-slate-500">
+                <div className="px-4 py-6 text-center text-sm text-ink-2">
                   {t('search.noResult')}
                 </div>
               )
@@ -225,26 +225,26 @@ export default function SearchBar({ className = '' }) {
               <>
                 {results.folders.length > 0 && (
                   <div>
-                    <div className="px-4 py-2 text-xs text-slate-500 font-medium">{t('search.folders')}</div>
+                    <div className="px-4 py-2 text-xs text-ink-2 font-medium">{t('search.folders')}</div>
                     {results.folders.map((f) => (
                       <button
                         key={`d-${f.id}`}
                         onClick={() => handleResult(f)}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-hover transition-colors"
                       >
-                        <BsFolder className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span className="text-sm text-slate-900 truncate">{f.name}</span>
+                        <Folder className="w-4 h-4 text-amber-400 shrink-0" strokeWidth={1.75} />
+                        <span className="text-sm text-ink truncate">{f.name}</span>
                       </button>
                     ))}
                   </div>
                 )}
                 {results.files.length > 0 && (
                   <div>
-                    <div className="px-4 py-2 text-xs text-slate-500 font-medium">{t('search.files')}</div>
+                    <div className="px-4 py-2 text-xs text-ink-2 font-medium">{t('search.files')}</div>
                     {results.files.map((f) => (
                       <div
                         key={`f-${f.id}`}
-                        className="flex w-full items-center gap-1 hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+                        className="flex w-full items-center gap-1 hover:bg-hover transition-colors"
                       >
                         <button
                           type="button"
@@ -253,16 +253,16 @@ export default function SearchBar({ className = '' }) {
                         >
                           <FileIcon type="file" ext={f.ext} className="w-4 h-4 shrink-0" />
                           <span className="min-w-0 flex-1">
-                            <span className="block text-sm text-slate-900 truncate">{f.name}</span>
+                            <span className="block text-sm text-ink truncate">{f.name}</span>
                             {f.folder_path && (
-                              <span className="block text-xs text-slate-400 truncate">{f.folder_path}</span>
+                              <span className="block text-xs text-ink-3 truncate">{f.folder_path}</span>
                             )}
                           </span>
                         </button>
                         <button
                           type="button"
                           onClick={(e) => handleDownload(e, f)}
-                          className="mr-2 flex w-8 h-8 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-black/5 dark:hover:bg-white/10 hover:text-slate-900"
+                          className="mr-2 flex w-8 h-8 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-hover-strong hover:text-ink"
                           title={t('common.download')}
                           aria-label={t('search.download', { name: f.name })}
                         >

@@ -13,20 +13,15 @@ const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 // 公示栏：纯前端版式样例（数据在 pages/Disclosure/data.js），无重依赖，
 // 同样懒加载——首屏不为它多下一个字节。
 const DisclosurePage = lazy(() => import('./pages/DisclosurePage.jsx'));
-// 右栏知识图谱同样按需加载（IMPROVE-43）：它静态依赖 d3-force，原先被静态 import，
-// 于是这个库进了入口的同步依赖图并出现在 index.html 的 modulepreload 里——只看
-// 文件列表、不开图谱的访客照样要下载约 45 KB(gzip)。改成 lazy 后只有真的渲染右栏
-// （browse 路由 + lg 屏）才会去取。
-const KnowledgeGraph = lazy(() => import('./components/KnowledgeGraph.jsx'));
 import StaggeredMenu from './components/StaggeredMenu.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import FolderTree from './components/FolderTree.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
-import useMediaQuery from './hooks/useMediaQuery.js';
 import useTheme from './hooks/useTheme.js';
 import useLocale from './hooks/useLocale.js';
 import NoticeModal from './components/NoticeModal.jsx';
-import { EASE_COLLAPSE } from './components/ui.js';
+import { Toaster } from './components/Toast.jsx';
+import { RouteSkeleton } from './components/Skeleton.jsx';
 
 // Social links shown in the menu footer, static (brand names are not translated).
 const socialItems = [
@@ -37,28 +32,24 @@ const socialItems = [
 const DZHZ_URL = 'https://dzhz.top/';
 const STATUS_URL = 'https://stats.uptimerobot.com/dD0YPS6tpQ';
 
-// 侧边栏开合的缓动曲线与时长（与 KnowledgeGraph 的收缩动画一致）。
+// 侧边栏开合的缓动曲线与时长。
 // ⚠️ BUG-94：这两个值**必须**通过内联样式下发，不能拼进模板字符串当 Tailwind 类名
 // （`lg:duration-[${SIDEBAR_MS}ms]`）——Tailwind 只静态扫描源码文本，插值处构建期不存在
 // 字面量类名，规则从未生成，动画会静默退化成 `transition-*` 的默认 150ms + 默认缓动。
 // 同理，别给「不总是需要过渡」的元素单独挂 transitionDuration：transition-property 的
 // 初始值是 all，会把该元素所有可动画属性都带上过渡（BUG-112 的 padding 假入场会复发）。
+import {
+  EASE_COLLAPSE,
+  SIDEBAR_FADE_DELAY_MS,
+  SIDEBAR_FADE_IN_MS,
+  SIDEBAR_MS,
+} from './constants/motion.js';
+
 const SIDEBAR_EASE = EASE_COLLAPSE;
-const SIDEBAR_MS = 320;
 const SIDEBAR_TRANSITION = {
   transitionDuration: `${SIDEBAR_MS}ms`,
   transitionTimingFunction: SIDEBAR_EASE,
 };
-// 浮动「展开侧边栏」按钮的淡入延迟：左轨滑完要 320ms，但按钮不是「瞬间出现」——
-// 淡入是渐进的，opacity 爬到肉眼可见还需要几十毫秒。所以起点可以提前到 240ms：
-// 实测左轨让开按钮所在的 x=2 是 243ms，而按钮要到 276ms 才爬到 5% 可见，两者错开，
-// 看不出重叠。取 320ms 则是「一帧都不重叠」的保守值，代价是约 300ms 空窗、显得出现得晚。
-const SIDEBAR_FADE_DELAY_MS = 240;
-// 淡入比淡出快（150ms vs 320ms）：淡入只需「尽快就位」——150ms 让它在 376ms 完全
-// 显示出来；若也取 320ms，要到 640ms 才到 1，看着懒洋洋地浮出来。淡出必须与开合同长
-// 320ms——展开时左轨滑回来要 320ms，按钮若淡得更快，会在轨道还没盖住它时就先消失
-// （实测 150ms 时 58ms 处已只剩 0.28），看起来是「先没了」而不是「被轨道收走」。
-const SIDEBAR_FADE_IN_MS = 150;
 
 export default function App() {
   const { t } = useTranslation();
@@ -67,7 +58,6 @@ export default function App() {
   const { user, logout, ready } = useAuth();
   const navigate = useNavigate();
   const { pathname: pagePath } = useLocation();
-  const isLg = useMediaQuery('(min-width: 1100px)');
   useTheme();
   // Menus are language-reactive (labels come from the dictionary).
   const menuItems = useMemo(
@@ -93,8 +83,6 @@ export default function App() {
     ],
     [t]
   );
-  // Hide the floating menu button while the knowledge-graph dialog is open.
-  const [graphFull, setGraphFull] = useState(false);
   // Collapsible left rail (docs layout) on wide screens. Defaults open.
   const [sidebarOpen, setSidebarOpen] = useState(true);
   // 中列内边距是否处于「刚被手动开合过」的窗口内（见下方 animateLayoutOnce）。
@@ -174,7 +162,7 @@ export default function App() {
       aria-label={sidebarOpen ? t('app.collapsedSidebar') : t('app.expandSidebar')}
       aria-pressed={sidebarOpen}
       title={sidebarOpen ? t('app.collapsedSidebar') : t('app.expandSidebar')}
-      className={`flex items-center justify-center rounded-[7px] text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-700 ${className}`}
+      className={`flex items-center justify-center rounded-sm text-ink-3 transition-colors duration-fast hover:bg-hover hover:text-ink ${className}`}
     >
       <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.7} />
     </button>
@@ -184,19 +172,11 @@ export default function App() {
   // about fill the viewport width; everything else is a centered column.
   let mainLayout;
   if (isBrowse) {
-    // Left-rail padding. 收起态归零：中列整体仍从 x=16 起排（文件列表保持原来的左边距）；
-    // 需要让开左上角浮动按钮（x=18~46）的只有工具栏那一行，由 BrowsePage 的工具栏自己
-    // 按 data-sidebar 加 lg:pl-[46px]，与这里的 266px 一起构成开合动画。
-    // Left-rail padding transitions only for the manual toggle: the transition class must not
-    // be on while a route change grows this padding, or the middle column plays an unintended
-    // "both sides slide inward" animation (BUG-112) — hence `layoutAnimating`, a short window
-    // opened by the toggles.
-    // ⚠️ 任意值类名后面必须留空格再进 ${}：贴成 `lg:pr-[316px]${...}` 会被 Tailwind
-    // 的扫描器并成一个非法候选而不生成规则（BUG-94 同族陷阱，改这段务必回看产物）。
-    // Tailwind 4 不再为 calc(+/- 无空格) 形式的任意值生成 CSS，显式像素 = 轨道宽 + 1rem 间隙
+    // 宽屏为「左树 + 中列表」两栏结构（右栏知识图谱已移除）。
+    // 收起态左侧归零，由 BrowsePage 工具栏自行让开左上角浮动展开按钮。
     mainLayout = `w-full ${
       sidebarOpen ? 'lg:pl-[266px]' : 'lg:pl-0'
-    } lg:pr-[316px] ${layoutAnimating ? 'lg:transition-[padding]' : ''}`;
+    } ${layoutAnimating ? 'lg:transition-[padding]' : ''}`;
   } else if (isDashboard || isAbout || isDisclosure) {
     mainLayout = 'mx-auto w-full';
   } else {
@@ -209,7 +189,13 @@ export default function App() {
   }, [t]);
 
   if (!ready) {
-    return <div className="h-full flex items-center justify-center text-slate-400">{t('app.loading')}</div>;
+    return (
+      <div className="app-theme min-h-full bg-page px-4 pt-4 sm:pt-[11px]">
+        <div className="mx-auto w-full max-w-4xl">
+          <RouteSkeleton label={t('app.loading')} />
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -283,7 +269,7 @@ export default function App() {
           title={t('app.expandSidebar')}
           aria-hidden={sidebarOpen}
           tabIndex={sidebarOpen ? -1 : 0}
-          className={`fixed left-[2px] top-[13px] z-20 hidden lg:flex h-7 w-7 items-center justify-center rounded-[7px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 ${
+          className={`fixed left-[2px] top-[13px] z-sticky hidden lg:flex h-7 w-7 items-center justify-center rounded-sm text-ink-3 hover:bg-hover hover:text-ink ${
             sidebarOpen ? 'pointer-events-none opacity-0' : 'pointer-events-auto opacity-100'
           }`}
           style={{
@@ -314,13 +300,7 @@ export default function App() {
             不再整树卸载白屏，给出可原地重试的界面。包在 Suspense 外层（标准顺序），
             挂起走 Suspense 的 fallback、抛错走这里。 */}
         <ErrorBoundary>
-          <Suspense
-            fallback={
-              <div className="h-full flex items-center justify-center text-slate-400 py-24">
-                {t('app.loading')}
-              </div>
-            }
-          >
+          <Suspense fallback={<RouteSkeleton label={t('app.loading')} />}>
             <Routes>
               <Route path="/" element={<BrowsePage />} />
               <Route path="/folder/:id" element={<BrowsePage />} />
@@ -334,46 +314,25 @@ export default function App() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      {/* Right column — the original StaggeredMenu toggle button stays
-          fixed at the top-right; the knowledge graph sits below it.
-          pt matches the file list card top in the middle column:
-          main sm:pt-[10.5px] + toolbar (35px) + space-y-4 gap (16px),
-          so the graph's top border lines up with the list card. */}
-      {isBrowse && isLg && (
-        <div className="fixed inset-y-0 right-0 z-10 hidden flex-col gap-4 overflow-hidden pr-2 pt-[61.5px] lg:flex lg:w-[300px]">
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-4">
-            <div className="flex min-h-0 flex-1 flex-col gap-[15px]">
-              {/* 右栏也进 ErrorBoundary（BUG-105 的教训）：图谱崩溃不再打穿整页到
-                  bootError 白屏，只降级本栏并给出可重试的界面。 */}
-              <ErrorBoundary>
-                <Suspense fallback={null}>
-                  <KnowledgeGraph currentId={folderId} onFullChange={setGraphFull} />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!graphFull && (
-        <StaggeredMenu
-          position="right"
-          items={menuItems}
-          socialItems={socialItems}
-          account={account}
-          displaySocials
-          displayItemNumbering={false}
-          menuButtonColor="#ffffff"
-          openMenuButtonColor="#ffffff"
-          changeMenuColorOnOpen
-          accentColor="#5227FF"
-          colors={['#B497CF', '#5227FF']}
-          isFixed
-        />
-      )}
+      <StaggeredMenu
+        position="right"
+        items={menuItems}
+        socialItems={socialItems}
+        account={account}
+        displaySocials
+        displayItemNumbering={false}
+        menuButtonColor="#ffffff"
+        openMenuButtonColor="#ffffff"
+        changeMenuColorOnOpen
+        accentColor="#5227FF"
+        colors={['#B497CF', '#5227FF']}
+        isFixed
+      />
 
       {/* 首次访问的注意清单弹窗：同意后写入 localStorage 才放行站点操作。 */}
       <NoticeModal />
+      {/* 全局右下角轻提示栈（任意模块可直接调用 toast.success / error / info / warning）。 */}
+      <Toaster position="bottom-end" />
     </div>
   );
 }

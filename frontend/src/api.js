@@ -1,44 +1,102 @@
-import axios from 'axios';
 import { getToken, clearToken } from './ui.js';
 import i18n from './i18n/index.js';
+import { EVENTS } from './constants/events.js';
 
 export const API_BASE = (import.meta.env?.VITE_API_BASE || '/api').replace(/\/+$/, '');
-const api = axios.create({ baseURL: API_BASE });
-
-api.interceptors.request.use((config) => {
-  const token = getToken();
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
-
-api.interceptors.response.use(
-  (r) => r,
-  (err) => {
-    // Expired/invalid token: drop it so the user can log back in, and let the
-    // AuthProvider clear the UI state.
-    handleUnauthorized(err.response?.status);
-    return Promise.reject(err);
-  }
-);
 
 // 统一的 401 处理：清 token 并通知 AuthProvider 复位登录态。
-// chatStream 走原生 fetch（不走 axios 拦截器），也必须调它——否则 token 过期后
-// 聊天一直失败，而账户卡片仍显示已登录，用户不知道该重新登录。
+// 所有 fetch / XHR / SSE 请求共用，避免 token 过期后界面仍显示已登录。
 function handleUnauthorized(status) {
   if (status === 401 && getToken()) {
     clearToken();
-    window.dispatchEvent(new CustomEvent('auth:expired'));
+    window.dispatchEvent(new CustomEvent(EVENTS.AUTH_EXPIRED));
   }
 }
+
+function buildUrl(path, params) {
+  const base = `${API_BASE}${path}`;
+  if (!params) return base;
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null) sp.append(k, String(v));
+  }
+  const qs = sp.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
+function buildError(status, data) {
+  const message =
+    (data && typeof data === 'object' && data.error) ||
+    i18n.t('common.requestFailed', { status });
+  const err = new Error(message);
+  err.response = { status, data };
+  return err;
+}
+
+function parseJsonSafe(text) {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+async function request(method, path, { params, body, headers = {}, signal } = {}) {
+  const token = getToken();
+  const finalHeaders = { ...headers };
+  if (token) finalHeaders.Authorization = `Bearer ${token}`;
+
+  const init = { method, headers: finalHeaders, signal };
+  if (body !== undefined) {
+    if (body instanceof Blob || body instanceof ArrayBuffer || typeof body === 'string') {
+      init.body = body;
+    } else {
+      if (!finalHeaders['Content-Type'] && !finalHeaders['content-type']) {
+        finalHeaders['Content-Type'] = 'application/json';
+      }
+      init.body = JSON.stringify(body);
+    }
+  }
+
+  const res = await fetch(buildUrl(path, params), init);
+  const ct = res.headers?.get?.('content-type') || '';
+  let data = null;
+  if (res.status !== 204) {
+    if (ct.includes('application/json')) {
+      data = await res.json().catch(() => null);
+    } else if (typeof res.text === 'function') {
+      const text = await res.text().catch(() => '');
+      data = parseJsonSafe(text) ?? text;
+    }
+  }
+
+  if (!res.ok) {
+    handleUnauthorized(res.status);
+    throw buildError(res.status, data);
+  }
+
+  return { data, status: res.status, headers: res.headers };
+}
+
+// 轻量兼容对象：保持与原 axios 实例一致的 .get/.post/.patch/.put/.delete 签名，
+// 返回 { data, status, headers }，错误挂 err.response = { status, data }。
+const api = {
+  get: (path, opts) => request('GET', path, opts),
+  delete: (path, opts) => request('DELETE', path, opts),
+  post: (path, body, opts) => request('POST', path, { ...opts, body }),
+  patch: (path, body, opts) => request('PATCH', path, { ...opts, body }),
+  put: (path, body, opts) => request('PUT', path, { ...opts, body }),
+};
 
 export default api;
 
 // ---- helpers ----
 
 /**
- * AI 聊天（SSE 流式）。axios 不支持流式响应，用原生 fetch 逐行解析。
+ * AI 聊天（SSE 流式）。原生 fetch 逐行解析。
  * 事件回调：onDelta（文本增量）、onFiles（引用的文件列表）。
- * 用 AbortSignal 中止；非 2xx 抛 Error（message 为后端中文提示）。
+ * 用 AbortSignal 中止；非 2xx 抛 Error（message 为后端提示）。
  */
 export async function chatStream(messages, { onDelta, onFiles, signal } = {}) {
   const token = getToken();
@@ -182,15 +240,13 @@ export async function getFileUrl(id, { download = false, signal } = {}) {
   return data;
 }
 
-// 统计面板固定看 30 天（面板上的区间切换器已移除）：显式带上 range，既与后端默认值
-// 一致，也避免后端改默认值时面板口径被静默改掉。
+// 统计面板固定看 30 天：显式带上 range，避免后端改默认值时面板口径静默变化。
 export async function getStats({ signal } = {}) {
   const { data } = await api.get('/stats', { params: { range: 30 }, signal });
   return data;
 }
 
-// Trailing-year daily activity for the dashboard heatmap — independent of
-// getStats' range.
+// Trailing-year daily activity for the dashboard heatmap — independent of getStats' range.
 export async function getHeatmap({ signal } = {}) {
   const { data } = await api.get('/stats/heatmap', { signal });
   return data;
@@ -208,19 +264,41 @@ export async function search(q, { signal } = {}) {
 }
 
 // Upload file directly through Worker native R2 binding (single PUT, max 100 MB).
-export async function uploadFile({ file, folderId, onProgress }) {
-  const reportProgress = (e) => {
-    if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
-  };
-
-  const { data } = await api.put('/files/upload', file, {
-    params: {
-      filename: file.name,
-      folder_id: folderId || null,
-      size: file.size,
-    },
-    headers: { 'Content-Type': 'application/octet-stream' },
-    onUploadProgress: reportProgress,
+// 使用原生 XHR 保留精确上传进度回调（fetch 目前仍无稳定的 upload progress）。
+export function uploadFile({ file, folderId, onProgress }) {
+  const url = buildUrl('/files/upload', {
+    filename: file.name,
+    folder_id: folderId || null,
+    size: file.size,
   });
-  return data;
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url, true);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    const token = getToken();
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+
+    if (onProgress && xhr.upload) {
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && e.total) {
+          onProgress(Math.round((e.loaded / e.total) * 100));
+        }
+      };
+    }
+
+    xhr.onload = () => {
+      const data = parseJsonSafe(xhr.responseText) ?? xhr.responseText;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data);
+      } else {
+        handleUnauthorized(xhr.status);
+        reject(buildError(xhr.status, data));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error(i18n.t('common.actionFailed')));
+    xhr.onabort = () => reject(new DOMException('Upload aborted', 'AbortError'));
+    xhr.send(file);
+  });
 }

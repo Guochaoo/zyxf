@@ -126,6 +126,33 @@ describe('Preview：下载', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  test('右上角下载按钮下载中走 aria-busy（不禁用变灰）并展示 SpinnerGlyph', async () => {
+    let resolveDownload;
+    downloadFileByIdMock.mockImplementation(
+      () => new Promise((r) => { resolveDownload = r; })
+    );
+    render(<Preview file={zipFile} onClose={() => {}} />);
+
+    const btn = screen.getByRole('button', { name: '下载' });
+    fireEvent.click(btn);
+
+    await waitFor(() => {
+      const busyBtn = screen.getByRole('button', { name: '下载中…' });
+      expect(busyBtn).toHaveAttribute('aria-busy', 'true');
+      expect(busyBtn).not.toBeDisabled();
+      expect(busyBtn.querySelector('.rb-spinner')).toBeTruthy();
+    }, FIND);
+
+    // 忙碌中再次点击不重复触发下载
+    fireEvent.click(screen.getByRole('button', { name: '下载中…' }));
+    expect(downloadFileByIdMock).toHaveBeenCalledTimes(1);
+
+    resolveDownload();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '下载' })).toHaveAttribute('aria-busy', 'false');
+    }, FIND);
+  });
+
   test('右上角关闭按钮触发 onClose', () => {
     const onClose = vi.fn();
     render(<Preview file={zipFile} onClose={onClose} />);

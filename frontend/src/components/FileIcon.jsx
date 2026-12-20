@@ -56,7 +56,7 @@ for (const e of SHEET_EXTS) if (ALLOWED_EXTS.has(e)) EXT_MAP[e] = BsFiletypeXls;
 // 压缩包统一用通用文档图标（不预览，只下载）
 for (const e of ARCHIVE_EXTS) EXT_MAP[e] = BsFileEarmark;
 
-const ICON_COLOR = 'text-slate-600';
+const ICON_COLOR = 'text-ink-2';
 
 export default function FileIcon({ type, ext, className = 'w-5 h-5' }) {
   const key = normalizeExt(ext);

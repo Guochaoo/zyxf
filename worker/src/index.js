@@ -3,6 +3,8 @@ import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { authMiddleware } from './auth.js';
 import { dbRun } from './db.js';
+import { CORS_MAX_AGE_SEC, DAY_MS, DEFAULT_LOG_RETENTION_DAYS, SYNC_CRON } from './constants.js';
+import { logError } from './logger.js';
 
 import authRoutes from './routes/auth.js';
 import folderRoutes from './routes/folders.js';
@@ -10,13 +12,16 @@ import fileRoutes from './routes/files.js';
 import statsRoutes from './routes/stats.js';
 import searchRoutes from './routes/search.js';
 import chatRoutes from './routes/chat.js';
-import syncRoutes from './routes/sync.js';
+import syncRoutes, { syncBucketToD1 } from './routes/sync.js';
 
 const app = new Hono();
 
-// 1. 安全与通用中间件
+// 1. 请求追踪 ID + 安全与通用中间件
 app.use('*', async (c, next) => {
+  const reqId = c.req.header('X-Request-Id') || crypto.randomUUID();
+  c.set('requestId', reqId);
   await next();
+  c.res.headers.set('X-Request-Id', reqId);
   if (c.req.path.includes('/raw')) {
     c.res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
     c.res.headers.delete('X-Frame-Options');
@@ -30,7 +35,7 @@ app.use('*', async (c, next) => {
     origin: origin === '*' ? '*' : origin.split(',').map((s) => s.trim()),
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
-    maxAge: 86400,
+    maxAge: CORS_MAX_AGE_SEC,
   })(c, next);
 });
 
@@ -64,17 +69,21 @@ app.notFound(async (c) => {
 });
 
 app.onError((err, c) => {
-  console.error('Worker error:', err);
+  logError('unhandled', c, err);
   const status = typeof err.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
-  return c.json({ error: err.message || '内部服务器错误' }, status);
+  return c.json({ error: err.message || '内部服务器错误', requestId: c.get('requestId') || null }, status);
 });
 
-export async function scheduled(_event, env) {
+export async function scheduled(event, env) {
   if (!env?.DB) return;
+  if (event?.cron === SYNC_CRON) {
+    if (env.BUCKET) await syncBucketToD1(env);
+    return;
+  }
   const now = Date.now();
   const rawDays = Number(env.DOWNLOAD_LOG_RETENTION_DAYS);
-  const retentionDays = Number.isFinite(rawDays) && rawDays > 0 ? rawDays : 400;
-  const cutoff = now - retentionDays * 86400000;
+  const retentionDays = Number.isFinite(rawDays) && rawDays > 0 ? rawDays : DEFAULT_LOG_RETENTION_DAYS;
+  const cutoff = now - retentionDays * DAY_MS;
   await dbRun(env.DB, 'DELETE FROM download_logs WHERE downloaded_at < ?', cutoff);
   await dbRun(env.DB, 'DELETE FROM oauth_exchange_codes WHERE expires_at < ?', now);
 }

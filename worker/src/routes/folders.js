@@ -57,14 +57,16 @@ app.get('/tree', async (c) => {
   };
 
   const rootFiles = (filesOf.get(null) || []).slice().sort(cellCompare).map(nodeFiles);
-  return respondWithEdgeCache(c, '/api/folders/tree', { tree: build(null), files: rootFiles }, 60);
+  return respondWithEdgeCache(c, '/api/folders/tree', { tree: build(null), files: rootFiles }, TREE_CACHE_TTL_SEC);
 });
+
+import { FOLDER_BATCH_SIZE, TREE_CACHE_TTL_SEC } from '../constants.js';
 
 // 辅助函数：通过递归 CTE 计算一组文件夹的后代文件累计总大小
 async function computeFolderSizes(db, folderIds) {
   if (!folderIds || !folderIds.length) return {};
   const map = {};
-  const BATCH_SIZE = 50;
+  const BATCH_SIZE = FOLDER_BATCH_SIZE;
   for (let i = 0; i < folderIds.length; i += BATCH_SIZE) {
     const chunk = folderIds.slice(i, i + BATCH_SIZE);
     const placeholders = chunk.map(() => '?').join(',');
@@ -193,7 +195,7 @@ app.post('/', requireAdmin, async (c) => {
   const parentId = body.parent_id === undefined || body.parent_id === null || body.parent_id === 0 ? null : parseInt(body.parent_id, 10);
 
   if (!name) return c.json({ error: '文件夹名称不能为空' }, 400);
-  if (/[\/\\]/.test(name)) return c.json({ error: '文件夹名称不能包含路径分隔符' }, 400);
+  if (/[/\\]/.test(name)) return c.json({ error: '文件夹名称不能包含路径分隔符' }, 400);
 
   if (parentId !== null) {
     const parent = await dbGet(c.env.DB, 'SELECT id FROM folders WHERE id = ?', parentId);
@@ -238,7 +240,7 @@ app.patch('/:id', requireAdmin, async (c) => {
     : folder.parent_id;
 
   if (!newName) return c.json({ error: '名称不能为空' }, 400);
-  if (/[\/\\]/.test(newName)) return c.json({ error: '文件夹名称不能包含路径分隔符' }, 400);
+  if (/[/\\]/.test(newName)) return c.json({ error: '文件夹名称不能包含路径分隔符' }, 400);
 
   // 防环检测
   if (newParentId === id) return c.json({ error: '不能将文件夹移动到自己内部' }, 400);

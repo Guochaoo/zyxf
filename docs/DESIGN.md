@@ -1,5 +1,7 @@
 # 仲英学辅资料库 · 设计系统规范
 
+> **令牌与常量真值表**：色值、字号、圆角、阴影、`z-index`、模糊、动效与前后端共享常量的**完整数值表**已独立收口至 [TOKENS.md](file:///f:/Code/zyxf/docs/TOKENS.md)（CSS 唯一定义源：`frontend/src/styles/tokens.css`，自动门禁：`frontend/src/test/tokens.test.js`）。本文档聚焦设计哲学、页面/组件排版与关键实现约束。
+>
 > **文档定位**：本文档描述 zyxf（仲英学辅资料库）**已经实现**的界面规范，每条都能在代码里找到出处。设计语言受 Vercel 启发（压缩字距、shadow-as-border、多值阴影栈），但 Vercel 官网里本项目**未落实**的内容（Workflow Pipeline、Trust Bar、Metric Cards、Image Treatment、多档断点表、英文示例文案等）不再收录——避免后来者照着做不存在的组件。
 >
 > **品牌与硬约束**
@@ -47,7 +49,8 @@
 - 用途边界：四个 token 既服务统计面板，也承担**语义色**（错误 / 文件族别），因此不再声称「只在仪表盘使用」。除此之外的颜色只来自中性色阶，以及下面两处自有配色。
 
 ### 三处自有配色（改动时不要再扩散）
-- **导航菜单 `StaggeredMenu`**：开关按钮黑底白字（hover #1a1a1a + 双层投影 rgba(0,0,0,.25) 0 0 0 1px / rgba(0,0,0,.2) 0 2px 4px）；面板是白底（`--surface`），但强调色用紫 `--sm-accent` = #5227FF（社交标题与链接 hover）；账号操作图标分色——登录 #3fae6b（底 rgba(63,174,107,.12)）、退出 #d10d0d（底 rgba(209,13,13,.1)）。
+- **圆角（6 档语义 token + 2 处特例）**：`rounded-xs` 4px / `rounded-sm` 6px / `rounded-control` 10px / `rounded-card` 12px / `rounded-panel` 14px / `rounded-pill` 9999px；完整映射与 `z-index` 分层见 [TOKENS.md](file:///f:/Code/zyxf/docs/TOKENS.md)。
+- **导航菜单 `StaggeredMenu`**：开关按钮黑底白字（hover #1a1a1a + 双层投影 rgba(0,0,0,.25) 0 0 0 1px / rgba(0,0,0,.2) 0 2px 4px）；面板是白底（`--surface`），强调色用紫 `--sm-accent` = #5227FF（文字/hover 用 `--sm-accent-text`，暗色下提亮为 `#a78bfa` 保对比度）；账号操作图标分色——登录 `var(--green-text)`（hover 底 `var(--green-soft)`）、退出 `var(--red-text)`（hover 底 `var(--red-soft)`）。
 - **关于我们页**：直角 + 细边，配色自成一页（字体与全站同一套系统字体栈，早期文档里的 DM Sans 已不存在，见 §4）。
 - **AI 搜索卡（`.rb-ai-card` / `.rb-ai-icon`，`index.css` 的 `--rb-ai-c1…c6` 与 `--rb-ai-rainbow`）**：`linear-gradient(100deg, #5227FF → #A64BFF → #FF3D9A → #FFB03D → #3DDC97 → #3D9AFF → #5227FF)`，`background-size: 300% 100%` + `rb-ai-flow` 6s 线性流动。三处用途：AI 图标自身的渐变填充（`RiSearchAiLine`，**透明底**——不做彩色底块，渐变 stop 引 `--rb-ai-c1/c3/c6` 紫→粉→蓝，小尺寸下橙/绿会显脏）、结果卡 1.5px 描边环、查找中卡片外溢的模糊泛光（`rb-ai-card__halo`，`blur(7px)` + `rb-ai-halo` 呼吸）。它是**刻意的例外**（参考效果的彩虹流光就是这样），别把这支渐变挪到别的组件上；牌面其余部分仍消费 token（卡片内层 `var(--surface)`、次级文字 `--ink-2`）。
 
@@ -68,14 +71,16 @@
 ### 语义 token（亮色；`index.css :root`）
 - 文字阶：`--ink` #171717 · `--ink-2` rgba(23,23,23,.65)（次级文字，如目录树行、聊天正文）· `--ink-3` rgba(23,23,23,.45)（三级文字、占位符、目录标签）
 - 表面阶：`--page` #f8f8f8 · `--surface` #ffffff · `--inset` #f7f8f9（图表 / 内嵌面板、目录树激活项）· `--field` #efefef（卡片头部条、输入槽、分段控件底、热力图空格、菜单主题/语言按钮底）· `--app-sidebar` #ececee（资料库左栏）
-- 线与态：`--hover` rgba(23,23,23,.05)（行 hover、浮层选项 hover）· `--line` rgba(23,23,23,.08)（细分割线）· `--line-strong` rgba(23,23,23,.14)（**表单 hairline**、富文本引用线、图谱文件节点描边）
+- 线与态：`--hover` rgba(23,23,23,.05)（行 hover、浮层选项 hover）· `--hover-strong` rgba(23,23,23,.09)（强调态 hover，如搜索结果下载按钮）· `--line` rgba(23,23,23,.08)（细分割线）· `--line-strong` rgba(23,23,23,.14)（**表单 hairline**、富文本引用线、图谱文件节点描边）· `--focus-ring` hsla(212,100%,48%,1)（键盘 Focus Blue 焦点环）
+- 成对状态色与图表扩展：`--accent-soft` / `--orange-soft` / `--red-soft` / `--green-soft`（经 `color-mix(in oklab, var(--*) 12%–14%, var(--surface))` 随主题自适应）；`--accent-text` #124fff · `--orange-text` #b45309 · `--red-text` #d10d0d · `--green-text` #1f7a40（Toast、错误胶囊、菜单登录/退出图标）；`--chart-5` #8b5cf6 · `--chart-6` #14b8a6（类型分布第 5/6 档）· `--chart-cursor` rgba(23,23,23,.14)（图表悬停游标）
 - 图谱专用：`--kg-label-stroke` #ffffff（亮色下给图谱标签白衬边；暗色为 `transparent`）
 
 ### 暗色主题（`[data-theme='dark']`）
 - 反转核心阶：`--ink` #ededed · `--ink-2` rgba(237,237,237,.65) · `--ink-3` rgba(237,237,237,.45) · `--page` #161616 · `--surface` #1e1e1e · `--inset` #222222 · `--field` #282828 · `--app-sidebar` #1a1a1a
-- 线：`--hover` rgba(255,255,255,.06) · `--line` rgba(255,255,255,.1) · `--line-strong` rgba(255,255,255,.16)
-- **四个数据色不变**（`--accent/--orange/--red/--green` 只定义一次）
-- 个别组件仍需显式适配：白毛玻璃遮罩在暗色改为黑毛玻璃，菜单头像圆底在暗色回到 `--inset`
+- 线与态：`--hover` rgba(255,255,255,.06) · `--hover-strong` rgba(255,255,255,.1) · `--line` rgba(255,255,255,.1) · `--line-strong` rgba(255,255,255,.16) · `--chart-cursor` rgba(237,237,237,.18)
+- **四个数据原色不变**（`--accent/--orange/--red/--green` 与 `--chart-5/--chart-6` 只定义一次），成对软底通过 `color-mix` 自动随 `--surface` 转深；**成对文字色在暗色提亮**：`--accent-text` #7cb8ff · `--orange-text` #ffb066 · `--red-text` #ff7b80 · `--green-text` #62d18d
+- 组件一律消费语义 token，不再依赖 Tailwind `dark:` 前缀（本仓库 Tailwind v4 未启用 `@custom-variant dark`）
+- 个别组件仍需显式适配：白毛玻璃遮罩在暗色改为黑毛玻璃，菜单头像圆底在暗色回到 `--inset`，Toast 卡片补浅色细环 + 深投影
 
 ### 表面与遮罩
 - **磨砂遮罩 `.rb-frost-backdrop`**：亮色 rgba(255,255,255,.46) + `backdrop-filter: blur(5px)`；暗色 rgba(0,0,0,.46)。StaggeredMenu、使用须知弹窗、知识图谱全屏弹窗共用。
@@ -168,16 +173,16 @@
 - **浏览页卡片**（文件列表 / 知识图谱）：`bg-surface rounded-[14px]`，**无边框无阴影**；卡片内部用 `PanelHeader` 灰条（文件列表用的是表头行）
 - **图表舞台**：`.insight-chart-stage` + `.insight-chart-cursor`（1px 竖线）+ `.insight-chart-tooltip`（圆角 10px、11px 文字、`min-width: 132px`、双层投影）；liveline 自带的悬浮气泡被 CSS 隐藏，只用自绘提示
 
-### 文件列表（资料库中列）
-- **表头行**：`bg-field`（#efefef）灰底、12px、文字被 `.rb-table-heading` 强制为 `var(--ink)`；窄屏隐藏（`hidden sm:flex`）
-- **行**：`px-3 sm:px-4 py-3 sm:py-2.5`，hover 由 **GlideList 滑动高亮条**表达，色值 `bg-hover` = rgba(23,23,23,.05)；**没有分隔线**，也没有描边
-- **行反馈**：按下 `active:scale-[0.98]`（**按在行内操作按钮上时不缩放**，原因见下条）；键盘焦点 `focus-visible:ring-2 ring-inset ring-ink/30`
-- **日期 / 元信息**：12px `slate-400`（#808080）
-- **大小胶囊 `.records-tag`**：圆角 6px、12px / 500、`2px 8px` 内边距；颜色由 `--tag-base` 经 `color-mix` 派生，按列表内大小的 6 档分位取绿 → 蓝 → 紫 → 粉紫 → 粉 → 红（列表里唯一的彩色元素）
+### 文件列表（资料库中列，借鉴 BoardUI `Table`）
+- **结构**：复用 `components/Table.jsx` 原生语义 `<table>`（`size="sm"`，行高 `44px`），自带零重渲染横向浮动滚动条与溢出边缘渐隐；加载中通过 `isLoading` 保持真实表头不闪烁，仅在 `<tbody>` 渲染同形状 `Skeleton` 行。
+- **表头行与列头排序**：`bg-field` 底色、12px / 500；「名称 / 大小 / 修改时间」三列可点击排序（`aria-sort`，三态循环：`asc → desc → manual` 恢复默认手动顺序），工具栏不再保留独立排序分段框。窄屏（`< sm`）隐藏「大小 / 修改时间」列。
+- **行与分隔**：极淡 `border-b border-line` 横向分隔线（末行无），hover `bg-hover`（150ms）；键盘焦点 `focus-visible:ring-2 ring-inset ring-ink/30`
+- **日期 / 元信息**：12px `text-ink-3`
+- **大小胶囊 `.records-tag`**：借鉴 BoardUI Chip `caption` 变体——无边框、圆角 6px、`padding: 4px 6px`（高 24px 与行内操作按钮齐平）、`12px / 16px / 500 / +0.012em` + `tabular-nums`；组件仅传入语义色名 `data-tone="lime|cyan|blue|purple|orange|rose"`，亮/暗成对底字由 `tokens.css` 的 `--chip-*-{bg,fg}` 提供（列表里唯一的彩色元素）
 - **行操作按钮**：单色图标，`p-1 rounded`（4px）+ hover `bg-black/5`
 - **行操作按钮的命中区**：视觉盒/灰底仍是 **24×24**，命中区用 `::after` 外扩到 **28×44**——横向各 2px 是上限（按钮间距 `gap-1` = 4px，各扩一半正好在中线相遇，不会吃掉相邻按钮的盒子），纵向撑满行高。原因：按钮只有 24px 见方而行高 44px，紧贴按钮的那一圈（含灰框圆角**外侧**）原先命中的是**行本身**，点偏一点就从「下载」变成「打开预览 / 进入文件夹」。操作列容器自身也 `self-stretch` 撑满行高，列内点空处一律不落到行上。⚠️ 行按下缩放会把按钮从光标下移开：按钮在行最右端，以**行中心**为原点缩放 0.98 会让它左移约 6.6px，光标抬起时已落在按钮外、click 归给行——所以按在按钮上时行不缩放（`not-has-[button:active]:active:scale-[0.98]`）
-- **拖放指示**：中性——拖入 `rgba(0,0,0,.05)` 底 + 1px inset ring，插入线 `inset 0 2px 0 rgba(0,0,0,.6)`
-- **浮动提示胶囊**：中性（`bg-black/5` + 1px `black/10` 边框）；错误态用语义红（`text-red` + #fef2f2 底 + #fecaca 边）
+- **拖放指示**：中性——拖入 `bg-hover` 底 + `ring-1 ring-inset ring-line-strong`，插入线 `inset 0 2px 0 var(--ink-2)`
+- **浮动提示胶囊**：中性（`bg-black/5` + 1px `black/10` 边框）；错误态用语义红成对 token（`text-red-text bg-red-soft border-red/30`）
 
 ### 目录树（左栏 `FolderTree`）
 - 区块标签「目录」：12px / 500，色 `--ink-3`
@@ -192,7 +197,7 @@
 ### 搜索（中列工具栏与移动端）
 - **位置**：宽屏（`lg` 及以上）下常驻于中列工具栏左侧，弹性自适应延展至排序分段按钮前（`flex-1 max-w-none`，34px 高度与右侧工具按钮严格齐平），左栏不再放置搜索框；移动端（`lg` 以下）独立一行（`w-[92%]` 居中），位于品牌行下方
 - **胶囊 `.rb-search-pill`**：白底、圆角 14px、**无描边**；`focus-within` 只加一层极浅投影 rgba(0,0,0,.05) 0 2px 4px；内部 `input` 背景 / 描边 / 焦点环全部清空
-- **下拉 `.rb-search-dropdown`**：圆角 14px、毛玻璃背景（`blur(16px) saturate(180%)` + 亮色 65% / 暗色 72% 表面色半透明）、1px 细环 + 内嵌高光 + 柔光投影；结果行 hover 浅灰半透遮罩（`bg-black/5` / `dark:bg-white/5`），纵向高度按候选条目自适应包裹（无底部空白），上限 **70vh**——候选很多时面板涨到浏览器高度的 70% 后在结果区内部滚动；矮窗口下再被「输入框下方剩余高度」夹住，绝不溢出视口底部。**有输入就展开**（不再等本地搜索返回）：AI 入口不依赖命中结果，等请求回来才展开会让入口慢半拍
+- **下拉 `.rb-search-dropdown`**：圆角 14px、毛玻璃背景（`blur(16px) saturate(180%)` + 亮色 65% / 暗色 72% 表面色半透明）、1px 细环 + 内嵌高光 + 柔光投影；结果行 hover 用语义 `hover:bg-hover`（下载按钮用 `hover:bg-hover-strong`），文字与占位统一消费 `text-ink` / `text-ink-2` / `text-ink-3`；纵向高度按候选条目自适应包裹（无底部空白），上限 **70vh**——候选很多时面板涨到浏览器高度的 70% 后在结果区内部滚动；矮窗口下再被「输入框下方剩余高度」夹住，绝不溢出视口底部。**有输入就展开**（不再等本地搜索返回）：AI 入口不依赖命中结果，等请求回来才展开会让入口慢半拍
 - 下拉容器自身定色 `.rb-search-dropdown { color: var(--ink) }`，子元素靠继承；**不要写成 `.rb-search-dropdown *`**——未分层（unlayered）规则按 Cascade Level 5 优先于任何 `@layer`，递归刷色会把框内 `text-slate-400` / `text-red` / `text-amber-400` 全部压成墨色（issue #69，2026-11 修）。次级色 / 语义色直接用 utilities 即可；`.rb-ai-card__sub` / `.rb-ai-card__error` 保留为组件自有类，不再承担「压过层外规则」的职责。
 - **AI 搜索卡 `.rb-ai-card`**（下拉顶部常驻，三态）：
   - **入口态**：一行 hover 高亮（与结果行同语汇，不是卡片）＝ 渐变填充的 AI 图标 `RiSearchAiLine`（19px、**透明底**，紫→粉→蓝）+ 「AI 搜索更多结果」+ 右 chevron
@@ -233,11 +238,11 @@
 - 线上生产直接使用 **Cloudflare Workers AI**（`env.AI`），未绑定时接口返回 503 → 「AI 功能未配置」；已移除设置页
 
 ### 弹窗、通知与遮罩
-- **上传 / 重命名弹窗**：`.rb-card` 阴影栈 + `bg-white` + 8px 圆角（`rounded-lg`），自带**纯黑遮罩**（重命名 `bg-black/35`、上传 `bg-black/60`），不用磨砂遮罩；弹窗内部固定亮色（白底 + `slate-900` 文字，输入框带 `slate-200` 细边），**暗色主题下弹窗仍是白底**；上传弹窗含拖放区（`border-2 border-dashed border-slate-300`）与并行上传进度条（并行度 3；错误 `bg-red`、完成 `bg-[#1E8E3E]`、其余为墨黑进度）
+- **通用模态框 `Modal`（上传 / 新建文件夹 / 重命名 / 确认）**：全部统一复用 `components/Modal.jsx`（借鉴 BoardUI `ModalHeader` / `ModalBody` / `ModalFooter` 三段式）。容器为 `--surface` 底、14px 圆角（`rounded-panel`）、`border-line` 细边、`shadow-dialog` 阴影栈；遮罩为 `.rb-modal-backdrop`（`--modal-backdrop` + `backdrop-filter: blur(5px)`，亮暗双色自动切换）；底栏 `ModalFooter` 带 `border-t border-line` 与 `--inset` 浅托底，主次按钮统一 `ModalButton`（`primary` 反色墨黑 / `secondary` 细环白底）；输入弹窗统一 `.rb-modal-input`（聚焦 `--focus-ring`）。上传弹窗（`size="lg"`）含 BoardUI `FileUpload` 风格拖放区、周边 SVG 进度环、顶部浮动百分比徽章与并行度 3 的多文件队列，单文件进度条统一复用 `components/ProgressBar.jsx`（`translate` 合成层动画 + `0%` 不定态扫光）。
 - **底部悬浮胶囊 `FloatingPill`**：拖拽提示 / 移动错误 / 同步结果共用骨架，`fixed` 居中 + 全圆角 + Tailwind 默认 `shadow-md` + 12px 文字
-- **使用须知 `NoticeModal`**：首次访问的条款弹窗，`localStorage` 记录同意状态（升级条款递增版本号即重新展示）；用磨砂遮罩，**没有关闭按钮**，不同意无法进入站点。卡片最大 520px、圆角 14px、`--surface` 底、走 §6 的 Modal 阴影栈；标题 18px / 600 / +0.01em，条目 12.5px（`--ink-2`，标题 600），列表底部 16px 渐隐；同意按钮是**全宽墨黑按钮**（圆角 12px、文字 `#fff`、14px / 600），不复用 `rb-btn-dark`。**卡片本体拆在 `NoticeCard.jsx`（纯展示件）**：它是首屏最长的正文、也就是 LCP 元素，构建期由 `src/shell/boot.jsx` 预渲染进 `index.html`，React 挂载时**接管而不是重画**——重画会把 LCP 推回 JS 就绪时刻。
-- **Toast**：顶部通知卡（`top: 50px`、宽 330px、圆角 8px、四种类型 error 红 / success 绿 / info 蓝 / warning 橙 + wave 装饰 + 圆形图标底 + 主标题 15px/700 + 副行 13px）；从上方滑入滑出；用于登录 / 注册结果、同步结果等
-- **遮罩分两种**：磨砂 `.rb-frost-backdrop`（§2）用于 StaggeredMenu、使用须知、知识图谱全屏弹窗；上传（`bg-black/60`）、重命名（`bg-black/35`）与文件预览（`bg-black/60`）用自己的纯黑半透明遮罩。打开任一弹层都锁 `body` 滚动
+- **使用须知 `NoticeModal`**：首次访问的条款弹窗，`localStorage` 记录同意状态（升级条款递增版本号即重新展示）；用磨砂遮罩，**没有关闭按钮**，不同意无法进入站点。卡片最大 520px、圆角 14px、`--surface` 底、走 §6 的 Modal 阴影栈；标题 18px / 600 / +0.01em，条目 12.5px（`--ink-2`，标题 600），列表底部 16px 渐隐；同意按钮是**全宽反色主按钮**（`bg-ink text-page`、hover `var(--ink-2)`、圆角 12px、14px / 600），暗色下自动反转不出现白底白字。**卡片本体拆在 `NoticeCard.jsx`（纯展示件）**：它是首屏最长的正文、也就是 LCP 元素，构建期由 `src/shell/boot.jsx` 预渲染进 `index.html`，React 挂载时**接管而不是重画**——重画会把 LCP 推回 JS 就绪时刻。
+- **Toast / 轻提示**：借鉴 BoardUI `Toast & Notification`，锚定**右下角**（`bottom-end`，距底/右 `16px`，宽 `360px`、`rounded-card`、`--surface` 底、`border-line` 细边 + `shadow-toast`）。根节点挂载 `<Toaster position="bottom-end" limit={3} />`，任意模块可调用 `toast.success / error / info / warning / update / dismiss`；既有声明式 `<Toast />` 复用同一张卡片。底部附 `2px` 合成层倒计时进度条，悬停或聚焦整栈自动暂停。
+- **遮罩分两种**：磨砂 `.rb-frost-backdrop`（§2）用于 StaggeredMenu、使用须知、知识图谱全屏弹窗；通用 `Modal`（上传 / 新建 / 重命名 / 确认）用同源磨砂 `.rb-modal-backdrop`；文件预览（`bg-black/60`）用纯黑半透明遮罩。打开任一弹层都锁 `body` 滚动
 - **启动失败兜底（白屏）**：模块求值或首屏渲染抛错时 `#root` 会空着，`bootError.js` 直接接管并画一张卡（原生 DOM + 内联样式——此时的成因可能就是样式表没加载，不能依赖 Tailwind）：面向用户只有「页面出了点问题」+ 一句怎么办（含联系邮箱）+ 墨黑刷新按钮（14px 圆角、与站点 CTA 同款，但内联写死）；**原始错误与堆栈只在开发环境展开**（`import.meta.env.DEV`），生产环境仅 `console.error`，不把内部标识符摆到用户面前。只在 `#root` 无子元素时接管，运行期偶发错误不会清掉已经可用的界面
 
 ### 资料库之外的页面
@@ -278,7 +283,7 @@
 
 ### 下载热力图（统计面板首行左卡）
 - GitHub 风格年度网格：**周一开头**的周列 × 7 行，顶部月份轴（1月 … 12月，`whitespace-nowrap` 单行，允许向右溢出），左侧星期标签每两行标一个
-- 颜色 = 5 档蓝色 ramp：`var(--field)` → rgba(61,154,255,.35/.55/.78) → `var(--accent)`；档位 = `min(4, ceil(sqrt(当日下载数 / 峰值) × 4))`（开方，避免单日尖峰压平其余活跃日）
+- 颜色 = 5 档蓝色 ramp：`var(--field)` → `color-mix(in srgb, var(--accent) 35%/55%/78%, transparent)` → `var(--accent)`；档位 = `min(4, ceil(sqrt(当日下载数 / 峰值) × 4))`（开方，避免单日尖峰压平其余活跃日）
 - 格子自适应 12–22px（取高度优先、宽度封顶），间隙 5px、内边距 `px-3 pb-3`；宽度不够时**从最左侧（最旧周）裁剪**而不是滚动，网格在剩余空间居中；面板 `rounded-control bg-surface`（10px 圆角、无边框无阴影、随行高撑满）
 - 标题行 = 蓝色圆底徽章 + 白色下载箭头 + 卡片名 + 右侧「少 ▫▫▫▫▫ 多」图例（9px 方块）
 - 悬浮 / 聚焦 tooltip：日期 + 当日下载数，优先显示在格子上方，顶部行翻转到下方，绝不遮挡被悬停格子；单元格本身 `tabIndex=0` + `aria-label` 播报
@@ -295,10 +300,10 @@
 ## 5. 布局原则
 
 ### 栅格与容器
-- **浏览路由**（`/`、`/folder/:id`，以及覆盖层的 `/settings`、`/settings/:section`——它背后照常渲染资料库）使用三栏 docs 布局：左栏 **250px**（`fixed`、通到视口左缘、`--app-sidebar` 底色、无分割线）+ 中列 `w-full min-w-0`（**自身不滚动**，滚动发生在文档层：`html` 有 `overflow-y: scroll` + `scrollbar-gutter: stable`）+ 右栏 **300px**（`fixed` 且内部滚动，只放知识图谱一张卡片，右侧留 8px、顶部 61.5px 与中列对齐）
+- **浏览路由**（`/`、`/folder/:id`）使用两栏 docs 布局：左栏 **250px**（`fixed`、通到视口左缘、`--app-sidebar` 底色、无分割线）+ 中列 `w-full min-w-0`（**自身不滚动**，滚动发生在文档层：`html` 有 `overflow-y: scroll` + `scrollbar-gutter: stable`）；原右侧 `300px` 知识图谱栏已移除，宽屏工具栏右侧留 `lg:pr-[112px]` 让开固定「菜单」按钮，文件列表本体铺满整行。
 - 左栏可收起（默认展开）：收起时中列 `padding-left` 归零（文件列表保持原左边距），需要让开左上角浮动按钮的**只有工具栏那一行**——工具栏自己按根节点的 `data-sidebar` 加 `lg:pl-[32px]`（`[.app-theme[data-sidebar='collapsed']_&]`）。32 的来历：浮动按钮占 `x=2~30`（宽 28），工具栏留到 32 之后，搜索胶囊左缘落在 `x=32`，于是「页面左缘 → 按钮左缘」与「按钮右缘 → 胶囊左缘」**都是 2px**，视觉上按钮正好居中于这段留白；**别把缩进加到整列上**，那会让文件列表一起右移、左侧空出一条。左上角浮出「展开侧边栏」按钮（`fixed left-[2px] top-[13px]`，`z-20`——`x=2` 与工具栏的 32px 一起构成上面那个「两侧都是 2px」的居中；**别写 `left: calc(50% - 14px)`**，`fixed` 的百分比参照视口而非这段留白，按钮会被推到屏幕中间；靠位置让开而非 z-index 压制），收起态与展开态给中列与按钮做 320ms 过渡，缓动用项目级 `EASE_COLLAPSE`（`cubic-bezier(0.22, 1, 0.36, 1)`）。**浮动按钮的淡入要延迟 240ms**（`transitionDelay`）——左轨从 `x=0` 滑到 `-250` 的途中会扫过按钮所在的 `x=2~30`，若瞬间淡入，前 ~130ms 会同时看到「半透明的浮动按钮」和「正在外滑的收起按钮」两个图标叠在浅色轨道底上，即点击收起时的闪动。240ms 的依据：实测左轨让开 `x=2` 在 243ms，而按钮要再过 ~30ms 才爬到肉眼可见（opacity ≥5% 在 276ms），所以这个提前量不会露出重叠，同时比保守的 320ms 更早出现。**淡入 150ms、淡出 320ms**：淡入只需尽快就位（150ms → 376ms 完全就位），淡出必须与开合同长，否则轨道还没盖住按钮它就淡完了，看着是「先没了」而不是「被收走」（实测 150ms 时 58ms 处只剩 0.28）。⚠️ 该按钮不能用 `transition-all`：`transition-property` 初始值是 `all`，会把 `left` 也带上过渡，悬停改样式时按钮会横向漂移。中列的内边距过渡**只在手动开合侧栏的短窗口内挂载**——路由进入资料库时 padding 会长大到 266px，常驻过渡会变成「两侧向中间收拢」的假入场动画（BUG-112）。⚠️ 时长 / 缓动必须**走内联样式**（`App.jsx` 顶部的 `SIDEBAR_TRANSITION`），不能拼成模板插值类名——Tailwind 只静态扫描源码文本，`lg:duration-[${SIDEBAR_MS}ms]` 这类插值一个规则都不会生成，动效会静默退化成默认 150ms（BUG-94；回归用例 `frontend/src/test/App.test.jsx`）。同理别给「只在某段时间才需要过渡」的元素单独挂 `transitionDuration`：`transition-property` 的初始值是 `all`，会把该元素所有可动画属性都带上过渡（中列那处因此显式写 `transitionProperty: 'padding'`）
 - **独立页**：外层都是 `mx-auto w-full`。统计面板直接铺满可用宽度；关于我们在外层内部再用 `max-w-7xl` 居中文档流；**公示栏与统计面板同一套边距**（四边都由 main 的 `px-4 pt-[11px] pb-6` 给出，内容铺满可用宽度，正文按 5/7/12/12 栅格铺开）；登录 / 注册外层 `max-w-7xl`，卡片 `max-w-[1100px]`
-- 中列工具栏：宽屏下左侧常驻搜索输入框，宽度自适应延展至排序按钮前（`flex-1`，34px 高度与右侧齐平）；各部分（搜索框、排序分段、操作按钮）之间间距统一保持 `gap-2`（8px）。右侧靠右并允许换行：排序分段（默认 / 名称 / 时间 / 大小，带滑动指示器，360ms）+ 刷新 / 返回上级图标按钮 + 管理员才有的「新建文件夹」「上传」；**工具栏自身没有底色**，白底的是它内部的按钮与分段外壳
+- 中列工具栏：宽屏下左侧常驻搜索输入框（`flex-1`，34px 高度与右侧齐平）；各部分间距统一 `gap-2`（8px）。右侧仅管理员可见「刷新同步」「新建文件夹」「上传」；原返回上级按钮与排序分段框已分别由面包屑导航与文件列表表头点击排序替代。**工具栏自身没有底色**，白底的是它内部的按钮
 
 ### 间距
 - 沿用 **Tailwind 默认 4px 步进**（未自定义 `spacing`）；实际高频值：4 / 6 / 8 / 10 / 12 / 14 / 15 / 16px
@@ -307,7 +312,7 @@
 
 ### 留白与分隔
 - **优先留白与表面色深浅**：卡片之间靠间距，列表行靠 hover 底色块，栏之间靠底色差
-- **细线只在功能必需处**：关于页 `border-t border-line`（`md` 以上去掉）与 CTA 按钮的 `border-line-strong`、搜索下拉底部状态行的 `border-t border-slate-200`、文件预览头部 `border-b border-line`、重命名输入框的 `border-slate-200`、上传弹窗的虚线拖放区
+- **细线只在功能必需处**：关于页 `border-t border-line`（`md` 以上去掉）与 CTA 按钮的 `border-line-strong`、通用 `Modal` 面板细边与底栏 `border-t border-line`、文件预览头部 `border-b border-line`、上传弹窗的虚线拖放区
 
 ### 圆角表
 | 半径 | 用例 |
@@ -354,7 +359,7 @@
 ## 7. 规范与禁忌
 
 ### 应当
-- 颜色、圆角、阴影一律用 token / 类（`var(--*)`、`rounded-card`、`shadow-btn`、`.rb-card`），不在组件里写死十六进制。**现有写死的场景**（改动时别再扩散）：关于我们页（自成一套配色）、上传 / 重命名弹窗（固定亮色 `bg-white` / `slate-900`）、文件大小胶囊的 6 档色阶、StaggeredMenu 的自定义菜单配色、列表错误胶囊的 `#fef2f2` / `#fecaca`
+- 颜色、圆角、阴影一律用 token / 类（`var(--*)`、`rounded-card`、`shadow-btn`、`.rb-card`），不在组件里写死十六进制。**现有写死的场景**（改动时别再扩散）：关于我们页（自成一套配色）、登录页右栏固定浅色表单（`rb-auth-light`）、StaggeredMenu 的自定义菜单配色（`--sm-accent` 与开关黑底白字）
 - 优先用留白与表面色深浅做分隔；细线只留给关于页与搜索下拉这类功能必需处
 - 三档字重：400 阅读 / 500 交互 / 600 标题；大字号用负字距（`h1/h2/h3` 已由 CSS 兜底）
 - 数据色只按语义用：下载 `--accent`、上传 `--orange`、今日与错误 `--red`、存储 / 成功 `--green`
@@ -402,13 +407,13 @@
 - 页面底 `var(--page)` #f8f8f8 · 卡片 `var(--surface)` #ffffff · 主文字 `var(--ink)` #171717 · 次级 `var(--ink-2)` · 三级 / 占位 `var(--ink-3)`
 - 按钮圆角 **14px**（主 / 工具栏）、ghost 与表单控件默认 6px（登录页输入框 14px）、卡片 `rounded-card` 12px、浏览页卡片 `rounded-[14px]`、内嵌面板与菜单快捷按钮 `rounded-control` 10px
 - 阴影：弹窗 `.rb-card` · 提拉胶囊 `shadow-btn` · 浮层 Level 3（§6）· Dashboard 卡片**无阴影**
-- 数据色：下载 `--accent` #3d9aff · 上传 `--orange` #f68f3c · 今日 / 错误 `--red` #ee5c61 · 存储 `--green` #3fae6b
-- 焦点环 hsla(212,100%,48%,1)，只给按钮 / 链接；表单控件聚焦无视觉
+- 数据色：下载 `--accent` #3d9aff · 上传 `--orange` #f68f3c · 今日 / 错误 `--red` #ee5c61 · 存储 `--green` #3fae6b（配对软底 `--*-soft` 与暗色提亮前景色 `--*-text`；类型分布第 5/6 档 `--chart-5`/`--chart-6`）
+- 焦点环 `var(--focus-ring)`（hsla(212,100%,48%,1)），只给按钮 / 链接；表单控件聚焦无视觉
 
 ### 示例提示词（按本项目写）
 - 「做一个统计卡片：`rounded-card bg-surface p-3`，标题行 = 14px 彩色圆底徽章（`IconBadge`，内含 `size-2` 的 lucide 图标、`strokeWidth={3}`）+ 13px/600 标题（下载热力图那种紧凑标题行才用 12px/500），主数值 17px/600 + `tabular-nums`，绘图区 `rounded-control bg-inset`。」
 - 「做一个工具栏按钮：`rb-toolbar-btn`（34px 高、白底、`--ink-2` 文字、14px 圆角、13px/500），hover 叠 1px 环 + 2px 极浅投影。」
-- 「做一个拖拽移动失败时浮现的错误胶囊（`FloatingPill`）：中性版是 `bg-black/5` + `black/10` 细边 + 全圆角；错误版换成语义红（`text-red` + #fef2f2 底 + #fecaca 边），约 4 秒后自动消失。」
+- 「做一个拖拽移动失败时浮现的错误胶囊（`FloatingPill`）：中性版是 `bg-black/5` + `black/10` 细边 + 全圆角；错误版换成语义红成对 token（`text-red-text bg-red-soft border-red/30`），约 4 秒后自动消失。」
 - 「做一个下载热力图卡片：GitHub 式周列 × 7 行、5 档蓝色 ramp（`var(--field)` → `var(--accent)`）、格子 12–22px / 间隙 5px、无边框白面板、标题行带蓝色徽章与「少 ▫▫▫▫▫ 多」图例、tooltip 在格子上方（顶部行翻到下方）。」
 
 ### 改动自检清单

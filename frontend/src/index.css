@@ -4,6 +4,7 @@
    `@config` 引入 tailwind.config.js 兼容旧 JS 配置），否则构建期被静默忽略。 */
 @import 'tailwindcss';
 @config '../tailwind.config.js';
+@import './styles/tokens.css';
 
 /* 覆写 lg 断点 1024→1100：三栏 docs 布局与 StaggeredMenu 面板收窄断点一致
    （DESIGN.md §响应式断点）。必须用 @theme 变量而非 tailwind.config.js 的 screens，
@@ -24,7 +25,7 @@ html,
 body,
 #root {
   height: 100%;
-  background: var(--page) !important;
+  background: var(--page);
   color: var(--ink);
 }
 
@@ -82,12 +83,12 @@ a,
 button:focus-visible,
 a:focus-visible,
 [role='button']:focus-visible {
-  outline: 2px solid hsla(212, 100%, 48%, 1);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
 ::placeholder {
-  color: var(--ink-3) !important;
+  color: var(--ink-3);
 }
 
 /* ---- DESIGN.md §3: Typography ---- */
@@ -98,41 +99,37 @@ a:focus-visible,
 }
 
 .app-theme h1 {
-  font-weight: 600 !important;
+  font-weight: 600;
   letter-spacing: -0.03em;
 }
 
 .app-theme h2 {
-  font-weight: 600 !important;
+  font-weight: 600;
   letter-spacing: -0.025em;
 }
 
 .app-theme h3 {
-  font-weight: 600 !important;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
 /* ---- DESIGN.md §2: shadow-as-border helpers ---- */
 .rb-card {
-  box-shadow:
-    rgba(0, 0, 0, 0.08) 0px 0px 0px 1px,
-    rgba(0, 0, 0, 0.04) 0px 2px 2px,
-    rgba(0, 0, 0, 0.04) 0px 8px 8px -8px,
-    #fafafa 0px 0px 0px 1px;
+  box-shadow: var(--shadow-card);
 }
 
 /* ---- DESIGN.md §4: Buttons ---- */
 
-/* Primary Dark CTA — #171717 bg, white text, 14px radius */
+/* Primary Dark CTA — var(--ink) bg, var(--page) text, panel radius */
 .rb-btn-dark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
   background: var(--ink);
-  color: var(--page) !important;
+  color: var(--page);
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   padding: 8px 16px;
   font-size: 14px;
   font-weight: 500;
@@ -158,15 +155,15 @@ a:focus-visible,
   justify-content: center;
   gap: 0.4rem;
   background: var(--surface);
-  color: var(--ink) !important;
+  color: var(--ink);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 8px 16px;
   font-size: 14px;
   font-weight: 500;
   line-height: 1.43;
   cursor: pointer;
-  box-shadow: rgba(0, 0, 0, 0.08) 0px 0px 0px 1px;
+  box-shadow: var(--line) 0px 0px 0px 1px;
   transition:
     box-shadow 180ms ease,
     background 180ms ease;
@@ -174,7 +171,8 @@ a:focus-visible,
 }
 
 .rb-btn-ghost:hover {
-  box-shadow: rgba(0, 0, 0, 0.12) 0px 0px 0px 1px;
+  box-shadow: var(--line-strong) 0px 0px 0px 1px;
+  background: var(--hover);
 }
 
 .rb-btn-ghost:disabled {
@@ -188,12 +186,12 @@ a:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  height: 34px;
+  height: var(--toolbar-h);
   padding: 0 12px;
   background: var(--surface);
   color: var(--ink-2);
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -212,13 +210,13 @@ a:focus-visible,
 
 .rb-toolbar-btn .sort-option,
 .rb-toolbar-btn .sort-option:hover {
-  background: transparent !important;
-  box-shadow: none !important;
+  background: transparent;
+  box-shadow: none;
 }
 
 /* ---- Brand bar / topbar ---- */
 .app-theme .rb-brand-title {
-  color: var(--ink) !important;
+  color: var(--ink);
   font-size: 17px;
   font-weight: 500;
   line-height: 1;
@@ -229,7 +227,7 @@ a:focus-visible,
 .app-theme .rb-search-pill {
   width: 100%;
   background: var(--surface);
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   transition: box-shadow 160ms ease;
 }
 
@@ -238,29 +236,29 @@ a:focus-visible,
 }
 
 .app-theme .rb-search-pill input {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-  outline: none !important;
-  border-radius: 14px !important;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+  border-radius: var(--radius-panel);
   font-size: 14px;
 }
 
 .app-theme .rb-search-pill input:focus {
-  border-color: transparent !important;
-  box-shadow: none !important;
-  outline: none !important;
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
 }
 
 /* Search dropdown — frosted glass with shadow stack */
 .rb-search-dropdown {
-  height: auto !important;
-  min-height: 0 !important;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.65) !important;
-  background: color-mix(in srgb, var(--surface) 65%, transparent) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
+  height: auto;
+  min-height: 0;
+  border-radius: var(--radius-panel);
+  background: rgba(255, 255, 255, 0.65);
+  background: color-mix(in srgb, var(--surface) 65%, transparent);
+  -webkit-backdrop-filter: blur(var(--blur-popover)) saturate(180%);
+  backdrop-filter: blur(var(--blur-popover)) saturate(180%);
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow:
     0 20px 40px -15px rgba(0, 0, 0, 0.12),
@@ -268,8 +266,8 @@ a:focus-visible,
 }
 
 [data-theme='dark'] .rb-search-dropdown {
-  background: rgba(26, 26, 26, 0.72) !important;
-  background: color-mix(in srgb, var(--surface) 72%, transparent) !important;
+  background: rgba(26, 26, 26, 0.72);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
     0 20px 40px -15px rgba(0, 0, 0, 0.5),
@@ -286,27 +284,7 @@ a:focus-visible,
 
 /* ---- AI 搜索卡（搜索候选框顶部，DESIGN.md §4）----
    候选框里的一次性 AI 检索：入口 → 查找中（流光泛光）→ 结果卡。
-   ⚠️ 彩虹渐变（图标填充、描边、泛光）是**AI 专属例外**，DESIGN.md §2 已记录其自有
-   配色，别把 --rb-ai-* 这几支挪去别的组件——全站其余部分保持克制单色。
-   自定义属性放这里而不是 Tailwind token：它只服务这一处自绘视觉。 */
-:root {
-  --rb-ai-c1: #5227ff;
-  --rb-ai-c2: #a64bff;
-  --rb-ai-c3: #ff3d9a;
-  --rb-ai-c4: #ffb03d;
-  --rb-ai-c5: #3ddc97;
-  --rb-ai-c6: #3d9aff;
-  --rb-ai-rainbow: linear-gradient(
-    100deg,
-    var(--rb-ai-c1),
-    var(--rb-ai-c2),
-    var(--rb-ai-c3),
-    var(--rb-ai-c4),
-    var(--rb-ai-c5),
-    var(--rb-ai-c6),
-    var(--rb-ai-c1)
-  );
-}
+   ⚠️ 彩虹渐变变量 --rb-ai-* 已收口在 src/styles/tokens.css（AI 专属例外，禁止扩散）。 */
 
 @keyframes rb-ai-flow {
   from {
@@ -343,7 +321,7 @@ a:focus-visible,
    泛光是同款渐变的模糊副本，只在查找中出现。 */
 .rb-ai-card {
   position: relative;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   padding: 1.5px;
   background: var(--rb-ai-rainbow);
   background-size: 300% 100%;
@@ -353,11 +331,11 @@ a:focus-visible,
 .rb-ai-card__halo {
   position: absolute;
   inset: -2px;
-  z-index: 0;
-  border-radius: 14px;
+  z-index: var(--z-base);
+  border-radius: var(--radius-panel);
   background: var(--rb-ai-rainbow);
   background-size: 300% 100%;
-  filter: blur(7px);
+  filter: blur(var(--blur-halo));
   animation:
     rb-ai-flow 6s linear infinite,
     rb-ai-halo 1.5s ease-in-out infinite;
@@ -399,69 +377,90 @@ a:focus-visible,
   color: var(--red);
 }
 
-/* ---- DESIGN.md §4: Primary CTAs are Vercel Black #171717 ---- */
+/* ---- DESIGN.md §4: Primary CTAs are monochrome ink ---- */
 .app-theme .bg-brand-600,
 .app-theme .bg-brand-500 {
-  background: var(--ink) !important;
-  color: var(--page) !important;
+  background: var(--ink);
+  color: var(--page);
 }
 
-/* ---- Icons: pure black on light surfaces ----
-   All icons (react-icons / lucide / custom svg) use currentColor, so a single
-   rule makes them #000 on white. Dark surfaces (dark panels, dark CTAs, white
-   text contexts) restore the inherited (light) color. */
-.app-theme svg {
+/* 零特异性兜底：图标默认走 --ink，任何语义色类（text-ink-2 / text-red-text / 登录退出图标）无需 !important 即可覆盖。 */
+:where(.app-theme) svg {
   color: var(--ink);
 }
 
-/* Dark panels (e.g. login brand panel). The Silk WebGL animation paints the
-   background; this class intentionally has no solid fallback so the silk
-   texture shows through when WebGL renders. */
 .app-theme .rb-dark svg,
+.app-theme .rb-auth-light svg,
 .app-theme .text-white svg,
 .app-theme .rb-btn-dark svg {
   color: inherit;
 }
 
 .app-theme .hover\:bg-brand-700:hover {
-  background: var(--ink-2) !important;
-  color: var(--page) !important;
+  background: var(--ink-2);
+  color: var(--page);
 }
 
 .app-theme .rename-dialog-save {
-  background: var(--ink) !important;
-  color: var(--page) !important;
+  background: var(--ink);
+  color: var(--page);
 }
 
 .app-theme .sort-option--active {
-  color: var(--ink) !important;
+  color: var(--ink);
 }
 
-/* 文件大小胶囊——完全参照 records-tag：由 --tag-base 经 color-mix 派生出
- * 底色 / 文字 / 描边（对 --surface / --ink 主题自适应，同 FilterTable 思路） */
+/* 文件大小标签（借鉴 BoardUI Chip caption 变体：无边框、6px 圆角、12/16/500、tabular-nums） */
 .records-tag {
   display: inline-flex;
   align-items: center;
-  border-radius: 6px;
-  padding: 2px 8px;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  padding: 4px 6px;
   font-size: 12px;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 16px;
+  letter-spacing: 0.012em;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  border: 1px solid color-mix(in oklab, var(--tag-base) 32%, transparent);
-  background: color-mix(in oklab, var(--tag-base) 16%, var(--surface));
-  color: color-mix(in oklab, var(--tag-base) 82%, var(--ink));
+  background: var(--chip-bg, var(--chip-lime-bg));
+  color: var(--chip-fg, var(--chip-lime-fg));
+}
+
+.records-tag[data-tone='lime'] {
+  --chip-bg: var(--chip-lime-bg);
+  --chip-fg: var(--chip-lime-fg);
+}
+.records-tag[data-tone='cyan'] {
+  --chip-bg: var(--chip-cyan-bg);
+  --chip-fg: var(--chip-cyan-fg);
+}
+.records-tag[data-tone='blue'] {
+  --chip-bg: var(--chip-blue-bg);
+  --chip-fg: var(--chip-blue-fg);
+}
+.records-tag[data-tone='purple'] {
+  --chip-bg: var(--chip-purple-bg);
+  --chip-fg: var(--chip-purple-fg);
+}
+.records-tag[data-tone='orange'] {
+  --chip-bg: var(--chip-orange-bg);
+  --chip-fg: var(--chip-orange-fg);
+}
+.records-tag[data-tone='rose'] {
+  --chip-bg: var(--chip-rose-bg);
+  --chip-fg: var(--chip-rose-fg);
 }
 
 /* ---- Forms (DESIGN.md §4): shadow-border inputs ---- */
 .app-theme input,
 .app-theme textarea,
 .app-theme select {
-  background: var(--surface) !important;
-  border: 0 !important;
-  color: var(--ink) !important;
+  background: var(--surface);
+  border: 0;
+  color: var(--ink);
   box-shadow: var(--line-strong) 0px 0px 0px 1px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 /* 聚焦不加任何视觉：保持与常驻态同款的 shadow-as-border，不做蓝色光晕。
@@ -469,7 +468,7 @@ a:focus-visible,
 .app-theme input:focus,
 .app-theme textarea:focus,
 .app-theme select:focus {
-  border: 0 !important;
+  border: 0;
   box-shadow: var(--line-strong) 0px 0px 0px 1px;
   outline: none;
 }
@@ -478,21 +477,21 @@ a:focus-visible,
    登录页右栏固定白底深字（见 AuthPage），输入框同样固定浅色，不随暗色主题。 */
 .app-theme .rb-auth-input,
 .app-theme .rb-auth-input:focus {
-  background: #f5f5f5 !important;
-  color: #171717 !important;
-  box-shadow: none !important;
-  border: 0 !important;
+  background: #f5f5f5;
+  color: #171717;
+  box-shadow: none;
+  border: 0;
   outline: none;
 }
 
 .app-theme .rb-auth-input::placeholder {
-  color: rgba(23, 23, 23, 0.4) !important;
+  color: rgba(23, 23, 23, 0.4);
 }
 
 /* ---- Misc neutral helpers ---- */
 .app-theme .rb-table-heading,
 .app-theme .rb-table-heading * {
-  color: var(--ink) !important;
+  color: var(--ink);
 }
 
 /* Hide the sort control's horizontal scrollbar while keeping it scrollable
@@ -582,46 +581,7 @@ input:-webkit-autofill:active {
   mask-composite: intersect;
 }
 
-/* ---- Insight card design system (liveline-style cards) ----
-   Light-theme tokens consumed by tailwind.config.js colors, plus the
-   chart hover cursor / tooltip helpers used on dashboard cards. */
-:root {
-  --ink: #171717;
-  --ink-2: rgba(23, 23, 23, 0.65);
-  --ink-3: rgba(23, 23, 23, 0.45);
-  --page: #f8f8f8;
-  --surface: #ffffff;
-  --inset: #f7f8f9;
-  --app-sidebar: #ececee;
-  --field: #efefef;
-  --hover: rgba(23, 23, 23, 0.05);
-  --line: rgba(23, 23, 23, 0.08);
-  --line-strong: rgba(23, 23, 23, 0.14);
-  --accent: #3d9aff;
-  --orange: #f68f3c;
-  --red: #ee5c61;
-  --green: #3fae6b;
-  /* 知识图谱标签描边：亮色白衬边，暗色透明（纯白字无描边）。 */
-  --kg-label-stroke: #ffffff;
-}
-
-/* 暗色主题 token（useTheme 给 <html> 设 data-theme='dark' 时生效）。
-   核心 token 反转，Tailwind 的 bg-page/text-ink/bg-surface/border-line 等
-   及所有用 var(--*) 的组件自动跟随；语义色（accent/orange/red/green）保留。 */
-[data-theme='dark'] {
-  --ink: #ededed;
-  --ink-2: rgba(237, 237, 237, 0.65);
-  --ink-3: rgba(237, 237, 237, 0.45);
-  --page: #161616;
-  --surface: #1e1e1e;
-  --inset: #222222;
-  --app-sidebar: #1a1a1a;
-  --field: #282828;
-  --hover: rgba(255, 255, 255, 0.06);
-  --line: rgba(255, 255, 255, 0.1);
-  --line-strong: rgba(255, 255, 255, 0.16);
-  --kg-label-stroke: transparent;
-}
+/* ---- 主题令牌已抽离至 ./styles/tokens.css（规范总表见 docs/TOKENS.md）---- */
 
 /* Chart stage + pointer-driven hover affordances (mirrors the InsightCards
    design: a positioned stage, a 1px cursor line and a floating tooltip). */
@@ -659,12 +619,8 @@ input:-webkit-autofill:active {
   top: 0;
   bottom: 0;
   width: 1px;
-  background: rgba(23, 23, 23, 0.14);
+  background: var(--chart-cursor);
   pointer-events: none;
-}
-
-[data-theme='dark'] .insight-chart-cursor {
-  background: rgba(237, 237, 237, 0.18);
 }
 
 .insight-chart-tooltip-anchor {
@@ -677,22 +633,12 @@ input:-webkit-autofill:active {
 .insight-chart-tooltip {
   min-width: 132px;
   padding: 6px 10px;
-  border-radius: 10px;
-  /* 用 surface token 而不是写死 #ffffff：暗色下 --ink 会变浅，白底白字等于看不见（issue #77）。 */
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--ink);
   font-size: 11px;
   white-space: nowrap;
-  box-shadow:
-    rgba(23, 23, 23, 0.08) 0px 0px 0px 1px,
-    rgba(23, 23, 23, 0.12) 0px 8px 24px;
-}
-
-/* 暗色下墨色投影等于没有，换成浅色细环 + 更深的投影来维持层级。 */
-[data-theme='dark'] .insight-chart-tooltip {
-  box-shadow:
-    rgba(255, 255, 255, 0.1) 0px 0px 0px 1px,
-    rgba(0, 0, 0, 0.5) 0px 8px 24px;
+  box-shadow: var(--shadow-popover);
 }
 
 .insight-chart-tooltip-time {
@@ -736,16 +682,437 @@ input[type='password']::-ms-clear {
   display: none;
 }
 
-/* ---- 白色毛玻璃遮罩视觉：菜单 (sm-backdrop) 与知识图谱全屏弹窗共用 ---- */
+/* ---- 磨砂遮罩：菜单 (sm-backdrop)、使用须知与知识图谱全屏弹窗共用 ---- */
 .rb-frost-backdrop {
-  background: rgba(255, 255, 255, 0.46);
+  background: var(--frost-backdrop-bg);
   /* BUG-111：前缀必须写在前，否则 Lightning CSS 去重后只剩 -webkit-（Chromium 已不认），线上模糊失效 */
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(var(--blur-backdrop));
+  backdrop-filter: blur(var(--blur-backdrop));
 }
 
-/* 暗色（手动或跟随系统）下遮罩加深，与菜单/弹窗的暗色背景协调。
-   统一在此处理，避免各组件重复写 prefers-color-scheme 或 data-theme 覆盖。 */
-[data-theme='dark'] .rb-frost-backdrop {
-  background: rgba(0, 0, 0, 0.46);
+/* ---- 上传弹窗（借鉴 BoardUI FileUpload：周边进度环 + 错落淡入）---- */
+.rb-upload-zone {
+  outline: none;
+  transition: background-color 260ms var(--ease-out);
+}
+.rb-upload-zone:focus-visible {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus-ring);
+}
+.rb-upload-dash {
+  border: 2px dashed var(--line-strong);
+  transition:
+    opacity 260ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    background-color 200ms var(--ease-out);
+}
+.rb-upload-zone:hover .rb-upload-dash,
+.rb-upload-dash--over {
+  border-color: var(--upload-ring);
+}
+.rb-upload-dash--over {
+  background: var(--accent-soft);
+}
+.rb-upload-icon-chip {
+  background: var(--upload-icon-bg);
+  box-shadow: var(--shadow-hairline);
+}
+.rb-upload-ring-path {
+  transition:
+    stroke-dasharray 200ms linear,
+    stroke 200ms var(--ease-out);
+}
+.rb-upload-badge {
+  background: var(--upload-badge-bg);
+  color: var(--upload-badge-fg);
+  transition:
+    opacity 160ms var(--ease-out),
+    filter 160ms var(--ease-out),
+    transform 260ms var(--ease-out),
+    background-color 200ms var(--ease-out),
+    color 200ms var(--ease-out);
+}
+.rb-upload-badge--done {
+  background: var(--green-text);
+  color: var(--surface);
+}
+.rb-upload-badge--error {
+  background: var(--red-text);
+  color: var(--surface);
+}
+.rb-upload-layer {
+  transition:
+    opacity 240ms var(--ease-out),
+    transform 260ms var(--ease-out),
+    filter 240ms var(--ease-out);
+}
+.rb-upload-layer--shown {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+.rb-upload-layer--hidden {
+  opacity: 0;
+  transform: translateY(6px);
+  filter: blur(2px);
+  pointer-events: none;
+}
+.rb-upload-icon-svg {
+  color: var(--ink-2);
+  transition: color 150ms var(--ease-out);
+}
+.rb-upload-zone:hover .rb-upload-icon-svg {
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-upload-zone,
+  .rb-upload-dash,
+  .rb-upload-ring-path,
+  .rb-upload-badge,
+  .rb-upload-layer {
+    transition: none;
+  }
+}
+
+/* ---- 通用模态框（借鉴 BoardUI Modal：Header / Body / Footer 三段 + 磨砂遮罩）---- */
+@keyframes rb-modal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rb-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.rb-modal-backdrop {
+  background: var(--modal-backdrop);
+  -webkit-backdrop-filter: blur(var(--blur-backdrop));
+  backdrop-filter: blur(var(--blur-backdrop));
+  animation: rb-modal-fade 160ms var(--ease-out);
+}
+.rb-modal-panel {
+  border: 1px solid var(--line);
+  animation: rb-modal-in 200ms var(--ease-out);
+}
+.app-theme .rb-modal-input {
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--radius-control);
+  box-shadow: var(--line-strong) 0px 0px 0px 1px;
+  transition: box-shadow 150ms var(--ease-out);
+}
+.app-theme .rb-modal-input::placeholder {
+  color: var(--ink-3);
+}
+.app-theme .rb-modal-input:focus {
+  border: 0;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-modal-backdrop,
+  .rb-modal-panel {
+    animation: none;
+  }
+  .app-theme .rb-modal-input {
+    transition: none;
+  }
+}
+
+/* ---- 进度条（借鉴 BoardUI ProgressBar：translate 合成层推进 + 不定态扫光）---- */
+@keyframes rb-progress-sweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(270%);
+  }
+}
+.rb-progress-track {
+  background: var(--line-strong);
+}
+.rb-progress-fill {
+  transition: transform 500ms var(--ease-out);
+}
+.rb-progress-sweep-clip {
+  clip-path: inset(-8px 0 round 9999px);
+}
+.rb-progress-sweep-beam {
+  animation: rb-progress-sweep 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.rb-progress-glow-wide {
+  background: linear-gradient(to right, transparent, currentColor);
+  opacity: 0.3;
+  filter: blur(5px);
+}
+.rb-progress-glow-tight {
+  background: linear-gradient(to right, transparent, currentColor);
+  opacity: 0.6;
+  filter: blur(2px);
+}
+.rb-progress-glow-core {
+  background: linear-gradient(to right, transparent, currentColor);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-progress-fill {
+    transition: none;
+  }
+  .rb-progress-sweep-beam {
+    animation-duration: 4s;
+  }
+}
+
+/* ---- 骨架屏（借鉴 BoardUI Skeleton：8% 墨色底 + 统一柔光波纹）---- */
+@keyframes rb-skeleton-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+@keyframes rb-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.rb-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.rb-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--ink) 7%, transparent) 50%,
+    transparent 100%
+  );
+  animation: rb-skeleton-sheen 1.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-skeleton {
+    animation: rb-skeleton-pulse 1.8s ease-in-out infinite;
+  }
+  .rb-skeleton::after {
+    display: none;
+  }
+}
+
+/* ---- 环形加载指示器（借鉴 BoardUI SpinnerGlyph）---- */
+@keyframes rb-spinner-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.rb-spinner {
+  animation: rb-spinner-orbit 0.85s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* ---- 表格（借鉴 BoardUI Table：浮动横滚条 + 边缘渐隐 + 列头排序）---- */
+.rb-table-scroller {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--rb-table-fade-left, 0px),
+    #000 calc(100% - var(--rb-table-fade-right, 0px)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--rb-table-fade-left, 0px),
+    #000 calc(100% - var(--rb-table-fade-right, 0px)),
+    transparent
+  );
+}
+.rb-table-scroller::-webkit-scrollbar {
+  display: none;
+}
+.rb-table-scroll-track {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms var(--ease-out);
+}
+.rb-table-root[data-overflow] .rb-table-scroll-track {
+  display: block;
+}
+.rb-table-root[data-scrolling] .rb-table-scroll-track,
+.rb-table-root[data-dragging] .rb-table-scroll-track,
+.rb-table-scroll-track:hover {
+  opacity: 1;
+  transition-duration: 150ms;
+}
+.rb-table-scroll-thumb {
+  pointer-events: none;
+  touch-action: none;
+}
+.rb-table-root[data-scrolling] .rb-table-scroll-thumb,
+.rb-table-root[data-dragging] .rb-table-scroll-thumb,
+.rb-table-scroll-thumb:hover {
+  pointer-events: auto;
+}
+.rb-table-scroll-bar {
+  height: 4px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+  transition:
+    height 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+.rb-table-scroll-thumb:hover .rb-table-scroll-bar,
+.rb-table-root[data-dragging] .rb-table-scroll-bar {
+  height: 6px;
+  background: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+
+.rb-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.rb-table thead tr {
+  background: var(--field);
+}
+.rb-table th {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.012em;
+  color: var(--ink-2);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.rb-table tbody tr {
+  height: 52px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 150ms var(--ease-out);
+}
+.rb-table-sm tbody tr {
+  height: 44px;
+}
+.rb-table tbody tr:last-child {
+  border-bottom: 0;
+}
+.rb-table tbody tr[data-interactive='true']:hover {
+  background: var(--hover);
+}
+.rb-table td {
+  padding: 0 12px;
+  vertical-align: middle;
+}
+.rb-table tbody tr[data-drop='into'] {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.rb-table tbody tr[data-drop='before'] > td {
+  box-shadow: inset 0 2px 0 0 var(--ink-2);
+}
+.rb-table tbody tr[data-drop='after'] > td {
+  box-shadow: inset 0 -2px 0 0 var(--ink-2);
+}
+.rb-table-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+.rb-table-sort-btn:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+.rb-table-sort-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.rb-table-sort-btn[data-active='true'] {
+  color: var(--ink);
+}
+@media (min-width: 640px) {
+  .rb-table th,
+  .rb-table td {
+    padding: 0 16px;
+  }
+}
+
+/* ---- 左侧文件树（借鉴 BoardUI TreeView：连接主干 + 弧形分支 + 柔雾展开）---- */
+@keyframes rb-tree-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+.rb-tree-branch {
+  animation: rb-tree-enter 240ms var(--ease-out) both;
+}
+.rb-tree-guides,
+.app-theme .rb-tree-guides svg {
+  color: var(--tree-guide);
+}
+.rb-tree-row {
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
+}
+.rb-tree-row:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.rb-tree-row[data-active='true'] {
+  background: var(--inset);
+  color: var(--ink);
+  font-weight: 500;
+}
+.rb-tree-row:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px inset var(--focus-ring);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-tree-branch {
+    animation: none;
+  }
+  .rb-tree-row {
+    transition: none;
+  }
 }

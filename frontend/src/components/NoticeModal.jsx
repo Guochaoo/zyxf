@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import NoticeCard from './NoticeCard.jsx';
 import { storageGet, storageSet } from '../ui.js';
+import { NOTICE_AGREED_KEY } from '../constants/storageKeys.js';
 import './NoticeModal.css';
 
 /**
@@ -19,7 +20,7 @@ import './NoticeModal.css';
 // 条款内容有实质变更时递增版本号，让已同意的访客重新看到更新后的须知。
 // ⚠️ public/boot.js 里有一份同样的字面量（首屏静态壳的开关要先于 JS 判定），
 // 改这里必须同步改它——src/test/bootShell.test.js 会盯着，漂移即失败。
-export const STORAGE_KEY = 'usage-notice-v2-agreed';
+export const STORAGE_KEY = NOTICE_AGREED_KEY;
 
 function readAgreed() {
   return storageGet(STORAGE_KEY) === '1';

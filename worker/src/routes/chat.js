@@ -2,16 +2,17 @@ import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { dbAll } from '../db.js';
 import { matchScore } from '../searchMatch.js';
+import {
+  DEFAULT_WORKERS_AI_MODEL,
+  MAX_HISTORY,
+  MAX_MESSAGE_LEN,
+  MAX_QUERY_LEN,
+  MAX_TOOL_ROUNDS,
+  PATH_PENALTY,
+  TOOL_RESULT_LIMIT,
+} from '../constants.js';
 
 const app = new Hono();
-
-const DEFAULT_WORKERS_AI_MODEL = '@cf/zai-org/glm-4.7-flash';
-const MAX_MESSAGE_LEN = 500;
-const MAX_HISTORY = 8;
-const MAX_TOOL_ROUNDS = 2;
-const TOOL_RESULT_LIMIT = 8;
-const PATH_PENALTY = 60;
-const MAX_QUERY_LEN = 64;
 
 function isOfficialAiEnabled(env) {
   return Boolean(env.AI);

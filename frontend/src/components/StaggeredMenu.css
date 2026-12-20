@@ -2,7 +2,7 @@
   position: relative;
   width: 100%;
   height: 100%;
-  z-index: 40;
+  z-index: var(--z-menu);
   pointer-events: none;
   /* 面板宽度单一来源：面板/预层的 width 与 GitHub Star 按钮的 left 锚点都引用它，
      断点变化时两者自动保持同步。 */
@@ -15,7 +15,7 @@
   left: 0;
   width: 100vw;
   height: 100vh;
-  z-index: 100;
+  z-index: var(--z-menu);
   overflow: hidden;
 }
 
@@ -64,10 +64,10 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 34px;
+  min-height: var(--toolbar-h);
   background: #000000;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   padding: 0.5rem 1rem;
   cursor: pointer;
   color: #ffffff;
@@ -80,20 +80,20 @@
 
 #root .staggered-menu-wrapper[data-open] .sm-toggle {
   background: #000000;
-  color: #ffffff !important;
+  color: #ffffff;
 }
 
 #root .staggered-menu-wrapper[data-open] .sm-toggle * {
-  background: transparent !important;
+  background: transparent;
 }
 
 #root .staggered-menu-wrapper[data-open] .sm-toggle .sm-icon,
 #root .staggered-menu-wrapper[data-open] .sm-toggle .sm-icon * {
-  background: transparent !important;
+  background: transparent;
 }
 
 #root .staggered-menu-wrapper[data-open] .sm-toggle .sm-icon-line {
-  background: #ffffff !important;
+  background: #ffffff;
 }
 
 .sm-toggle:hover {
@@ -129,9 +129,9 @@
   align-items: center;
   gap: 0.5rem;
   overflow: hidden;
-  min-height: 34px;
+  min-height: var(--toolbar-h);
   padding: 0.5rem 1rem;
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   background: #000000;
   color: #ffffff;
   font-weight: 600;
@@ -304,8 +304,8 @@
   height: 100%;
   background: var(--surface);
   /* BUG-111：前缀必须写在前，否则生产构建会丢掉无前缀那条，面板毛玻璃失效 */
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(var(--blur-panel));
+  backdrop-filter: blur(var(--blur-panel));
   display: flex;
   flex-direction: column;
   /* 面板本身不滚动：横向内边距与滚动都交给 .sm-panel-inner，底部账号条作为
@@ -317,9 +317,8 @@
   opacity: 0;
 }
 
-#root .staggered-menu-panel,
-#root .staggered-menu-panel * {
-  color: var(--ink) !important;
+.staggered-menu-panel {
+  color: var(--ink);
 }
 
 [data-position='left'] .staggered-menu-panel {
@@ -392,7 +391,7 @@
   height: 36px;
   padding: 0 0.75rem;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--field);
   font: inherit;
   font-size: 0.85rem;
@@ -402,16 +401,16 @@
   transition: background-color 0.2s ease;
 }
 
-#root .staggered-menu-panel .sm-pref-btn,
-#root .staggered-menu-panel .sm-pref-btn * {
-  color: var(--ink-2) !important;
+.staggered-menu-panel .sm-pref-btn,
+.staggered-menu-panel .sm-pref-btn * {
+  color: var(--ink-2);
 }
 
-#root .staggered-menu-panel .sm-pref-btn:hover,
-#root .staggered-menu-panel .sm-pref-btn:hover *,
-#root .staggered-menu-panel .sm-pref-btn:focus-visible,
-#root .staggered-menu-panel .sm-pref-btn:focus-visible * {
-  color: var(--ink) !important;
+.staggered-menu-panel .sm-pref-btn:hover,
+.staggered-menu-panel .sm-pref-btn:hover *,
+.staggered-menu-panel .sm-pref-btn:focus-visible,
+.staggered-menu-panel .sm-pref-btn:focus-visible * {
+  color: var(--ink);
 }
 
 #root .staggered-menu-panel .sm-pref-btn:hover,
@@ -433,8 +432,8 @@
   color: var(--sm-accent, #ff0000);
 }
 
-#root .staggered-menu-panel .sm-socials-title {
-  color: var(--sm-accent, #5227ff) !important;
+.staggered-menu-panel .sm-socials-title {
+  color: var(--sm-accent-text, #5227ff);
 }
 
 .sm-socials-list {
@@ -475,7 +474,7 @@
 .sm-socials-link {
   font-size: 1.2rem;
   font-weight: 500;
-  color: #111;
+  color: var(--ink);
   text-decoration: none;
   position: relative;
   padding: 2px 0;
@@ -489,8 +488,8 @@
   color: var(--sm-accent, #ff0000);
 }
 
-#root .staggered-menu-panel .sm-socials-link:hover {
-  color: var(--sm-accent, #5227ff) !important;
+.staggered-menu-panel .sm-socials-link:hover {
+  color: var(--sm-accent-text, #5227ff);
 }
 
 .sm-panel-list {
@@ -658,23 +657,23 @@ button.sm-account-action {
 /* 登录（游客时右侧按钮）：语义绿。
    面板内全局 `#root .staggered-menu-panel *` 强制黑字，此处用带 ID 的
    更高特异性 + important 覆盖，保证登录/退出图标显示语义色。 */
-#root .sm-account-action--login {
-  color: #3fae6b !important;
+.sm-account-action--login,
+.sm-account-action--login * {
+  color: var(--green-text);
 }
 
-#root .sm-account-action--login:hover {
-  color: #2f8d55 !important;
-  background: rgba(63, 174, 107, 0.12);
+.sm-account-action--login:hover {
+  background: var(--green-soft);
 }
 
 /* 退出登录（已登录时右侧按钮）：语义红 */
-#root .sm-account-action--logout {
-  color: #d10d0d !important;
+.sm-account-action--logout,
+.sm-account-action--logout * {
+  color: var(--red-text);
 }
 
-#root .sm-account-action--logout:hover {
-  color: #a50c0c !important;
-  background: rgba(209, 13, 13, 0.1);
+.sm-account-action--logout:hover {
+  background: var(--red-soft);
 }
 
 .sm-panel-item {
@@ -682,7 +681,7 @@ button.sm-account-action {
   width: 100%;
   border: 0;
   background: transparent;
-  color: #171717;
+  color: var(--ink);
   font-weight: 600;
   font-size: clamp(1.8rem, 8vw, 2.2rem);
   cursor: pointer;
@@ -748,9 +747,9 @@ button.sm-account-action {
   opacity: 0.8;
 }
 
-#root .staggered-menu-panel .sm-panel-item:hover,
-#root .staggered-menu-panel .sm-panel-item:hover .sm-panel-itemLabel {
-  color: var(--sm-accent, #5227ff) !important;
+.staggered-menu-panel .sm-panel-item:hover,
+.staggered-menu-panel .sm-panel-item:hover .sm-panel-itemLabel {
+  color: var(--sm-accent-text, #5227ff);
 }
 
 .sm-panel-list[data-numbering] {

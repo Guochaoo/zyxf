@@ -12,7 +12,9 @@ import {
   LARGE_FILE_THRESHOLD,
 } from '../../utils.js';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
+import { MEDIA_QUERIES } from '../../constants/layout.js';
 import { useModalDialog } from '../../hooks/useModalDialog.js';
+import { SpinnerGlyph } from '../SpinnerGlyph.jsx';
 import PdfViewer from './PdfViewer.jsx';
 import TextViewer from './TextViewer.jsx';
 import ImageViewer from './ImageViewer.jsx';
@@ -35,7 +37,7 @@ export default function Preview({ file, onClose }) {
   const { t } = useTranslation();
   const [downloadErr, setDownloadErr] = useState('');
   const [downloading, setDownloading] = useState(false);
-  const isMobile = useMediaQuery('(max-width: 640px)');
+  const isMobile = useMediaQuery(MEDIA_QUERIES.SM_DOWN);
 
   const mode = useMemo(() => getPreviewMode(file.ext), [file.ext]);
   const [link, setLink] = useState({ url: null, loading: mode !== 'none', error: null });
@@ -88,7 +90,7 @@ export default function Preview({ file, onClose }) {
 
   const overlay = (
     <div
-      className="fixed inset-0 bg-black/60 z-[120] flex items-stretch justify-center p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 bg-black/60 z-modal flex items-stretch justify-center p-0 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -109,17 +111,25 @@ export default function Preview({ file, onClose }) {
               <span className="text-xs text-red mr-1">{downloadErr}</span>
             )}
             <button
-              onClick={download}
-              disabled={downloading}
-              className="flex items-center gap-1 text-sm text-ink-2 hover:text-brand-600 px-2 py-1 rounded-sm disabled:opacity-50 transition-colors"
+              type="button"
+              onClick={() => {
+                if (!downloading) download();
+              }}
+              aria-busy={downloading}
+              aria-label={downloading ? t('preview.downloading') : t('preview.download')}
               title={t('preview.download')}
+              className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-control bg-ink px-3 text-ui font-medium text-page transition-opacity ${
+                downloading ? 'cursor-progress' : 'cursor-pointer hover:opacity-90'
+              }`}
             >
               {downloading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <SpinnerGlyph size="sm" className="text-current" />
               ) : (
-                <Download className="w-4 h-4" />
+                <Download className="w-4 h-4 shrink-0 text-current" strokeWidth={1.75} aria-hidden />
               )}
-              <span className="hidden sm:inline">{downloading ? t('preview.downloading') : t('preview.download')}</span>
+              <span className="hidden sm:inline">
+                {downloading ? t('preview.downloading') : t('preview.download')}
+              </span>
             </button>
             <button
               onClick={onClose}

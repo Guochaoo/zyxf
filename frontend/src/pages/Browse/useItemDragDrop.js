@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { moveFile, moveFolder, reorderItems } from '../../api.js';
 import { errMsg, notifyFoldersChanged } from '../../utils.js';
+import { MOVE_ERROR_TIMEOUT_MS } from '../../constants/interaction.js';
 
 export function useItemDragDrop({ data, folderId, sort, isAdmin, setSort, refresh }) {
   const { t } = useTranslation();
@@ -152,7 +153,7 @@ export function useItemDragDrop({ data, folderId, sort, isAdmin, setSort, refres
       } catch (err) {
         setMoveError(errMsg(err, t('browse.moveError')));
         clearTimeout(moveErrorTimer.current);
-        moveErrorTimer.current = setTimeout(() => setMoveError(''), 4000);
+        moveErrorTimer.current = setTimeout(() => setMoveError(''), MOVE_ERROR_TIMEOUT_MS);
       }
     },
     [buildReorder, computeRowZone, folderId, refresh, setSort, sort, t]

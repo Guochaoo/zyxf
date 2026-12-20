@@ -70,7 +70,7 @@ function CaseCard({ study, index, isAdmin }) {
           {study.title}
         </div>
         <div className="mt-1.5">
-          <span className="text-[12px] text-ink-2">{study.category}</span>
+          <span className="text-meta text-ink-2">{study.category}</span>
         </div>
       </div>
     </motion.div>
@@ -157,7 +157,7 @@ export default function AboutPage() {
               animate={headerInView ? { opacity: 1, y: 0 } : {}}
               transition={{ duration: 0.7, ease: EASE }}
             >
-              <span className="mb-5 inline-block bg-ink px-4 py-1.5 text-[13px] font-medium tracking-wide text-page">
+              <span className="mb-5 inline-block bg-ink px-4 py-1.5 text-ui font-medium tracking-wide text-page">
                 {t('about.tag')}
               </span>
               <div className="text-[clamp(1.8rem,3.2vw,2.8rem)] font-light leading-[1.25] tracking-tight">
@@ -188,7 +188,7 @@ export default function AboutPage() {
                   +
                 </div>
               )}
-              <p className="text-[14px] leading-[1.7] text-ink-2">
+              <p className="text-body leading-[1.7] text-ink-2">
                 {t('about.pitch')}
               </p>
               {/* 「加入我们」CTA：hover 时斜切白色扫过（扫满后文字转深色）。尺寸与原来的

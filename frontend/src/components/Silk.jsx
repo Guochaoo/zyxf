@@ -1,25 +1,12 @@
-/* eslint-disable react/no-unknown-property */
 import { useEffect, useRef } from 'react';
-import {
-  Color,
-  Mesh,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Scene,
-  ShaderMaterial,
-  WebGLRenderer,
-} from 'three';
 
 /**
- * Silk — animated silk-texture background (React Bits "Silk", vanilla three.js).
+ * Silk — animated silk-texture background (pure WebGL shader).
  *
- * Implemented with plain three.js instead of @react-three/fiber: the fiber
- * render loop can stall (root stays inactive) in some embedding environments,
- * which froze the canvas blank even though the shader itself compiled and
- * rendered fine. Direct three gives us full control over the animation loop.
+ * 从 three.js 改写为原生 WebGL：仅绘制一个全屏三角形带（2 个三角形），
+ * 完整保留原 GLSL 着色器公式与 uniforms，同时移除了 522 KB 的 three 依赖。
  *
- * Props (unchanged from the original component):
- *   speed, scale, color, noiseIntensity, rotation
+ * Props: speed, scale, color, noiseIntensity, rotation
  */
 
 const hexToNormalizedRGB = (hex) => {
@@ -31,20 +18,19 @@ const hexToNormalizedRGB = (hex) => {
   ];
 };
 
-const vertexShader = `
+const VERTEX_SHADER = `
+attribute vec2 aPosition;
 varying vec2 vUv;
-varying vec3 vPosition;
 
 void main() {
-  vPosition = position;
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vUv = aPosition * 0.5 + 0.5;
+  gl_Position = vec4(aPosition, 0.0, 1.0);
 }
 `;
 
-const fragmentShader = `
+const FRAGMENT_SHADER = `
+precision highp float;
 varying vec2 vUv;
-varying vec3 vPosition;
 
 uniform float uTime;
 uniform vec3  uColor;
@@ -88,66 +74,116 @@ void main() {
 }
 `;
 
+function compileShader(gl, type, source) {
+  const shader = gl.createShader(type);
+  if (!shader) return null;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    gl.deleteShader(shader);
+    return null;
+  }
+  return shader;
+}
+
 const Silk = ({ speed = 5, scale = 1, color = '#7B7481', noiseIntensity = 1.5, rotation = 0 }) => {
   const hostRef = useRef(null);
   const rafRef = useRef(0);
-  const uniformsRef = useRef(null);
+  const stateRef = useRef({ speed, scale, color, noiseIntensity, rotation });
 
-  // Mount the three.js scene once.
+  useEffect(() => {
+    stateRef.current = { speed, scale, color, noiseIntensity, rotation };
+  }, [speed, scale, color, noiseIntensity, rotation]);
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return undefined;
 
-    const uniforms = {
-      uTime: { value: 0 },
-      uColor: { value: new Color(...hexToNormalizedRGB(color)) },
-      uSpeed: { value: speed },
-      uScale: { value: scale },
-      uRotation: { value: rotation },
-      uNoiseIntensity: { value: noiseIntensity },
+    const canvas = document.createElement('canvas');
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.style.display = 'block';
+    host.appendChild(canvas);
+
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true });
+    if (!gl) {
+      return () => {
+        if (canvas.parentNode === host) host.removeChild(canvas);
+      };
+    }
+
+    const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+    const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+    const program = gl.createProgram();
+    if (!vs || !fs || !program) {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+      if (program) gl.deleteProgram(program);
+      if (canvas.parentNode === host) host.removeChild(canvas);
+      return undefined;
+    }
+
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.deleteProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      if (canvas.parentNode === host) host.removeChild(canvas);
+      return undefined;
+    }
+
+    gl.useProgram(program);
+
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+    const aPos = gl.getAttribLocation(program, 'aPosition');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    const loc = {
+      uTime: gl.getUniformLocation(program, 'uTime'),
+      uColor: gl.getUniformLocation(program, 'uColor'),
+      uSpeed: gl.getUniformLocation(program, 'uSpeed'),
+      uScale: gl.getUniformLocation(program, 'uScale'),
+      uRotation: gl.getUniformLocation(program, 'uRotation'),
+      uNoiseIntensity: gl.getUniformLocation(program, 'uNoiseIntensity'),
     };
-    uniformsRef.current = uniforms;
 
-    const renderer = new WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    host.appendChild(renderer.domElement);
-
-    const scene = new Scene();
-    const camera = new PerspectiveCamera(45, 1, 0.1, 100);
-    camera.position.z = 1;
-
-    const geometry = new PlaneGeometry(1, 1, 1, 1);
-    const material = new ShaderMaterial({ uniforms, vertexShader, fragmentShader });
-    const mesh = new Mesh(geometry, material);
-    scene.add(mesh);
-
-    // Fit the plane to the visible area.
     const resize = () => {
-      const w = host.clientWidth || 1;
-      const h = host.clientHeight || 1;
-      // Update the canvas CSS size too (setSize's 2nd arg, default true), so
-      // the buffer fills the host instead of staying at the browser default
-      // 300x150 while the buffer is 588x640 — that mismatch showed only a
-      // tiny corner of the silk, i.e. a blank panel.
-      renderer.setSize(w, h);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      const dist = camera.position.z;
-      const vFov = (camera.fov * Math.PI) / 180;
-      const viewH = 2 * Math.tan(vFov / 2) * dist;
-      const viewW = viewH * camera.aspect;
-      mesh.scale.set(viewW, viewH, 1);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round((host.clientWidth || 1) * dpr));
+      const h = Math.max(1, Math.round((host.clientHeight || 1) * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      gl.viewport(0, 0, w, h);
     };
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(host);
 
-    const clock = { last: performance.now() };
+    let time = 0;
+    let last = performance.now();
     const tick = (now) => {
-      const delta = Math.min(0.05, (now - clock.last) / 1000);
-      clock.last = now;
-      uniforms.uTime.value += delta;
-      renderer.render(scene, camera);
+      const delta = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      time += delta;
+
+      const s = stateRef.current;
+      const [r, g, b] = hexToNormalizedRGB(s.color);
+      gl.uniform1f(loc.uTime, time);
+      gl.uniform3f(loc.uColor, r, g, b);
+      gl.uniform1f(loc.uSpeed, s.speed);
+      gl.uniform1f(loc.uScale, s.scale);
+      gl.uniform1f(loc.uRotation, s.rotation);
+      gl.uniform1f(loc.uNoiseIntensity, s.noiseIntensity);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
@@ -155,25 +191,13 @@ const Silk = ({ speed = 5, scale = 1, color = '#7B7481', noiseIntensity = 1.5, r
     return () => {
       cancelAnimationFrame(rafRef.current);
       ro.disconnect();
-      renderer.dispose();
-      material.dispose();
-      geometry.dispose();
-      if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
-      uniformsRef.current = null;
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      if (canvas.parentNode === host) host.removeChild(canvas);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Propagate prop changes into the (single) uniforms object.
-  useEffect(() => {
-    const u = uniformsRef.current;
-    if (!u) return;
-    u.uSpeed.value = speed;
-    u.uScale.value = scale;
-    u.uNoiseIntensity.value = noiseIntensity;
-    u.uRotation.value = rotation;
-    u.uColor.value.setRGB(...hexToNormalizedRGB(color));
-  }, [speed, scale, noiseIntensity, color, rotation]);
 
   return <div ref={hostRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} />;
 };

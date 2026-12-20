@@ -5,8 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Loader2, RotateCw } from 'lucide-react';
-import { BsCloudArrowUp, BsFolderPlus } from 'react-icons/bs';
+import { CloudUpload, FolderPlus, Home, RotateCw } from 'lucide-react';
 import {
   createFolder,
   deleteFile,
@@ -22,13 +21,13 @@ import Toast from '../components/Toast.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import NamePromptDialog from '../components/NamePromptDialog.jsx';
 import SearchBar from '../components/SearchBar.jsx';
+import { Breadcrumb, BreadcrumbItem } from '../components/Breadcrumb.jsx';
 import { downloadAndAlert, errMsg, notifyFoldersChanged } from '../utils.js';
 import { useFolderContents } from './Browse/useFolderContents.js';
 import { useItemDragDrop } from './Browse/useItemDragDrop.js';
 import { useOssSync } from './Browse/useOssSync.js';
 import ItemList from './Browse/ItemList.jsx';
 import RenameDialog from './Browse/RenameDialog.jsx';
-import SortControl from './Browse/SortControl.jsx';
 import { FloatingPill, ToolbarIconButton } from './Browse/primitives.jsx';
 
 export default function BrowsePage() {
@@ -66,12 +65,6 @@ export default function BrowsePage() {
   // 失败提示：Toast 靠 key 重置计时，用递增 id 保证连续两次失败也能重新弹出。
   const [errorNotice, setErrorNotice] = useState(null);
   const showError = useCallback((message) => setErrorNotice({ id: Date.now(), message }), []);
-
-  // Go up one level: current folder's parent (root when at top).
-  const onGoBack = useCallback(() => {
-    const parentId = data?.folder?.parent_id;
-    navigate(parentId ? `/folder/${parentId}` : '/');
-  }, [data, navigate]);
 
   // 深链预览：搜索/知识图谱跳转时带 previewFile，等列表数据到位后再打开预览。
   useEffect(() => {
@@ -186,6 +179,8 @@ export default function BrowsePage() {
     }
   };
 
+  const trail = data?.breadcrumbs ?? data?.breadcrumb ?? [];
+
   return (
     <div className="space-y-4">
       {/* 工具栏这一行在侧栏收起时要让开左上角的「展开侧边栏」浮动按钮（x=2~30）。
@@ -194,39 +189,33 @@ export default function BrowsePage() {
           整个左侧留白带（0~32）居中，视觉上均衡；之前留 46px 会让右侧空 16px、左侧只 2px。
           收起与否看 App 根节点的 data-sidebar 属性。
           缩进只给工具栏：给整列会让文件列表一起右移、左侧空出一条。 */}
-      <div className="flex w-full items-center gap-2 [.app-theme[data-sidebar='collapsed']_&]:lg:pl-[32px]">
+      {/* 宽屏左侧收起时让开展开按钮（32px，与侧栏 320ms 同步过渡避免搜索框文字突变）；
+          右侧让开固定「菜单」开关按钮（112px），文件列表本体则继续铺满整行。 */}
+      <div className="flex w-full items-center gap-2 lg:pr-[112px] lg:transition-[padding-left] lg:duration-panel lg:ease-out-ui [.app-theme[data-sidebar='collapsed']_&]:lg:pl-[32px]">
         <div className="hidden lg:block min-w-0 flex-1">
           <SearchBar className="w-full max-w-none" />
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 max-lg:ml-auto">
-          <SortControl sort={sort} order={order} onChange={toggleSort} />
-          <ToolbarIconButton title={t('browse.refresh')} onClick={onSyncRefresh}>
-            <RotateCw className={`w-6 h-6 ${syncing ? 'animate-spin' : ''}`} />
-          </ToolbarIconButton>
-          {folderId !== 0 && (
-            <ToolbarIconButton title={t('browse.openFolder')} onClick={onGoBack}>
-              <ArrowLeft className="w-6 h-6" />
+        {isAdmin && (
+          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 max-lg:ml-auto">
+            <ToolbarIconButton title={t('browse.refresh')} onClick={onSyncRefresh}>
+              <RotateCw className={`w-6 h-6 ${syncing ? 'animate-spin' : ''}`} />
             </ToolbarIconButton>
-          )}
-          {isAdmin && (
-            <>
-              <button
-                onClick={() => setCreateOpen(true)}
-                className="rb-toolbar-btn"
-              >
-                <BsFolderPlus className="w-4 h-4" />
-                {t('browse.createFolder')}
-              </button>
-              <button
-                onClick={() => setUploadOpen(true)}
-                className="rb-btn-dark h-[34px]"
-              >
-                <BsCloudArrowUp className="w-4 h-4" />
-                {t('browse.upload')}
-              </button>
-            </>
-          )}
-        </div>
+            <button
+              onClick={() => setCreateOpen(true)}
+              className="rb-toolbar-btn"
+            >
+              <FolderPlus className="w-4 h-4" strokeWidth={1.75} />
+              {t('browse.createFolder')}
+            </button>
+            <button
+              onClick={() => setUploadOpen(true)}
+              className="rb-btn-dark h-[34px]"
+            >
+              <CloudUpload className="w-4 h-4" strokeWidth={1.75} />
+              {t('browse.upload')}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Floating banners — fixed so they don't disrupt drag layout */}
@@ -239,7 +228,7 @@ export default function BrowsePage() {
         </FloatingPill>
       )}
       {moveError && (
-        <FloatingPill className="text-red bg-[#fef2f2] border border-[#fecaca]">{moveError}</FloatingPill>
+        <FloatingPill className="text-red-text bg-red-soft border border-red/30">{moveError}</FloatingPill>
       )}
       {/* 同步结果用顶部 Toast 通知卡（与登录/注册页同一个自定义组件）；
           key 绑定通知 id，保证连续两次结果文本相同时也会重新计时。
@@ -263,19 +252,35 @@ export default function BrowsePage() {
         />
       )}
 
-      {/* Body: file list takes the full middle column width. The knowledge
-          graph renders in the App right column only on browse routes at the
-          lg breakpoint (isBrowse && isLg); it is never inline below the list. */}
-      <div className="bg-surface rounded-[14px] overflow-hidden">
-        {loading ? (
-          <div className="py-16 flex items-center justify-center text-slate-400">
-            <Loader2 className="w-5 h-5 animate-spin mr-2 text-slate-400" /> {t('common.loading')}
-          </div>
-        ) : err ? (
+      {/* Body: breadcrumb trail + full-width file list (two-column layout). */}
+      <div className="space-y-2.5">
+        <Breadcrumb ariaLabel={t('browse.breadcrumbAria')}>
+          <BreadcrumbItem icon={Home} to={folderId === 0 ? undefined : '/'} current={folderId === 0}>
+            {t('tree.home')}
+          </BreadcrumbItem>
+          {trail.map((seg, idx) => {
+            const isLast = idx === trail.length - 1;
+            return (
+              <BreadcrumbItem
+                key={seg.id}
+                to={isLast ? undefined : `/folder/${seg.id}`}
+                current={isLast}
+              >
+                {seg.name}
+              </BreadcrumbItem>
+            );
+          })}
+        </Breadcrumb>
+        <div className="bg-surface rounded-panel overflow-hidden">
+        {err ? (
           <div className="py-16 text-center text-red">{err}</div>
         ) : (
           <ItemList
             data={data}
+            isLoading={loading}
+            sort={sort}
+            order={order}
+            onSort={toggleSort}
             isAdmin={isAdmin}
             dragging={dragging}
             dropZone={dropZone}
@@ -293,18 +298,19 @@ export default function BrowsePage() {
             onRowDrop={onRowDrop}
           />
         )}
+        </div>
       </div>
 
       {/* 页脚法务条：仅首页显示，文件夹页不展示。ICP 备案号跳工信部备案系统。
           字体署名随 OPPO Sans 一并移除（2026-12）：全站改用系统字体后不再分发
           该字体，授权里的署名 / 随附协议义务不再适用。 */}
       {folderId === 0 && (
-        <footer className="-mt-3.5 text-center text-xs leading-normal text-slate-400">
+        <footer className="-mt-3.5 text-center text-xs leading-normal text-ink-3">
           <a
             href="https://beian.miit.gov.cn"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-slate-600"
+            className="hover:text-ink-2"
           >
             陕ICP备2026017448号
           </a>

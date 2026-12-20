@@ -21,11 +21,11 @@ const STYLES = {
     'disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60',
   ].join(' '),
   size: {
-    medium: 'h-9 w-[300px] rounded-[10px] px-3 text-sm font-medium',
+    medium: 'h-9 w-[300px] rounded-control px-3 text-sm font-medium',
     small: 'h-8 w-[250px] rounded-lg px-2.5 text-sm font-medium',
   },
   iconOnlySize: {
-    medium: 'size-9 w-9 rounded-[10px] px-0',
+    medium: 'size-9 w-9 rounded-control px-0',
     small: 'size-8 w-8 rounded-lg px-0',
   },
   glyph: {

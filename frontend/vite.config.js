@@ -20,8 +20,6 @@ export default defineConfig({
         // gsap 与 framer-motion 分开（IMPROVE-23）：前者由 StaggeredMenu 动态 import，
         // 合并进同一个 chunk 会让「打开页面」顺带预加载 gsap。
         manualChunks(id) {
-          if (id.includes('node_modules/three') || id.includes('node_modules\\three')) return 'three';
-          if (id.includes('node_modules/d3-force')) return 'graph';
           // ⚠️ framer-motion **不能**单独成 chunk（2026-12）：它只有懒加载的 AboutPage 用，
           // 但 rolldown 会把共享的 react/jsx-runtime 并进这个 manual chunk，于是每个
           // chunk（含入口）都要 `import` 它来拿 jsx-runtime —— 入口因此同步预载了整个
@@ -61,10 +59,5 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.js',
     css: false,
-    server: {
-      deps: {
-        inline: ['axios'],
-      },
-    },
   },
 });
