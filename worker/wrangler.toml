@@ -35,7 +35,8 @@ bucket_name = "zyxf"
 binding = "AI"
 
 [triggers]
-crons = ["0 3 * * *"]
+# 每天 03:00 UTC 清理过期日志与交换码；每 3 天 04:00 UTC 自动对账 R2 → D1
+crons = ["0 3 * * *", "0 4 */3 * *"]
 
 [vars]
 JWT_EXPIRES_IN = "7d"

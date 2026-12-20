@@ -25,5 +25,6 @@ export const TREE_CACHE_TTL_SEC = 60;
 export const STATS_CACHE_TTL_SEC = 30;
 export const CORS_MAX_AGE_SEC = 86_400;
 export const DEFAULT_LOG_RETENTION_DAYS = 400;
+export const SYNC_CRON = '0 4 */3 * *';
 export const OAUTH_STATE_TTL_SEC = 600;
 export const OAUTH_EXCHANGE_CODE_TTL_MS = 60_000;

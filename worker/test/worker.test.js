@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { app, scheduled } from '../src/index.js';
 import { listStorageObjects } from '../src/storage.js';
 import { signToken } from '../src/auth.js';
+import { SYNC_CRON } from '../src/constants.js';
 
 describe('Cloudflare Worker API Integration Tests', () => {
   // 模拟 D1 数据库及环境变量，验证 Worker 代码的逻辑正确性
@@ -510,5 +511,115 @@ describe('Cloudflare Worker API Integration Tests', () => {
     );
     assert.equal(res.status, 500);
     assert.deepEqual(deletedKeys, ['zyxf/高数/rollback.pdf']);
+  });
+
+  test('POST /api/sync rejects anonymous (401) and non-admin (403)', async () => {
+    const anon = await app.request('/api/sync', { method: 'POST' }, mockEnv);
+    assert.equal(anon.status, 401);
+
+    const userToken = await signToken(
+      { id: 2, username: 'viewer', role: 'user', epoch: 0 },
+      mockEnv.JWT_SECRET
+    );
+    const nonAdminEnv = {
+      ...mockEnv,
+      DB: {
+        prepare() {
+          return {
+            bind() { return this; },
+            async first() { return { id: 2, username: 'viewer', role: 'user', token_epoch: 0 }; },
+          };
+        },
+      },
+    };
+    const forbidden = await app.request(
+      '/api/sync',
+      { method: 'POST', headers: { Authorization: `Bearer ${userToken}` } },
+      nonAdminEnv
+    );
+    assert.equal(forbidden.status, 403);
+  });
+
+  test('POST /api/sync returns structured added/removed counts for admin', async () => {
+    const token = await signToken(
+      { id: 1, username: 'admin', role: 'admin', epoch: 0 },
+      mockEnv.JWT_SECRET
+    );
+    const insertedSql = [];
+    const env = {
+      ...mockEnv,
+      R2_KEY_PREFIX: 'zyxf/',
+      BUCKET: {
+        async list() {
+          return {
+            objects: [{ key: 'zyxf/线性代数/讲义.pdf', size: 1234, uploaded: new Date() }],
+            truncated: false,
+          };
+        },
+      },
+      DB: {
+        prepare(sql) {
+          return {
+            bind() { return this; },
+            async all() {
+              if (sql.includes('FROM files')) return { results: [{ id: 9, oss_key: 'zyxf/stale.pdf' }] };
+              return { results: [] };
+            },
+            async first() {
+              if (sql.includes('FROM users')) {
+                return { id: 1, username: 'admin', role: 'admin', token_epoch: 0 };
+              }
+              return null;
+            },
+            async run() {
+              insertedSql.push(sql);
+              return { meta: { changes: 1, last_row_id: 7 } };
+            },
+          };
+        },
+      },
+    };
+    const res = await app.request(
+      '/api/sync',
+      { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
+      env
+    );
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.deepEqual(body, {
+      scanned: 1,
+      added: { folders: 1, files: 1 },
+      removed: { files: 1, folders: 0, folder_paths: [] },
+      repaired_files: 0,
+    });
+    assert.ok(insertedSql.some((s) => s.includes('DELETE FROM files')));
+  });
+
+  test('scheduled(SYNC_CRON) runs R2->D1 sync instead of log cleanup', async () => {
+    let listCalled = 0;
+    const sqls = [];
+    const env = {
+      ...mockEnv,
+      R2_KEY_PREFIX: 'zyxf/',
+      BUCKET: {
+        async list() {
+          listCalled += 1;
+          return { objects: [], truncated: false };
+        },
+      },
+      DB: {
+        prepare(sql) {
+          sqls.push(sql);
+          return {
+            bind() { return this; },
+            async all() { return { results: [] }; },
+            async run() { return { meta: { changes: 0 } }; },
+          };
+        },
+      },
+    };
+    await scheduled({ cron: SYNC_CRON }, env);
+    assert.equal(listCalled, 1);
+    assert.ok(!sqls.some((s) => s.includes('download_logs')));
   });
 });

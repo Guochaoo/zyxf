@@ -1,24 +1,21 @@
 import { Hono } from 'hono';
+import { requireAdmin } from '../auth.js';
 import { dbAll, dbGet, dbRun } from '../db.js';
 import { listStorageObjects } from '../storage.js';
 import { invalidateLibraryCaches } from '../cache.js';
 
 const app = new Hono();
 
-app.post('/', async (c) => {
-  const prefix = c.env.R2_KEY_PREFIX || 'zyxf/';
-  const objects = await listStorageObjects(c.env, prefix);
+export async function syncBucketToD1(env) {
+  const prefix = env.R2_KEY_PREFIX || 'zyxf/';
+  const objects = await listStorageObjects(env, prefix);
 
-  // 获取现存全部文件和文件夹
-  const [dbFiles] = await Promise.all([
-    dbAll(c.env.DB, 'SELECT id, folder_id, name, oss_key FROM files'),
-    dbAll(c.env.DB, 'SELECT id, name, parent_id, sort_order FROM folders'),
-  ]);
-
+  const dbFiles = await dbAll(env.DB, 'SELECT id, folder_id, name, oss_key FROM files');
   const existingKeys = new Set(dbFiles.map((f) => f.oss_key));
   const storageKeys = new Set(objects.map((o) => o.key).filter((k) => !k.endsWith('/')));
 
-  let added = 0;
+  let addedFiles = 0;
+  let addedFolders = 0;
   let removedFiles = 0;
   const removedFolderPaths = [];
 
@@ -27,7 +24,6 @@ app.post('/', async (c) => {
     if (obj.key.endsWith('/')) continue; // 占位符跳过
     if (existingKeys.has(obj.key)) continue;
 
-    // 解析路径
     const relativeKey = obj.key.startsWith(prefix) ? obj.key.slice(prefix.length) : obj.key;
     const segments = relativeKey.split('/').filter(Boolean);
     const filename = segments.pop();
@@ -35,8 +31,8 @@ app.post('/', async (c) => {
 
     let parentId = null;
     for (const seg of segments) {
-      let f = await dbGet(
-        c.env.DB,
+      const f = await dbGet(
+        env.DB,
         parentId === null
           ? 'SELECT id FROM folders WHERE parent_id IS NULL AND name = ?'
           : 'SELECT id FROM folders WHERE parent_id = ? AND name = ?',
@@ -46,14 +42,15 @@ app.post('/', async (c) => {
       if (!f) {
         const now = Date.now();
         const r = await dbRun(
-          c.env.DB,
+          env.DB,
           'INSERT INTO folders (name, parent_id, created_at, sort_order) VALUES (?, ?, ?, 0)',
           seg,
           parentId,
           now
         );
         parentId = r.lastInsertRowid;
-        await dbRun(c.env.DB, 'UPDATE folders SET sort_order = ? WHERE id = ?', parentId, parentId);
+        await dbRun(env.DB, 'UPDATE folders SET sort_order = ? WHERE id = ?', parentId, parentId);
+        addedFolders += 1;
       } else {
         parentId = f.id;
       }
@@ -64,7 +61,7 @@ app.post('/', async (c) => {
     const now = Date.now();
 
     const res = await dbRun(
-      c.env.DB,
+      env.DB,
       `INSERT INTO files (folder_id, name, oss_key, size, mime_type, ext, uploader, created_at, sort_order)
        VALUES (?, ?, ?, ?, ?, ?, 'sync', ?, 0)`,
       parentId,
@@ -75,29 +72,37 @@ app.post('/', async (c) => {
       ext,
       now
     );
-    await dbRun(c.env.DB, 'UPDATE files SET sort_order = ? WHERE id = ?', res.lastInsertRowid, res.lastInsertRowid);
-    added += 1;
+    await dbRun(env.DB, 'UPDATE files SET sort_order = ? WHERE id = ?', res.lastInsertRowid, res.lastInsertRowid);
+    addedFiles += 1;
   }
 
   // 2. 查找 DB 有但存储已删除的文件（删除失联记录）
   for (const f of dbFiles) {
     if (!storageKeys.has(f.oss_key)) {
-      await dbRun(c.env.DB, 'DELETE FROM files WHERE id = ?', f.id);
+      await dbRun(env.DB, 'DELETE FROM files WHERE id = ?', f.id);
       removedFiles += 1;
     }
   }
 
-  await invalidateLibraryCaches(c);
-
-  return c.json({
+  return {
     scanned: objects.length,
-    added,
+    added: {
+      folders: addedFolders,
+      files: addedFiles,
+    },
     removed: {
       files: removedFiles,
+      folders: removedFolderPaths.length,
       folder_paths: removedFolderPaths,
     },
     repaired_files: 0,
-  });
+  };
+}
+
+app.post('/', requireAdmin, async (c) => {
+  const result = await syncBucketToD1(c.env);
+  await invalidateLibraryCaches(c);
+  return c.json(result);
 });
 
 export default app;

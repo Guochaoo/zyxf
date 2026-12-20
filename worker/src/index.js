@@ -3,7 +3,7 @@ import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { authMiddleware } from './auth.js';
 import { dbRun } from './db.js';
-import { CORS_MAX_AGE_SEC, DAY_MS, DEFAULT_LOG_RETENTION_DAYS } from './constants.js';
+import { CORS_MAX_AGE_SEC, DAY_MS, DEFAULT_LOG_RETENTION_DAYS, SYNC_CRON } from './constants.js';
 import { logError } from './logger.js';
 
 import authRoutes from './routes/auth.js';
@@ -12,7 +12,7 @@ import fileRoutes from './routes/files.js';
 import statsRoutes from './routes/stats.js';
 import searchRoutes from './routes/search.js';
 import chatRoutes from './routes/chat.js';
-import syncRoutes from './routes/sync.js';
+import syncRoutes, { syncBucketToD1 } from './routes/sync.js';
 
 const app = new Hono();
 
@@ -74,8 +74,12 @@ app.onError((err, c) => {
   return c.json({ error: err.message || '内部服务器错误', requestId: c.get('requestId') || null }, status);
 });
 
-export async function scheduled(_event, env) {
+export async function scheduled(event, env) {
   if (!env?.DB) return;
+  if (event?.cron === SYNC_CRON) {
+    if (env.BUCKET) await syncBucketToD1(env);
+    return;
+  }
   const now = Date.now();
   const rawDays = Number(env.DOWNLOAD_LOG_RETENTION_DAYS);
   const retentionDays = Number.isFinite(rawDays) && rawDays > 0 ? rawDays : DEFAULT_LOG_RETENTION_DAYS;

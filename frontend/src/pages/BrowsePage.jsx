@@ -197,9 +197,6 @@ export default function BrowsePage() {
           <SearchBar className="w-full max-w-none" />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 max-lg:ml-auto">
-          <ToolbarIconButton title={t('browse.refresh')} onClick={onSyncRefresh}>
-            <RotateCw className={`w-6 h-6 ${syncing ? 'animate-spin' : ''}`} />
-          </ToolbarIconButton>
           {folderId !== 0 && (
             <ToolbarIconButton title={t('browse.openFolder')} onClick={onGoBack}>
               <ArrowLeft className="w-6 h-6" />
@@ -207,6 +204,9 @@ export default function BrowsePage() {
           )}
           {isAdmin && (
             <>
+              <ToolbarIconButton title={t('browse.refresh')} onClick={onSyncRefresh}>
+                <RotateCw className={`w-6 h-6 ${syncing ? 'animate-spin' : ''}`} />
+              </ToolbarIconButton>
               <button
                 onClick={() => setCreateOpen(true)}
                 className="rb-toolbar-btn"
