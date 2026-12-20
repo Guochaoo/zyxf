@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { authMiddleware } from './auth.js';
-import { dbRun } from './db.js';
+import { dbGet, dbRun } from './db.js';
 import { CORS_MAX_AGE_SEC, DAY_MS, DEFAULT_LOG_RETENTION_DAYS, SYNC_CRON } from './constants.js';
 import { logError } from './logger.js';
 
@@ -42,8 +42,20 @@ app.use('*', async (c, next) => {
 // 2. 身份认证中间件（解析 Bearer Token 并注入 c.get('user')）
 app.use('*', authMiddleware);
 
-// 3. 健康检查
-const healthHandler = (c) => c.json({ ok: true, time: Date.now(), runtime: 'cloudflare-workers' });
+// 3. 健康检查（含 D1 轻量 SELECT 1 探活，异常返 503，便于 UptimeRobot 及时告警）
+const healthHandler = async (c) => {
+  const time = Date.now();
+  if (!c.env?.DB) {
+    return c.json({ ok: false, time, runtime: 'cloudflare-workers', db: 'unbound' }, 503);
+  }
+  try {
+    await dbGet(c.env.DB, 'SELECT 1 AS ok');
+    return c.json({ ok: true, time, runtime: 'cloudflare-workers', db: 'ok' });
+  } catch (err) {
+    logError('health.db_failed', c, err);
+    return c.json({ ok: false, time, runtime: 'cloudflare-workers', db: 'error' }, 503);
+  }
+};
 app.get('/health', healthHandler);
 app.get('/api/health', healthHandler);
 

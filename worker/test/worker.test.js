@@ -75,6 +75,26 @@ describe('Cloudflare Worker API Integration Tests', () => {
     const body = await res.json();
     assert.equal(body.ok, true);
     assert.equal(body.runtime, 'cloudflare-workers');
+    assert.equal(body.db, 'ok');
+  });
+
+  test('GET /api/health returns 503 when D1 probe fails', async () => {
+    const badEnv = {
+      ...mockEnv,
+      DB: {
+        prepare() {
+          return {
+            bind() { return this; },
+            async first() { throw new Error('D1 unreachable'); },
+          };
+        },
+      },
+    };
+    const res = await app.request('/api/health', {}, badEnv);
+    assert.equal(res.status, 503);
+    const body = await res.json();
+    assert.equal(body.ok, false);
+    assert.equal(body.db, 'error');
   });
 
   test('GET /api/folders/tree returns hierarchy', async () => {
