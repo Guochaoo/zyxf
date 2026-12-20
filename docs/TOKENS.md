@@ -42,7 +42,7 @@
 
 - 图表扩展：`--chart-5` `#8b5cf6` · `--chart-6` `#14b8a6` · `--chart-track` `var(--field)` · `--chart-cursor` `rgba(23,23,23,.14)` / 暗色 `rgba(237,237,237,.18)`。
 - 知识图谱：`--kg-label-stroke` `#ffffff` / 暗色 `transparent`。
-- **自有例外（隔离区，禁止扩散）**：`--sm-accent` `#5227ff`（暗色文字 `--sm-accent-text` `#a78bfa`）、AI 搜索卡 `--rb-ai-c1…c6` 彩虹流光；固定亮色弹窗（`UploadDialog` / `RenameDialog` / `ConfirmDialog` / `NamePromptDialog`）保留静态 `slate-*`。
+- **自有例外（隔离区，禁止扩散）**：`--sm-accent` `#5227ff`（暗色文字 `--sm-accent-text` `#a78bfa`）、AI 搜索卡 `--rb-ai-c1…c6` 彩虹流光；固定亮色弹窗（`RenameDialog` / `ConfirmDialog` / `NamePromptDialog`）保留静态 `slate-*`。`UploadDialog` 已切为全语义令牌并完整适配暗色。
 
 ### 1.3 文件大小标签 Chip（`--chip-*-{bg,fg}`，小→大 6 档）
 
@@ -54,6 +54,15 @@
 | 3 | `purple` | `#f3e8ff` / `#6b21a8` | `rgba(59,7,100,.55)` / `#d8b4fe` |
 | 4 | `orange` | `#ffedd5` / `#9a3412` | `rgba(67,20,7,.65)` / `#fdba74` |
 | 5 | `rose` | `#ffe4e6` / `#9f1239` | `rgba(76,5,25,.65)` / `#fb7185` |
+
+### 1.4 文件上传弹窗 UploadDialog（借鉴 BoardUI `FileUpload`）
+
+| 语义名 | 亮色 (`:root`) | 暗色 (`[data-theme='dark']`) | 用途 |
+|--------|---------------|------------------------------|------|
+| `--upload-icon-bg` | `#ffffff` | `rgba(255,255,255,.08)` | 拖拽区中央圆形云图标底色 |
+| `--upload-ring` | `#0a72ef` | `#3d9aff` | 拖拽高亮描边与周边进度环 |
+| `--upload-badge-bg` | `#0068d6` | `#7cb8ff` | 顶部百分比徽章底色 |
+| `--upload-badge-fg` | `#ffffff` | `#141414` | 顶部百分比徽章文字 |
 
 ---
 

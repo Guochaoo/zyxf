@@ -135,6 +135,12 @@
   --chip-rose-bg: #ffe4e6;
   --chip-rose-fg: #9f1239;
 
+  /* ---- 色彩：文件上传弹窗 UploadDialog（借鉴 BoardUI FileUpload）---- */
+  --upload-icon-bg: #ffffff;
+  --upload-ring: #0a72ef;
+  --upload-badge-bg: #0068d6;
+  --upload-badge-fg: #ffffff;
+
   /* ---- 布局尺寸 ---- */
   --sidebar-w: 250px;
   --right-rail-w: 300px;
@@ -179,6 +185,12 @@
   --chip-orange-fg: #fdba74;
   --chip-rose-bg: rgba(76, 5, 25, 0.65);
   --chip-rose-fg: #fb7185;
+
+  /* 文件上传弹窗 UploadDialog（暗色：浅提拉图标底 + 高对比度进度环与角标） */
+  --upload-icon-bg: rgba(255, 255, 255, 0.08);
+  --upload-ring: #3d9aff;
+  --upload-badge-bg: #7cb8ff;
+  --upload-badge-fg: #141414;
 
   --chart-cursor: rgba(237, 237, 237, 0.18);
   --kg-label-stroke: transparent;

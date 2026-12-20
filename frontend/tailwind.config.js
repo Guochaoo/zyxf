@@ -6,8 +6,8 @@ export default {
       // （原 screens.lg: '1100px' 覆写已迁至 src/index.css 的 @theme --breakpoint-lg：
       //   v4 的 @config 兼容模式会把 JS screens 的媒体块排到 sm/md 之前，破坏级联顺序。）
       colors: {
-        // Fixed light-dialog neutral scale (Upload/Rename/Confirm/NamePrompt dialogs only).
-        // Theme-aware UI MUST use semantic tokens (ink / surface / inset / field / line).
+        // Fixed light-dialog neutral scale (Rename/Confirm/NamePrompt dialogs only).
+        // Theme-aware UI (incl. UploadDialog) MUST use semantic tokens (ink / surface / inset / field / line).
         slate: {
           50: '#FAFAFA',
           100: '#F5F5F5',

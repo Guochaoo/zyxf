@@ -53,11 +53,15 @@ describe('UploadDialog BUG-01 (progress bar never moves)', () => {
     // BUG-01 regression: the first setFiles replaces the item object reference,
     // so the compare must use the stable item.file; otherwise progress stays 0.
     await waitFor(() => {
-      const bar = container.querySelector('.h-full');
+      const bar = container.querySelector('ul .h-full');
       expect(bar).toBeTruthy();
       expect(bar.style.width).toBe('100%');
     });
     expect(uploadFile).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.rb-upload-ring-path')).toHaveAttribute(
+      'stroke-dasharray',
+      '102 200'
+    );
   });
 
   test('reflects an intermediate progress value rather than freezing at 0', async () => {
@@ -79,9 +83,13 @@ describe('UploadDialog BUG-01 (progress bar never moves)', () => {
     fireEvent.click(screen.getByRole('button', { name: '开始上传' }));
 
     await waitFor(() => {
-      const bar = container.querySelector('.h-full');
+      const bar = container.querySelector('ul .h-full');
       expect(bar.style.width).toBe('50%');
     });
+    expect(container.querySelector('.rb-upload-ring-path')).toHaveAttribute(
+      'stroke-dasharray',
+      '50 200'
+    );
 
     resolveUpload();
   });
@@ -97,5 +105,14 @@ describe('UploadDialog BUG-17 (icon-only buttons)', () => {
       .find((b) => b.getAttribute('type') === 'button');
     expect(iconBtn).toBeTruthy();
     expect(iconBtn).toHaveAttribute('aria-label', '关闭');
+  });
+});
+
+describe('UploadDialog validation (BoardUI FileUpload)', () => {
+  test('rejects unsupported extensions inline and keeps queue empty', () => {
+    render(<UploadDialog folderId={1} onClose={() => {}} onDone={() => {}} />);
+    addFile(new File(['x'], 'malware.exe', { type: 'application/octet-stream' }));
+    expect(screen.getByText('暂不支持 .exe 格式')).toBeInTheDocument();
+    expect(screen.queryByText('malware.exe')).not.toBeInTheDocument();
   });
 });

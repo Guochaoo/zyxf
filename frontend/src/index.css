@@ -688,3 +688,86 @@ input[type='password']::-ms-clear {
   -webkit-backdrop-filter: blur(var(--blur-backdrop));
   backdrop-filter: blur(var(--blur-backdrop));
 }
+
+/* ---- 上传弹窗（借鉴 BoardUI FileUpload：周边进度环 + 错落淡入）---- */
+.rb-upload-zone {
+  outline: none;
+  transition: background-color 260ms var(--ease-out);
+}
+.rb-upload-zone:focus-visible {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus-ring);
+}
+.rb-upload-dash {
+  border: 2px dashed var(--line-strong);
+  transition:
+    opacity 260ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    background-color 200ms var(--ease-out);
+}
+.rb-upload-zone:hover .rb-upload-dash,
+.rb-upload-dash--over {
+  border-color: var(--upload-ring);
+}
+.rb-upload-dash--over {
+  background: var(--accent-soft);
+}
+.rb-upload-icon-chip {
+  background: var(--upload-icon-bg);
+  box-shadow: var(--shadow-hairline);
+}
+.rb-upload-ring-path {
+  transition:
+    stroke-dasharray 200ms linear,
+    stroke 200ms var(--ease-out);
+}
+.rb-upload-badge {
+  background: var(--upload-badge-bg);
+  color: var(--upload-badge-fg);
+  transition:
+    opacity 160ms var(--ease-out),
+    filter 160ms var(--ease-out),
+    transform 260ms var(--ease-out),
+    background-color 200ms var(--ease-out),
+    color 200ms var(--ease-out);
+}
+.rb-upload-badge--done {
+  background: var(--green-text);
+  color: var(--surface);
+}
+.rb-upload-badge--error {
+  background: var(--red-text);
+  color: var(--surface);
+}
+.rb-upload-layer {
+  transition:
+    opacity 240ms var(--ease-out),
+    transform 260ms var(--ease-out),
+    filter 240ms var(--ease-out);
+}
+.rb-upload-layer--shown {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+.rb-upload-layer--hidden {
+  opacity: 0;
+  transform: translateY(6px);
+  filter: blur(2px);
+  pointer-events: none;
+}
+.rb-upload-icon-svg {
+  color: var(--ink-2);
+  transition: color 150ms var(--ease-out);
+}
+.rb-upload-zone:hover .rb-upload-icon-svg {
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-upload-zone,
+  .rb-upload-dash,
+  .rb-upload-ring-path,
+  .rb-upload-badge,
+  .rb-upload-layer {
+    transition: none;
+  }
+}
