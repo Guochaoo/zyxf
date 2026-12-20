@@ -94,7 +94,7 @@ zyxf/
     └── openapi.yaml       # Cloudflare Web Assets / Schema Validation 用 OpenAPI 3.0.3 架构
 ```
 
-> 缺陷与改进追踪在 **GitHub Issues**：<https://github.com/Guochaoo/zyxf/issues>（约定见 `AGENTS.md` §4）。
+> 缺陷与改进追踪在 **GitHub Issues**：<https://github.com/xjtu-zyxf/zyxf/issues>（约定见 `AGENTS.md` §4）。
 
 ## 测试与持续集成
 
