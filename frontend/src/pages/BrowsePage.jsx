@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, CloudUpload, FolderPlus, Home, RotateCw } from 'lucide-react';
+import { CloudUpload, FolderPlus, Home, RotateCw } from 'lucide-react';
 import {
   createFolder,
   deleteFile,
@@ -65,12 +65,6 @@ export default function BrowsePage() {
   // 失败提示：Toast 靠 key 重置计时，用递增 id 保证连续两次失败也能重新弹出。
   const [errorNotice, setErrorNotice] = useState(null);
   const showError = useCallback((message) => setErrorNotice({ id: Date.now(), message }), []);
-
-  // Go up one level: current folder's parent (root when at top).
-  const onGoBack = useCallback(() => {
-    const parentId = data?.folder?.parent_id;
-    navigate(parentId ? `/folder/${parentId}` : '/');
-  }, [data, navigate]);
 
   // 深链预览：搜索/知识图谱跳转时带 previewFile，等列表数据到位后再打开预览。
   useEffect(() => {
@@ -201,34 +195,25 @@ export default function BrowsePage() {
         <div className="hidden lg:block min-w-0 flex-1">
           <SearchBar className="w-full max-w-none" />
         </div>
-        {(folderId !== 0 || isAdmin) && (
+        {isAdmin && (
           <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 max-lg:ml-auto">
-            {folderId !== 0 && (
-              <ToolbarIconButton title={t('browse.openFolder')} onClick={onGoBack}>
-                <ArrowLeft className="w-6 h-6" />
-              </ToolbarIconButton>
-            )}
-            {isAdmin && (
-              <>
-                <ToolbarIconButton title={t('browse.refresh')} onClick={onSyncRefresh}>
-                  <RotateCw className={`w-6 h-6 ${syncing ? 'animate-spin' : ''}`} />
-                </ToolbarIconButton>
-                <button
-                  onClick={() => setCreateOpen(true)}
-                  className="rb-toolbar-btn"
-                >
-                  <FolderPlus className="w-4 h-4" strokeWidth={1.75} />
-                  {t('browse.createFolder')}
-                </button>
-                <button
-                  onClick={() => setUploadOpen(true)}
-                  className="rb-btn-dark h-[34px]"
-                >
-                  <CloudUpload className="w-4 h-4" strokeWidth={1.75} />
-                  {t('browse.upload')}
-                </button>
-              </>
-            )}
+            <ToolbarIconButton title={t('browse.refresh')} onClick={onSyncRefresh}>
+              <RotateCw className={`w-6 h-6 ${syncing ? 'animate-spin' : ''}`} />
+            </ToolbarIconButton>
+            <button
+              onClick={() => setCreateOpen(true)}
+              className="rb-toolbar-btn"
+            >
+              <FolderPlus className="w-4 h-4" strokeWidth={1.75} />
+              {t('browse.createFolder')}
+            </button>
+            <button
+              onClick={() => setUploadOpen(true)}
+              className="rb-btn-dark h-[34px]"
+            >
+              <CloudUpload className="w-4 h-4" strokeWidth={1.75} />
+              {t('browse.upload')}
+            </button>
           </div>
         )}
       </div>
