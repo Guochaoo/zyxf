@@ -33,15 +33,19 @@ npm test
 # 3. 本地开发调试（自动模拟本地 D1 与 R2）
 npm run dev
 
-# 4. 前端构建与一键部署到生产 Cloudflare
-npm run deploy
+# 4. 前端构建与部署（仅推远端后由 Cloudflare Workers Builds 自动执行）
+cd ../frontend && npm run build
+cd ../worker && npm run deploy
 ```
 
-## 4. 敏感 Secrets 管理
+## 4. 敏感 Secrets 与变量管理
 
-通过 Cloudflare Wrangler 命令行安全设置：
+非敏感变量集中在 `wrangler.toml` `[vars]`（`R2_PUBLIC_BASE`、`R2_KEY_PREFIX`、`WORKERS_AI_MODEL`、`DOWNLOAD_LOG_RETENTION_DAYS`、`CORS_ORIGIN`、`JWT_EXPIRES_IN`）。
+
+敏感密钥通过 Cloudflare Wrangler 命令行安全设置（本地开发写入 `worker/.dev.vars`）：
 ```bash
 npx wrangler secret put JWT_SECRET
+npx wrangler secret put ADMIN_USER
 npx wrangler secret put ADMIN_PASSWORD
 npx wrangler secret put R2_ACCOUNT_ID
 npx wrangler secret put R2_ACCESS_KEY_ID

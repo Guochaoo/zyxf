@@ -1,4 +1,4 @@
--- Cloudflare D1 初始建表脚本（与 backend/src/db.js 完全对齐）
+-- Cloudflare D1 初始建表脚本
 -- 执行方式：wrangler d1 execute <DB_NAME> --file=./schema.sql
 
 CREATE TABLE IF NOT EXISTS users (

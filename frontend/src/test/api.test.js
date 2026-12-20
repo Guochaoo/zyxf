@@ -16,7 +16,7 @@ vi.mock('axios', () => {
   return {
     default: {
       create: () => instance,
-      post: vi.fn(), // used by uploadFile for the direct-to-OSS POST
+      put: vi.fn(), // used by uploadFile for the direct-to-R2 presigned PUT
       __instance: instance,
       __reqHandlers: reqHandlers,
       __resHandlers: resHandlers,
@@ -86,17 +86,15 @@ describe('login', () => {
 });
 
 describe('uploadFile', () => {
-  test('gets a policy, uploads to OSS, then registers metadata', async () => {
+  test('gets a presigned PUT URL, uploads to R2, then registers metadata', async () => {
     const policy = {
+      method: 'PUT',
+      url: 'https://r2.test/signed-put',
       key: 'zyxf-test/a.pdf',
-      policy: 'base64',
-      OSSAccessKeyId: 'ak',
-      signature: 'sig',
-      success_action_status: '200',
-      host: 'https://oss.test',
+      expiresSec: 900,
     };
     instance.post.mockResolvedValueOnce({ data: policy }).mockResolvedValueOnce({ data: { id: 42 } });
-    axios.post.mockResolvedValue({});
+    axios.put.mockResolvedValue({});
 
     const file = new File(['x'], 'a.pdf', { type: 'application/pdf' });
     const result = await uploadFile({ file, folderId: 1 });
@@ -105,7 +103,13 @@ describe('uploadFile', () => {
       filename: 'a.pdf',
       folder_id: 1,
     });
-    expect(axios.post).toHaveBeenCalledWith('https://oss.test', expect.any(FormData), expect.anything());
+    expect(axios.put).toHaveBeenCalledWith(
+      'https://r2.test/signed-put',
+      file,
+      expect.objectContaining({
+        headers: { 'Content-Type': 'application/pdf' },
+      })
+    );
     // 不上报 mime_type：服务端按扩展名派生为权威值（BUG-26）。
     expect(instance.post).toHaveBeenNthCalledWith(2, '/files', {
       name: 'a.pdf',
@@ -118,15 +122,13 @@ describe('uploadFile', () => {
 
   test('cleans up the orphaned object when registration fails', async () => {
     const policy = {
+      method: 'PUT',
+      url: 'https://r2.test/signed-put',
       key: 'zyxf-test/a.pdf',
-      policy: 'p',
-      OSSAccessKeyId: 'a',
-      signature: 's',
-      success_action_status: '200',
-      host: 'https://oss.test',
+      expiresSec: 900,
     };
     instance.post.mockResolvedValueOnce({ data: policy }).mockRejectedValueOnce(new Error('boom'));
-    axios.post.mockResolvedValue({});
+    axios.put.mockResolvedValue({});
 
     await expect(uploadFile({ file: new File(['x'], 'a.pdf'), folderId: null })).rejects.toThrow('boom');
     expect(instance.post).toHaveBeenCalledWith('/files/cleanup-upload', { oss_key: 'zyxf-test/a.pdf' });

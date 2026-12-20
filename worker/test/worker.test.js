@@ -9,9 +9,7 @@ describe('Cloudflare Worker API Integration Tests', () => {
   const mockEnv = {
     JWT_SECRET: 'test-secret-0123456789-0123456789',
     JWT_EXPIRES_IN: '7d',
-    STORAGE_DRIVER: 'r2',
     R2_PUBLIC_BASE: 'https://r2.test',
-    OSS_PUBLIC_BASE: 'https://oss.test',
     DB: {
       prepare(sql) {
         return {
@@ -367,7 +365,6 @@ describe('Cloudflare Worker API Integration Tests', () => {
 
   test('buildUploadTarget generates valid SigV4 presigned PUT URL for R2', async () => {
     const target = await buildUploadTarget('zyxf/高数/高数讲义 2026.pdf', {
-      STORAGE_DRIVER: 'r2',
       R2_ACCOUNT_ID: 'acc123456',
       R2_ACCESS_KEY_ID: 'key123456',
       R2_SECRET_ACCESS_KEY: 'secret123456',
@@ -396,7 +393,6 @@ describe('Cloudflare Worker API Integration Tests', () => {
     await assert.rejects(
       () =>
         buildUploadTarget('zyxf/a.pdf', {
-          STORAGE_DRIVER: 'r2',
           R2_PUBLIC_BASE: 'https://dl.zyxf.top',
         }),
       (err) => err.status === 503

@@ -5,10 +5,9 @@ import { Download, Loader2 } from 'lucide-react';
 /**
  * PdfViewer — 取回 PDF 后转成 blob URL 交给浏览器原生阅读器。
  *
- * 为什么不直接把下载 URL 塞进 iframe：下载域统一下发
- * `Content-Disposition: attachment`（早期是 OSS 默认域名的强制下载 +
- * `x-oss-force-download: true`），iframe 不会渲染、只会触发下载。转成 blob URL 后
- * 浏览器按本地文档处理，与 Content-Disposition 无关——downloadFileById 用的是同一招。
+ * 为什么不直接把下载 URL 塞进 iframe：下载域可能下发 `Content-Disposition: attachment`，
+ * 导致 iframe 触发下载而非渲染。转成 blob URL 后浏览器按本地文档处理，与 Content-Disposition
+ * 无关——downloadFileById 用的是同一招。
  *
  * 代价：整份 PDF 先落到内存再渲染，没有按页流式加载；学习资料通常几 MB，可接受。
  */

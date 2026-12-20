@@ -11,7 +11,7 @@ export const BLOCKED_EXTS = new Set([
   'exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'cpl', 'jar',
   'sh', 'bash', 'zsh', 'ps1', 'psm1', 'vbs', 'vbe', 'wsf', 'wsh',
   'apk', 'ipa', 'app', 'dmg', 'pkg',
-  // active web content (would execute in OSS origin if opened directly)
+  // active web content (would execute on storage origin if opened directly)
   'html', 'htm', 'mhtml', 'xhtml', 'shtml',
   'js', 'mjs', 'cjs', 'jse',
   // dlls / shared libs
@@ -64,9 +64,9 @@ export function isExtAllowed(ext) {
 
 // Default-deny inline: only allow-listed non-archive documents and inert
 // raster images are served inline; everything else (svg, html-ish, unknown
-// extensions imported from OSS) is forced to download. The OSS bucket is
-// bound to the site's own domain (custom domain), so an inline SVG/HTML
-// object would run scripts on the site origin — never allow that.
+// extensions imported from storage) is forced to download. The R2 bucket may be
+// bound to a custom domain, so an inline SVG/HTML object could execute scripts
+// on that origin — never allow that.
 export function shouldForceDownload(ext) {
   const e = normalizeExt(ext);
   if (!e) return true;

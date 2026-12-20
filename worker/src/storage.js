@@ -1,18 +1,11 @@
 import { AwsClient } from 'aws4fetch';
 
 /**
- * 存储门面：同时支持 Cloudflare R2 与 阿里云 OSS。
+ * Cloudflare R2 存储封装（支持 Worker R2 binding 与 S3 presigned PUT 直传）。
  */
 
-export function isR2Driver(env) {
-  const driver = (env.STORAGE_DRIVER || 'r2').trim().toLowerCase();
-  return driver === 'r2';
-}
-
 export function getPublicBase(env) {
-  const isR2 = isR2Driver(env);
-  const raw = isR2 ? env.R2_PUBLIC_BASE : env.OSS_PUBLIC_BASE;
-  return (raw || '').trim().replace(/\/+$/, '');
+  return (env.R2_PUBLIC_BASE || '').trim().replace(/\/+$/, '');
 }
 
 export function encodeKey(key) {
@@ -28,100 +21,42 @@ export function buildFileDownloadUrl(key, env, fileId) {
 }
 
 /**
- * 生成直传目标
- * - R2: 返回 presigned PUT（通过 aws4fetch 或 R2 凭证）
- * - OSS: 计算 PostObject policy 表单
+ * 生成 R2 预签名 PUT 直传目标。
  */
 export async function buildUploadTarget(key, env, { expiresSec = 900 } = {}) {
-  const isR2 = isR2Driver(env);
+  const accountId = (env.R2_ACCOUNT_ID || '').trim();
+  const accessKeyId = (env.R2_ACCESS_KEY_ID || '').trim();
+  const secretAccessKey = (env.R2_SECRET_ACCESS_KEY || env.R2_ACCESS_KEY_SECRET || '').trim();
+  const bucket = (env.R2_BUCKET || 'zyxf').trim();
 
-  if (isR2) {
-    const accountId = (env.R2_ACCOUNT_ID || '').trim();
-    const accessKeyId = (env.R2_ACCESS_KEY_ID || '').trim();
-    const secretAccessKey = (env.R2_SECRET_ACCESS_KEY || env.R2_ACCESS_KEY_SECRET || '').trim();
-    const bucket = (env.R2_BUCKET || 'zyxf').trim();
-
-    if (!accountId || !accessKeyId || !secretAccessKey) {
-      const err = new Error('未配置 R2 S3 直传凭据（R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY）');
-      err.status = 503;
-      throw err;
-    }
-
-    const aws = new AwsClient({
-      accessKeyId,
-      secretAccessKey,
-      service: 's3',
-      region: 'auto',
-    });
-
-    const endpoint = `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${encodeKey(key)}`;
-    const url = new URL(endpoint);
-    url.searchParams.set('X-Amz-Expires', String(expiresSec));
-    // 不传 datetime：aws4fetch 仅在缺省时才会把时间戳规整为 SigV4 的 YYYYMMDDTHHMMSSZ，
-    // 传入 ISO 字符串会导致 X-Amz-Date 含连字符/毫秒且 Credential 日期被截成 YYYY-MM-。
-    const signed = await aws.sign(url.toString(), {
-      method: 'PUT',
-      aws: { signQuery: true },
-    });
-
-    return {
-      method: 'PUT',
-      url: signed.url,
-      key,
-      expiresSec,
-    };
+  if (!accountId || !accessKeyId || !secretAccessKey) {
+    const err = new Error('未配置 R2 S3 直传凭据（R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY）');
+    err.status = 503;
+    throw err;
   }
 
-  // 阿里云 OSS PostObject 签名
-  return buildOssPostPolicy(key, env, { expiresSec });
-}
+  const aws = new AwsClient({
+    accessKeyId,
+    secretAccessKey,
+    service: 's3',
+    region: 'auto',
+  });
 
-async function buildOssPostPolicy(key, env, { expiresSec = 900, maxSizeBytes = 200 * 1024 * 1024 } = {}) {
-  const accessKeyId = env.OSS_ACCESS_KEY_ID || '';
-  const accessKeySecret = env.OSS_ACCESS_KEY_SECRET || '';
-  const bucket = env.OSS_BUCKET || '';
-  const region = env.OSS_REGION || 'oss-cn-beijing';
-
-  const host = env.OSS_ENDPOINT || `https://${bucket}.${region}.aliyuncs.com`;
-  const expiration = new Date(Date.now() + expiresSec * 1000).toISOString();
-
-  const policyObj = {
-    expiration,
-    conditions: [
-      { key },
-      { bucket },
-      ['content-length-range', 0, maxSizeBytes],
-      ['eq', '$success_action_status', '200'],
-    ],
-  };
-
-  const policyBase64 = btoa(JSON.stringify(policyObj));
-
-  // HMAC-SHA1 签名
-  const enc = new TextEncoder();
-  const keyObj = await crypto.subtle.importKey(
-    'raw',
-    enc.encode(accessKeySecret),
-    { name: 'HMAC', hash: 'SHA-1' },
-    false,
-    ['sign']
-  );
-  const sigBytes = await crypto.subtle.sign('HMAC', keyObj, enc.encode(policyBase64));
-  let binarySig = '';
-  const bytes = new Uint8Array(sigBytes);
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binarySig += String.fromCharCode(bytes[i]);
-  }
-  const signature = btoa(binarySig);
+  const endpoint = `https://${accountId}.r2.cloudflarestorage.com/${bucket}/${encodeKey(key)}`;
+  const url = new URL(endpoint);
+  url.searchParams.set('X-Amz-Expires', String(expiresSec));
+  // 不传 datetime：aws4fetch 仅在缺省时才会把时间戳规整为 SigV4 的 YYYYMMDDTHHMMSSZ，
+  // 传入 ISO 字符串会导致 X-Amz-Date 含连字符/毫秒且 Credential 日期被截成 YYYY-MM-。
+  const signed = await aws.sign(url.toString(), {
+    method: 'PUT',
+    aws: { signQuery: true },
+  });
 
   return {
-    method: 'POST',
-    host,
+    method: 'PUT',
+    url: signed.url,
     key,
-    policy: policyBase64,
-    OSSAccessKeyId: accessKeyId,
-    signature,
-    success_action_status: '200',
+    expiresSec,
   };
 }
 

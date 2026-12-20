@@ -100,7 +100,7 @@ app.post('/upload-url', requireAdmin, async (c) => {
 
   if (dup) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
 
-  const prefix = c.env.R2_KEY_PREFIX || c.env.OSS_KEY_PREFIX || 'zyxf/';
+  const prefix = c.env.R2_KEY_PREFIX || 'zyxf/';
   const key = await calculateObjectKey(c.env.DB, folderId, filename, prefix);
 
   const dupKey = await dbGet(c.env.DB, 'SELECT id FROM files WHERE oss_key = ?', key);
@@ -331,7 +331,7 @@ app.patch('/:id', requireAdmin, async (c) => {
 
   if (dup) return c.json({ error: '此文件夹中已存在同名文件' }, 409);
 
-  const prefix = c.env.R2_KEY_PREFIX || c.env.OSS_KEY_PREFIX || 'zyxf/';
+  const prefix = c.env.R2_KEY_PREFIX || 'zyxf/';
   const newKey = await calculateObjectKey(c.env.DB, newFolderId, newName, prefix);
 
   // 如果 Key 变化，尝试在底层存储执行复制与删除

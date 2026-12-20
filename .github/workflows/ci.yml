@@ -1,52 +1,20 @@
 name: CI
 
-# 安全：所有 action 固定到不可变 commit SHA，避免上游 tag 被篡改/重定向
-# （与 deploy.yml 同口径，见 BUG-19）。升级时用
-# `git ls-remote https://github.com/<owner>/<repo>.git refs/tags/<tag>` 重新解析 SHA。
+# 安全：所有 action 固定到不可变 commit SHA，避免上游 tag 被篡改/重定向。
+# 升级时用 `git ls-remote https://github.com/<owner>/<repo>.git refs/tags/<tag>` 重新解析 SHA。
 on:
   # dev 是实际开发分支（AGENTS.md §2.1：直接在 dev 上开发，仅在人类要求时才向 main 开 PR）。
-  # 只监听 PR 到 main 的话，开发全程没有任何校验——破坏会在发布那一刻才暴露。
   push:
     branches: [dev]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
 
-# 最小权限：CI 只需要读仓库（GITHUB_TOKEN 的默认权限可能包含写）。
+# 最小权限：CI 只需要读仓库。
 permissions:
   contents: read
 
 jobs:
-  backend-test:
-    name: Backend tests
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          # ⚠️ 必须 pin 到具体版本，别写裸 `24`：裸 `24` 会浮到最新的 24.x，于是只测「最新」
-          # 而永远不测 engines 声明的下界。这个坑真踩过（issue #68）：`mock.module(..., {
-          # exports })` 从 Node 24.15 才有，24.13/24.14 会静默忽略它，本地后端测试 16/30 个
-          # 文件 import 阶段就崩，而 CI 因为浮在 24.21 一直是绿的。
-          # 这里的 24.15 = backend/package.json engines 的下界，改 engines 时必须同步改这里，
-          # 让「声明的最老版本」在 CI 上真被跑一遍。
-          node-version: 24.15
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
-      - run: npm ci --no-audit --no-fund
-      # 漏洞门禁：`npm ci` 按 lockfile 严格安装，而此前的安装参数是 --no-audit，且没有任何
-      # audit 步骤——BUG-35（overrides 把 qs 锁在漏洞区间上界）正是靠人工审计才发现的，
-      # CI 对 lockfile 里的已知漏洞完全无感。只查会进入生产运行时的依赖（--omit=dev）。
-      - run: npm audit --omit=dev --audit-level=high
-      # `npm test` relies on node:test's mock.module, which requires the
-      # --experimental-test-module-mocks flag on Node 24. Do not remove the
-      # flag from backend/package.json without re-verifying tests still pass,
-      # and re-check when bumping the Node major version.
-      - run: npm test
-
   frontend-test:
     name: Frontend tests + build
     runs-on: ubuntu-latest
@@ -57,8 +25,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          # 前端不 pin：它没有 mock.module 那条 24.15 硬约束（frontend/package.json 的
-          # engines 也保持 ">=24" 不收紧），所以刻意让这条跟随最新的 24.x。
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
@@ -67,8 +33,8 @@ jobs:
       - run: npm test
       - run: npm run build
       # 构建产物断言：`npm run build` 退出码为 0 不代表产物可用（root/outDir/插件配置改错时
-      # vite 仍可能成功退出而产出空目录）。部署脚本把 dist/ 原样交给 nginx 托管，所以这里必须
-      # 确认入口 HTML 与带哈希的 JS/CSS 真的存在，否则会出现「CI 绿、线上白屏」。
+      # vite 仍可能成功退出而产出空目录）。Workers Static Assets 直接托管 dist/，因此必须确认
+      # 入口 HTML 与带哈希的 JS/CSS 真实存在。
       - name: Verify build artifact
         run: |
           test -s dist/index.html
@@ -76,8 +42,7 @@ jobs:
           test "$(find dist/assets -name '*.css' | wc -l)" -gt 0
       # 首屏预算门禁（防回归）：`postbuild` 的 check-budget.mjs 已经卡住字节数与
       # 「首屏壳 / 无字体」这些静态不变量；这一步用 Lighthouse 移动档（模拟节流）跑
-      # dist，卡住真正会退化的指标——LCP ≤ 2.5 s、CLS ≤ 0.1。
-      # LHCI 用 runner 预装的 google-chrome，不需要额外下载浏览器。
+      # dist，卡住真正会退化的指标——LCP ≤ 3 s、CLS ≤ 0.1。
       - name: Lighthouse 首屏预算
         run: node node_modules/@lhci/cli/src/cli.js autorun
 
@@ -91,9 +56,6 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: worker/package-lock.json
-      # worker/src/routes/{search,chat}.js 复用 backend/src/{searchMatch,llmProtocols}.js，
-      # Node ESM 解析 pinyin-pro 需在 backend/node_modules 下可见。
-      - run: npm --prefix backend ci --omit=dev --no-audit --no-fund
       - run: npm --prefix worker ci --no-audit --no-fund
       - run: npm --prefix worker audit --omit=dev --audit-level=high
       - run: npm --prefix worker test

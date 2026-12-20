@@ -1,7 +1,7 @@
 import i18n from './i18n/index.js';
-// 扩展名归一化复用后端 extPolicy（别名见 vite.config.js 的 @backend），
-// 手抄一份实现容易与后端定义漂移。
-import { normalizeExt } from '@backend/extPolicy.js';
+// 扩展名归一化复用 Worker 端 extPolicy（别名见 vite.config.js 的 @worker），
+// 手抄一份实现容易与服务端定义漂移。
+import { normalizeExt } from '@worker/extPolicy.js';
 
 export function formatSize(bytes) {
   if (bytes == null) return '-';

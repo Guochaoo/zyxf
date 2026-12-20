@@ -5,12 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "test": "node --test test/worker.test.js",
+    "test": "node --test test/worker.test.js test/searchMatch.test.js test/extPolicy.test.js",
     "deploy": "wrangler deploy",
     "tail": "wrangler tail",
     "migrate:local": "wrangler d1 execute DB --local --file=schema.sql",
-    "migrate:remote": "wrangler d1 execute DB --remote --file=schema.sql",
-    "export:data": "node scripts/export-sqlite.mjs ../backend/data.db data-import.sql"
+    "migrate:remote": "wrangler d1 execute DB --remote --file=schema.sql"
   },
   "dependencies": {
     "aws4fetch": "^1.0.20",

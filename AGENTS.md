@@ -9,34 +9,30 @@
 
 ```
 zyxf/
-├── backend/               # Express 后端（资源库 API、智能搜索、AI 搜索服务）
+├── worker/                # Cloudflare Worker 后端（Hono + Static Assets + D1 + R2 + Workers AI）
 │   ├── src/
-│   │   ├── index.js       # 入口：helmet / 限流 / 生产安全校验
-│   │   ├── db.js          # SQLite 初始化
-│   │   ├── auth.js        # JWT 签发与鉴权
-│   │   ├── oss.js         # OSS 直传 / 下载签名
-│   │   ├── searchService.js / searchMatch.js   # 智能搜索（路由与 AI 工具共用）
-│   │   ├── llm.js         # LLM 流式客户端（OpenAI / Anthropic，可选启用）
-│   │   ├── llmProtocols.js # 上游协议适配（请求体与 SSE 形状翻译，纯函数）
-│   │   ├── services/      # 领域业务层：folders（子树搬迁/整树/面包屑）/ files（上传校验/下载记账）
-│   │   ├── libraryCaches.js # 树/搜索/统计三缓存的统一失效入口（写路径必须调）
-│   │   └── routes/        # auth / folders / files / search / chat / stats / sync（薄路由：参数+权限+HTTP 映射）
-│   └── test/
+│   │   ├── index.js       # 入口：CORS / 安全头 / 认证中间件 / Cron 日志清理 / Static Assets 兜底
+│   │   ├── cache.js       # Cloudflare Cache API 封装（tree 60s / stats 30s，写路径失效）
+│   │   ├── db.js          # D1 查询封装
+│   │   ├── auth.js        # WebCrypto JWT 与 scrypt/bcrypt 密码校验
+│   │   ├── storage.js     # R2 预签名 PUT 与对象管理
+│   │   ├── searchMatch.js # 搜索匹配纯函数（前缀 / 子串 / 汉字缩写 / 拼音）
+│   │   ├── extPolicy.js   # 扩展名策略纯函数（前端经 vite @worker 别名复用）
+│   │   └── routes/        # auth / folders / files / search / chat / stats / sync
+│   ├── schema.sql         # D1 建表脚本
+│   ├── wrangler.toml      # Worker 绑定、Cron 与变量配置
+│   └── test/              # node:test 测试
 ├── frontend/              # React 前端（Vite + TailwindCSS）
 │   ├── src/
 │   │   ├── pages/         # BrowsePage / DashboardPage / AuthPage（登录） / AboutPage / DisclosurePage（公示栏）
-│   │   │                  #   页面级子模块：pages/Browse/、pages/Dashboard/（容器 + 数据 hook + 纯展示件）、
-│   │   │                  #   pages/Disclosure/（公示页结构性数据 + 投稿邮箱，展示文案在 i18n 的 disclosure 段）、
-│   │   │                  #   pages/Dzhz/（deepseek.com/harness 的临时 1:1 复刻：content.html + base.css + Hero 着色器/滚动脚本）
+│   │   │                  #   页面级子模块：pages/Browse/、pages/Dashboard/、pages/Disclosure/
 │   │   ├── components/    # 文件列表 / 预览 / 知识图谱 / AI 搜索卡 / 菜单等
 │   │   ├── hooks/         # 跨组件复用的 hook（useAiSearch / useTheme / useLocale / useMediaQuery 等）
 │   │   ├── data/          # resource.js：轻量数据层（请求去重/取消/缓存/失效），新数据请求优先复用
 │   │   └── test/          # vitest 测试
-├── docs/
-│   ├── DEPLOY.md          # 部署指南（systemd + nginx + HTTPS）
-│   └── DESIGN.md          # 设计系统规范
-├── .env                   # 唯一配置文件（已被 .gitignore 忽略，绝不提交）
-└── .env.example           # 环境变量模板
+└── docs/
+    ├── DESIGN.md          # 设计系统规范
+    └── openapi.yaml       # Cloudflare Web Assets 用 OpenAPI 3.0.3 架构
 ```
 
 > 缺陷与改进追踪在 **GitHub Issues**（<https://github.com/Guochaoo/zyxf/issues>），仓库内不再维护清单文档（§4）。
@@ -44,19 +40,19 @@ zyxf/
 ### 0.2 启动方式
 
 ```bash
-# 后端 → http://localhost:4000
-cd backend && npm install && npm run dev
+# Worker 后端 → http://127.0.0.1:8787（本地模拟 D1 / R2 / Workers AI）
+cd worker && npm install && npm run migrate:local && npm run dev
 
-# 前端 → http://localhost:5173（/api 已代理到 4000）
+# 前端 → http://localhost:5173（/api 已代理到 8787）
 cd frontend && npm install && npm run dev
 ```
 
-- 首次启动自动创建 SQLite 数据库 `backend/data.db` 并按 `.env` 的 `ADMIN_USER`/`ADMIN_PASSWORD` 写入管理员账号；`.env` 至少需填写 `OSS_*` 凭证（见 README）。用户注册（邮箱验证码）需额外填写 `DM_*` 三项，未配置时仅注册功能返回 503。
+- 敏感配置通过 `worker/.dev.vars`（本地）或 `wrangler secret put`（线上）写入，详见 `worker/README.md`。
 - ⚠️ **「测试过了但页面不对」先怀疑 Vite 的 transform 缓存**（2026-10-12 一天内踩了两次）：同一文件被连续写入（agent 批量编辑尤其常见）时，dev server 可能留着两份写入之间的**中间态模块**，表现为白屏或 `ReferenceError: X is not defined`，而磁盘上的源码与 `npm test` 都是对的。`touch` 那个文件或重启 dev server 即可恢复。**所以改完必须在真页面里看一遍**，测试绿不等于浏览器里跑的是新代码。
 
 ## 1. 文档维护（docs/ + README）
 
-仓库内的文档（`README.md`、`docs/DEPLOY.md`、`docs/DESIGN.md`）必须与代码保持一致；**缺陷与改进追踪在 GitHub Issues**（见 §4），仓库内不再维护清单文档。
+仓库内的文档（`README.md`、`worker/README.md`、`docs/DESIGN.md`、`docs/openapi.yaml`）必须与代码保持一致；**缺陷与改进追踪在 GitHub Issues**（见 §4），仓库内不再维护清单文档。
 
 - **触发时机**：每次代码改动若影响文档描述的行为、路径、端口、断点、环境变量、token、目录或组件，就必须同步更新对应文档。
   - 高频影响点：`frontend/src/test` 路径、issue 编号引用（`#NN`，以及迁移前的 `BUG-<n>` / `IMPROVE-<n>`）、tailwind token（如 `shadow-card` 是否仍存在）、右栏 `300px`/`lg` 断点、登录入口位置、`rb-btn-dark` 圆角等。
