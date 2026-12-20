@@ -827,3 +827,46 @@ input[type='password']::-ms-clear {
     transition: none;
   }
 }
+
+/* ---- 进度条（借鉴 BoardUI ProgressBar：translate 合成层推进 + 不定态扫光）---- */
+@keyframes rb-progress-sweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(270%);
+  }
+}
+.rb-progress-track {
+  background: var(--line-strong);
+}
+.rb-progress-fill {
+  transition: transform 500ms var(--ease-out);
+}
+.rb-progress-sweep-clip {
+  clip-path: inset(-8px 0 round 9999px);
+}
+.rb-progress-sweep-beam {
+  animation: rb-progress-sweep 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.rb-progress-glow-wide {
+  background: linear-gradient(to right, transparent, currentColor);
+  opacity: 0.3;
+  filter: blur(5px);
+}
+.rb-progress-glow-tight {
+  background: linear-gradient(to right, transparent, currentColor);
+  opacity: 0.6;
+  filter: blur(2px);
+}
+.rb-progress-glow-core {
+  background: linear-gradient(to right, transparent, currentColor);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-progress-fill {
+    transition: none;
+  }
+  .rb-progress-sweep-beam {
+    animation-duration: 4s;
+  }
+}

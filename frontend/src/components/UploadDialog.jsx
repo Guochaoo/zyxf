@@ -19,6 +19,7 @@ import { uploadFile } from '../api.js';
 import { errMsg, formatSize, normalizeExt } from '../utils.js';
 import { UPLOAD_CONCURRENCY } from '../constants/interaction.js';
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from './Modal.jsx';
+import { ProgressTrack } from './ProgressBar.jsx';
 
 const CONCURRENCY = UPLOAD_CONCURRENCY;
 const ACCEPT_ATTR = [...ALLOWED_EXTS].map((e) => `.${e}`).join(',');
@@ -26,7 +27,7 @@ const REJECT_HIDE_MS = 2600;
 const RING_INSET = 1;
 const RING_RADIUS = 13; // 匹配 --radius-panel (14px) - 1px 内缩
 
-const PROGRESS_BAR_COLOR = { error: 'bg-red', done: 'bg-green' };
+const PROGRESS_TONE = { error: 'red', done: 'green' };
 const SHEET_EXTS = new Set(['xls', 'xlt', 'et', 'xlsx', 'xltx', 'csv']);
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp']);
 
@@ -430,14 +431,14 @@ export default function UploadDialog({ folderId, onClose, onDone }) {
                       </button>
                     )}
                   </div>
-                  <div className="h-1.5 mt-2 bg-field rounded-pill overflow-hidden">
-                    <div
-                      className={`h-full rounded-pill transition-[width] duration-normal ${
-                        PROGRESS_BAR_COLOR[it.status] || 'bg-accent'
-                      }`}
-                      style={{ width: `${it.progress}%` }}
-                    />
-                  </div>
+                  <ProgressTrack
+                    className="mt-2"
+                    size="md"
+                    value={it.progress}
+                    isIndeterminate={it.status === 'uploading' && it.progress === 0}
+                    tone={PROGRESS_TONE[it.status] || 'accent'}
+                    ariaLabel={it.file.name}
+                  />
                   {it.status === 'error' && (
                     <div className="text-caption text-red-text mt-1">{it.error}</div>
                   )}

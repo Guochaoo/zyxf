@@ -53,9 +53,9 @@ describe('UploadDialog BUG-01 (progress bar never moves)', () => {
     // BUG-01 regression: the first setFiles replaces the item object reference,
     // so the compare must use the stable item.file; otherwise progress stays 0.
     await waitFor(() => {
-      const bar = container.querySelector('ul .h-full');
-      expect(bar).toBeTruthy();
-      expect(bar.style.width).toBe('100%');
+      const bar = screen.getByRole('progressbar', { name: 'a.pdf' });
+      expect(bar).toHaveAttribute('aria-valuenow', '100');
+      expect(bar.querySelector('.rb-progress-fill').style.transform).toBe('translateX(-0%)');
     });
     expect(uploadFile).toHaveBeenCalledTimes(1);
     expect(container.querySelector('.rb-upload-ring-path')).toHaveAttribute(
@@ -83,8 +83,9 @@ describe('UploadDialog BUG-01 (progress bar never moves)', () => {
     fireEvent.click(screen.getByRole('button', { name: '开始上传' }));
 
     await waitFor(() => {
-      const bar = container.querySelector('ul .h-full');
-      expect(bar.style.width).toBe('50%');
+      const bar = screen.getByRole('progressbar', { name: 'b.pdf' });
+      expect(bar).toHaveAttribute('aria-valuenow', '50');
+      expect(bar.querySelector('.rb-progress-fill').style.transform).toBe('translateX(-50%)');
     });
     expect(container.querySelector('.rb-upload-ring-path')).toHaveAttribute(
       'stroke-dasharray',
@@ -114,5 +115,29 @@ describe('UploadDialog validation (BoardUI FileUpload)', () => {
     addFile(new File(['x'], 'malware.exe', { type: 'application/octet-stream' }));
     expect(screen.getByText('暂不支持 .exe 格式')).toBeInTheDocument();
     expect(screen.queryByText('malware.exe')).not.toBeInTheDocument();
+  });
+
+  test('shows indeterminate sweep while uploading at 0%', async () => {
+    let resolveUpload;
+    uploadFile.mockImplementation(async ({ onProgress }) => {
+      onProgress?.(0);
+      await new Promise((r) => {
+        resolveUpload = r;
+      });
+    });
+
+    const { container } = render(
+      <UploadDialog folderId={1} onClose={() => {}} onDone={() => {}} />
+    );
+    addFile(makeFile('sweep.pdf'));
+    fireEvent.click(screen.getByRole('button', { name: '开始上传' }));
+
+    await waitFor(() => {
+      const bar = screen.getByRole('progressbar', { name: 'sweep.pdf' });
+      expect(bar).not.toHaveAttribute('aria-valuenow');
+      expect(container.querySelector('.rb-progress-sweep-beam')).toBeTruthy();
+    });
+
+    resolveUpload();
   });
 });
