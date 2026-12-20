@@ -19,6 +19,7 @@
   --hover-strong: rgba(23, 23, 23, 0.09);
   --line: rgba(23, 23, 23, 0.08);
   --line-strong: rgba(23, 23, 23, 0.14);
+  --tree-guide: #d1d1d4;
   --focus-ring: hsla(212, 100%, 48%, 1);
   --brand-text: #0068d6;
 
@@ -166,6 +167,7 @@
   --hover-strong: rgba(255, 255, 255, 0.1);
   --line: rgba(255, 255, 255, 0.1);
   --line-strong: rgba(255, 255, 255, 0.16);
+  --tree-guide: #3a3a3d;
   --brand-text: #7cb8ff;
 
   --accent-text: #7cb8ff;

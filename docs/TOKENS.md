@@ -28,6 +28,7 @@
 | `--hover-strong` | `hover:bg-hover-strong` | `rgba(23,23,23,.09)` | `rgba(255,255,255,.10)` | 次级操作强调 hover |
 | `--line` | `border-line` | `rgba(23,23,23,.08)` | `rgba(255,255,255,.10)` | 细分割线 |
 | `--line-strong` | `border-line-strong` | `rgba(23,23,23,.14)` | `rgba(255,255,255,.16)` | 表单 hairline、图谱节点边 |
+| `--tree-guide` | — | `#d1d1d4` | `#3a3a3d` | 目录树导轨与弧形分支（不透明实色防叠加发黑） |
 | `--focus-ring` | — | `hsla(212,100%,48%,1)` | 同亮色 | 键盘焦点环（仅按钮/链接） |
 | `--brand-text` | `text-brand-text` | `#0068d6` | `#7cb8ff` | 文本链接、加载 spinner |
 

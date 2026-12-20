@@ -14,8 +14,8 @@ import { openFilePreview } from '../ui.js';
 import { SCROLL_HIDE_DELAY_MS } from '../constants/interaction.js';
 
 const INDENT_BASE = 8;
-const INDENT_STEP = 18;
-const axisX = (depth) => `${INDENT_BASE + 10 + depth * INDENT_STEP}px`;
+const INDENT_STEP = 20;
+const axisX = (depth) => `${18 + depth * INDENT_STEP}px`;
 
 export default function FolderTree({ currentId = 0, className = '' }) {
   const { t } = useTranslation();
@@ -119,7 +119,7 @@ function TreeGuides({ depth, continuingLevels, hasNext, expanded, branchWidth })
         >
           <span
             className="absolute left-0 top-0 w-px bg-current"
-            style={{ bottom: 'calc(50% + 5px)' }}
+            style={{ bottom: 'calc(50% + 6px)' }}
           />
           <svg
             width={branchWidth}
@@ -127,7 +127,7 @@ function TreeGuides({ depth, continuingLevels, hasNext, expanded, branchWidth })
             viewBox={`0 0 ${branchWidth} 7`}
             fill="none"
             className="absolute left-0"
-            style={{ top: 'calc(50% - 5px)' }}
+            style={{ top: 'calc(50% - 6px)' }}
           >
             <path
               d={`M0.5 0 Q0.5 6 6.5 6 H${branchWidth - 0.5}`}
@@ -138,7 +138,7 @@ function TreeGuides({ depth, continuingLevels, hasNext, expanded, branchWidth })
           {hasNext && (
             <span
               className="absolute left-0 bottom-0 w-px bg-current"
-              style={{ top: 'calc(50% - 5px)' }}
+              style={{ top: 'calc(50% - 6px)' }}
             />
           )}
         </span>
@@ -178,7 +178,7 @@ function TreeNode({ node, depth, currentId, expanded, onToggle, continuingLevels
         continuingLevels={continuingLevels}
         hasNext={hasNext}
         expanded={expandable && open}
-        branchWidth={expandable ? 10 : 14}
+        branchWidth={expandable ? 12 : 16}
       />
       {expandable ? (
         <span
@@ -279,7 +279,7 @@ function FileRow({ file, depth, continuingLevels, hasNext }) {
           continuingLevels={continuingLevels}
           hasNext={hasNext}
           expanded={false}
-          branchWidth={14}
+          branchWidth={16}
         />
         <span aria-hidden className={`h-5 shrink-0 ${depth > 0 ? 'w-2' : 'w-5'}`} />
         <FileIcon type="file" ext={file.ext} className="h-4 w-4 shrink-0" />

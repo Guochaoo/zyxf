@@ -1085,8 +1085,9 @@ input[type='password']::-ms-clear {
 .rb-tree-branch {
   animation: rb-tree-enter 240ms var(--ease-out) both;
 }
-.rb-tree-guides {
-  color: var(--line-strong);
+.rb-tree-guides,
+.app-theme .rb-tree-guides svg {
+  color: var(--tree-guide);
 }
 .rb-tree-row {
   transition:
