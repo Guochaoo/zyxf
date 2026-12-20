@@ -173,10 +173,10 @@
 - **浏览页卡片**（文件列表 / 知识图谱）：`bg-surface rounded-[14px]`，**无边框无阴影**；卡片内部用 `PanelHeader` 灰条（文件列表用的是表头行）
 - **图表舞台**：`.insight-chart-stage` + `.insight-chart-cursor`（1px 竖线）+ `.insight-chart-tooltip`（圆角 10px、11px 文字、`min-width: 132px`、双层投影）；liveline 自带的悬浮气泡被 CSS 隐藏，只用自绘提示
 
-### 文件列表（资料库中列）
-- **表头行**：`bg-field`（#efefef）灰底、12px、文字被 `.rb-table-heading` 强制为 `var(--ink)`；窄屏隐藏（`hidden sm:flex`）
-- **行**：`px-3 sm:px-4 py-3 sm:py-2.5`，hover 由 **GlideList 滑动高亮条**表达，色值 `bg-hover` = rgba(23,23,23,.05)；**没有分隔线**，也没有描边
-- **行反馈**：按下 `active:scale-[0.98]`（**按在行内操作按钮上时不缩放**，原因见下条）；键盘焦点 `focus-visible:ring-2 ring-inset ring-ink/30`
+### 文件列表（资料库中列，借鉴 BoardUI `Table`）
+- **结构**：复用 `components/Table.jsx` 原生语义 `<table>`（`size="sm"`，行高 `44px`），自带零重渲染横向浮动滚动条与溢出边缘渐隐；加载中通过 `isLoading` 保持真实表头不闪烁，仅在 `<tbody>` 渲染同形状 `Skeleton` 行。
+- **表头行与列头排序**：`bg-field` 底色、12px / 500；「名称 / 大小 / 修改时间」三列可点击排序（`aria-sort`，三态循环：`asc → desc → manual` 恢复默认手动顺序），工具栏不再保留独立排序分段框。窄屏（`< sm`）隐藏「大小 / 修改时间」列。
+- **行与分隔**：极淡 `border-b border-line` 横向分隔线（末行无），hover `bg-hover`（150ms）；键盘焦点 `focus-visible:ring-2 ring-inset ring-ink/30`
 - **日期 / 元信息**：12px `text-ink-3`
 - **大小胶囊 `.records-tag`**：借鉴 BoardUI Chip `caption` 变体——无边框、圆角 6px、`padding: 4px 6px`（高 24px 与行内操作按钮齐平）、`12px / 16px / 500 / +0.012em` + `tabular-nums`；组件仅传入语义色名 `data-tone="lime|cyan|blue|purple|orange|rose"`，亮/暗成对底字由 `tokens.css` 的 `--chip-*-{bg,fg}` 提供（列表里唯一的彩色元素）
 - **行操作按钮**：单色图标，`p-1 rounded`（4px）+ hover `bg-black/5`
@@ -303,7 +303,7 @@
 - **浏览路由**（`/`、`/folder/:id`，以及覆盖层的 `/settings`、`/settings/:section`——它背后照常渲染资料库）使用三栏 docs 布局：左栏 **250px**（`fixed`、通到视口左缘、`--app-sidebar` 底色、无分割线）+ 中列 `w-full min-w-0`（**自身不滚动**，滚动发生在文档层：`html` 有 `overflow-y: scroll` + `scrollbar-gutter: stable`）+ 右栏 **300px**（`fixed` 且内部滚动，只放知识图谱一张卡片，右侧留 8px、顶部 61.5px 与中列对齐）
 - 左栏可收起（默认展开）：收起时中列 `padding-left` 归零（文件列表保持原左边距），需要让开左上角浮动按钮的**只有工具栏那一行**——工具栏自己按根节点的 `data-sidebar` 加 `lg:pl-[32px]`（`[.app-theme[data-sidebar='collapsed']_&]`）。32 的来历：浮动按钮占 `x=2~30`（宽 28），工具栏留到 32 之后，搜索胶囊左缘落在 `x=32`，于是「页面左缘 → 按钮左缘」与「按钮右缘 → 胶囊左缘」**都是 2px**，视觉上按钮正好居中于这段留白；**别把缩进加到整列上**，那会让文件列表一起右移、左侧空出一条。左上角浮出「展开侧边栏」按钮（`fixed left-[2px] top-[13px]`，`z-20`——`x=2` 与工具栏的 32px 一起构成上面那个「两侧都是 2px」的居中；**别写 `left: calc(50% - 14px)`**，`fixed` 的百分比参照视口而非这段留白，按钮会被推到屏幕中间；靠位置让开而非 z-index 压制），收起态与展开态给中列与按钮做 320ms 过渡，缓动用项目级 `EASE_COLLAPSE`（`cubic-bezier(0.22, 1, 0.36, 1)`）。**浮动按钮的淡入要延迟 240ms**（`transitionDelay`）——左轨从 `x=0` 滑到 `-250` 的途中会扫过按钮所在的 `x=2~30`，若瞬间淡入，前 ~130ms 会同时看到「半透明的浮动按钮」和「正在外滑的收起按钮」两个图标叠在浅色轨道底上，即点击收起时的闪动。240ms 的依据：实测左轨让开 `x=2` 在 243ms，而按钮要再过 ~30ms 才爬到肉眼可见（opacity ≥5% 在 276ms），所以这个提前量不会露出重叠，同时比保守的 320ms 更早出现。**淡入 150ms、淡出 320ms**：淡入只需尽快就位（150ms → 376ms 完全就位），淡出必须与开合同长，否则轨道还没盖住按钮它就淡完了，看着是「先没了」而不是「被收走」（实测 150ms 时 58ms 处只剩 0.28）。⚠️ 该按钮不能用 `transition-all`：`transition-property` 初始值是 `all`，会把 `left` 也带上过渡，悬停改样式时按钮会横向漂移。中列的内边距过渡**只在手动开合侧栏的短窗口内挂载**——路由进入资料库时 padding 会长大到 266px，常驻过渡会变成「两侧向中间收拢」的假入场动画（BUG-112）。⚠️ 时长 / 缓动必须**走内联样式**（`App.jsx` 顶部的 `SIDEBAR_TRANSITION`），不能拼成模板插值类名——Tailwind 只静态扫描源码文本，`lg:duration-[${SIDEBAR_MS}ms]` 这类插值一个规则都不会生成，动效会静默退化成默认 150ms（BUG-94；回归用例 `frontend/src/test/App.test.jsx`）。同理别给「只在某段时间才需要过渡」的元素单独挂 `transitionDuration`：`transition-property` 的初始值是 `all`，会把该元素所有可动画属性都带上过渡（中列那处因此显式写 `transitionProperty: 'padding'`）
 - **独立页**：外层都是 `mx-auto w-full`。统计面板直接铺满可用宽度；关于我们在外层内部再用 `max-w-7xl` 居中文档流；**公示栏与统计面板同一套边距**（四边都由 main 的 `px-4 pt-[11px] pb-6` 给出，内容铺满可用宽度，正文按 5/7/12/12 栅格铺开）；登录 / 注册外层 `max-w-7xl`，卡片 `max-w-[1100px]`
-- 中列工具栏：宽屏下左侧常驻搜索输入框，宽度自适应延展至排序按钮前（`flex-1`，34px 高度与右侧齐平）；各部分（搜索框、排序分段、操作按钮）之间间距统一保持 `gap-2`（8px）。右侧靠右并允许换行：排序分段（默认 / 名称 / 时间 / 大小，带滑动指示器，360ms）+ 刷新 / 返回上级图标按钮 + 管理员才有的「新建文件夹」「上传」；**工具栏自身没有底色**，白底的是它内部的按钮与分段外壳
+- 中列工具栏：宽屏下左侧常驻搜索输入框（`flex-1`，34px 高度与右侧齐平）；各部分间距统一 `gap-2`（8px）。右侧为刷新 / 返回上级图标按钮 + 管理员才有的「新建文件夹」「上传」；原排序分段框已合入文件列表表头点击排序。**工具栏自身没有底色**，白底的是它内部的按钮
 
 ### 间距
 - 沿用 **Tailwind 默认 4px 步进**（未自定义 `spacing`）；实际高频值：4 / 6 / 8 / 10 / 12 / 14 / 15 / 16px

@@ -59,53 +59,6 @@ export function SkeletonText({ lines = 3, lineClassName = 'h-3.5', className = '
   );
 }
 
-const ROW_NAME_WIDTHS = ['w-2/5', 'w-3/5', 'w-1/2', 'w-2/3', 'w-2/5', 'w-1/2', 'w-3/5'];
-
-export function FileListSkeleton({ rows = 7, isAdmin = false }) {
-  const actionWidthClass = isAdmin ? 'w-28' : 'w-16';
-  return (
-    <div aria-busy="true" className="w-full">
-      <div className="hidden sm:flex items-center gap-2 px-4 py-2 bg-field">
-        {isAdmin && <span className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0" />}
-        <span className="flex-1 flex items-center gap-2 min-w-0">
-          <span className="w-5 h-5 shrink-0" />
-          <Skeleton shape="text" className="h-3 w-10" />
-        </span>
-        <span className="w-24 flex justify-end">
-          <Skeleton shape="text" className="h-3 w-9" />
-        </span>
-        <span className="w-28 flex justify-end">
-          <Skeleton shape="text" className="h-3 w-14" />
-        </span>
-        <span className={`${actionWidthClass} flex justify-end`}>
-          <Skeleton shape="text" className="h-3 w-9" />
-        </span>
-      </div>
-      <ul>
-        {Array.from({ length: rows }, (_, i) => (
-          <li key={i} className="flex items-center gap-2 px-4 py-2.5">
-            {isAdmin && <span className="w-4 h-4 -ml-1 sm:mr-1 sm:-ml-2 shrink-0" />}
-            <span className="flex-1 flex items-center gap-2 min-w-0">
-              <Skeleton shape="text" className="w-5 h-5 shrink-0" />
-              <Skeleton shape="text" className={`h-3.5 ${ROW_NAME_WIDTHS[i % ROW_NAME_WIDTHS.length]}`} />
-            </span>
-            <span className="hidden sm:flex w-24 justify-end">
-              <Skeleton shape="text" className="h-6 w-14" />
-            </span>
-            <span className="hidden sm:flex w-28 justify-end">
-              <Skeleton shape="text" className="h-3.5 w-20" />
-            </span>
-            <span className={`${actionWidthClass} flex justify-end gap-1.5`}>
-              <Skeleton shape="circle" className="w-6 h-6" />
-              {isAdmin && <Skeleton shape="circle" className="w-6 h-6" />}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 const TREE_WIDTHS = ['w-20', 'w-28', 'w-24', 'w-32', 'w-20', 'w-24', 'w-16'];
 
 export function FolderTreeSkeleton() {

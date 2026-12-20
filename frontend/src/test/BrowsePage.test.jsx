@@ -147,7 +147,7 @@ describe('BrowsePage', () => {
     expect(await screen.findByText('文件夹不存在')).toBeInTheDocument();
   });
 
-  test('切换排序会用新字段重新请求；再次点击同一项切换升降序', async () => {
+  test('点击列头排序在 asc → desc → manual 三态循环', async () => {
     renderPage();
     await screen.findByText('物理.pdf');
     expect(listFolderMock).toHaveBeenLastCalledWith(0, 'manual', 'asc', expect.anything());
@@ -157,6 +157,9 @@ describe('BrowsePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /名称/ }));
     await waitFor(() => expect(listFolderMock).toHaveBeenLastCalledWith(0, 'name', 'desc', expect.anything()));
+
+    fireEvent.click(screen.getByRole('button', { name: /名称/ }));
+    await waitFor(() => expect(listFolderMock).toHaveBeenLastCalledWith(0, 'manual', 'asc', expect.anything()));
   });
 
   test('访客看不到管理入口', async () => {

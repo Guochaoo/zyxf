@@ -929,3 +929,142 @@ input[type='password']::-ms-clear {
     animation-duration: 2.4s;
   }
 }
+
+/* ---- 表格（借鉴 BoardUI Table：浮动横滚条 + 边缘渐隐 + 列头排序）---- */
+.rb-table-scroller {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--rb-table-fade-left, 0px),
+    #000 calc(100% - var(--rb-table-fade-right, 0px)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--rb-table-fade-left, 0px),
+    #000 calc(100% - var(--rb-table-fade-right, 0px)),
+    transparent
+  );
+}
+.rb-table-scroller::-webkit-scrollbar {
+  display: none;
+}
+.rb-table-scroll-track {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms var(--ease-out);
+}
+.rb-table-root[data-overflow] .rb-table-scroll-track {
+  display: block;
+}
+.rb-table-root[data-scrolling] .rb-table-scroll-track,
+.rb-table-root[data-dragging] .rb-table-scroll-track,
+.rb-table-scroll-track:hover {
+  opacity: 1;
+  transition-duration: 150ms;
+}
+.rb-table-scroll-thumb {
+  pointer-events: none;
+  touch-action: none;
+}
+.rb-table-root[data-scrolling] .rb-table-scroll-thumb,
+.rb-table-root[data-dragging] .rb-table-scroll-thumb,
+.rb-table-scroll-thumb:hover {
+  pointer-events: auto;
+}
+.rb-table-scroll-bar {
+  height: 4px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+  transition:
+    height 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+.rb-table-scroll-thumb:hover .rb-table-scroll-bar,
+.rb-table-root[data-dragging] .rb-table-scroll-bar {
+  height: 6px;
+  background: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+
+.rb-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.rb-table thead tr {
+  background: var(--field);
+}
+.rb-table th {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.012em;
+  color: var(--ink-2);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.rb-table tbody tr {
+  height: 52px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 150ms var(--ease-out);
+}
+.rb-table-sm tbody tr {
+  height: 44px;
+}
+.rb-table tbody tr:last-child {
+  border-bottom: 0;
+}
+.rb-table tbody tr[data-interactive='true']:hover {
+  background: var(--hover);
+}
+.rb-table td {
+  padding: 0 12px;
+  vertical-align: middle;
+}
+.rb-table tbody tr[data-drop='into'] {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.rb-table tbody tr[data-drop='before'] > td {
+  box-shadow: inset 0 2px 0 0 var(--ink-2);
+}
+.rb-table tbody tr[data-drop='after'] > td {
+  box-shadow: inset 0 -2px 0 0 var(--ink-2);
+}
+.rb-table-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+.rb-table-sort-btn:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+.rb-table-sort-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.rb-table-sort-btn[data-active='true'] {
+  color: var(--ink);
+}
+@media (min-width: 640px) {
+  .rb-table th,
+  .rb-table td {
+    padding: 0 16px;
+  }
+}

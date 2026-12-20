@@ -21,14 +21,12 @@ import Toast from '../components/Toast.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import NamePromptDialog from '../components/NamePromptDialog.jsx';
 import SearchBar from '../components/SearchBar.jsx';
-import { FileListSkeleton } from '../components/Skeleton.jsx';
 import { downloadAndAlert, errMsg, notifyFoldersChanged } from '../utils.js';
 import { useFolderContents } from './Browse/useFolderContents.js';
 import { useItemDragDrop } from './Browse/useItemDragDrop.js';
 import { useOssSync } from './Browse/useOssSync.js';
 import ItemList from './Browse/ItemList.jsx';
 import RenameDialog from './Browse/RenameDialog.jsx';
-import SortControl from './Browse/SortControl.jsx';
 import { FloatingPill, ToolbarIconButton } from './Browse/primitives.jsx';
 
 export default function BrowsePage() {
@@ -199,7 +197,6 @@ export default function BrowsePage() {
           <SearchBar className="w-full max-w-none" />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 max-lg:ml-auto">
-          <SortControl sort={sort} order={order} onChange={toggleSort} />
           <ToolbarIconButton title={t('browse.refresh')} onClick={onSyncRefresh}>
             <RotateCw className={`w-6 h-6 ${syncing ? 'animate-spin' : ''}`} />
           </ToolbarIconButton>
@@ -267,13 +264,15 @@ export default function BrowsePage() {
           graph renders in the App right column only on browse routes at the
           lg breakpoint (isBrowse && isLg); it is never inline below the list. */}
       <div className="bg-surface rounded-panel overflow-hidden">
-        {loading ? (
-          <FileListSkeleton isAdmin={isAdmin} />
-        ) : err ? (
+        {err ? (
           <div className="py-16 text-center text-red">{err}</div>
         ) : (
           <ItemList
             data={data}
+            isLoading={loading}
+            sort={sort}
+            order={order}
+            onSort={toggleSort}
             isAdmin={isAdmin}
             dragging={dragging}
             dropZone={dropZone}
