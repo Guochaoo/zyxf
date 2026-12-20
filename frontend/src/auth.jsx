@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import api, { login as loginApi } from './api.js';
+import api, { exchangeOAuthCode, login as loginApi } from './api.js';
 import { getToken, setToken, clearToken } from './ui.js';
 
 const AuthContext = createContext(null);
@@ -35,13 +35,20 @@ export function AuthProvider({ children }) {
     return user;
   }, []);
 
+  const completeOAuthLogin = useCallback(async (authCode) => {
+    const { token, user: nextUser } = await exchangeOAuthCode(authCode);
+    setToken(token);
+    setUser(nextUser);
+    return nextUser;
+  }, []);
+
   const logout = useCallback(() => {
     clearToken();
     setUser(null);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, logout, isAdmin: user?.role === 'admin' }}>
+    <AuthContext.Provider value={{ user, ready, login, completeOAuthLogin, logout, isAdmin: user?.role === 'admin' }}>
       {children}
     </AuthContext.Provider>
   );

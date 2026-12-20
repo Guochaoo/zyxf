@@ -564,7 +564,15 @@
   font-weight: 600;
   color: var(--ink-3);
   background: #ffffff;
+  overflow: hidden;
   user-select: none;
+}
+
+.sm-account-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 /* 暗色下不能沿用纯白：面板的 `#root .staggered-menu-panel * { color: var(--ink) }`

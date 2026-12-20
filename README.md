@@ -14,7 +14,7 @@
 - **下载**：点击条目打开浮层或直接下载；客户端请求 `/api/files/:id/url` 完成下载记账后，由 `dl.zyxf.top` R2 自定义域边缘直出（未配公共下载域时回落同源 `/api/files/:id/raw`）
 - **知识图谱**：按目录连接关系的力导向图，点击节点跳转文件夹或打开文件浮层，支持全库视图与当前文件夹邻域放大
 - **统计面板**（`/dashboard`）：近一年 GitHub 式下载热力图、文件类型分布、下载 / 占用排行、今日上传下载动态与累计下载量；Worker 侧对目录树（60s）与统计数据（30s）接入 **Cloudflare Cache API（`caches.default`）**，写路径主动失效，并每天定时清理超过保留期的 `download_logs`
-- **权限模型**：仅保留登录入口；管理员可新建文件夹、上传、删除、改名、移动、排序；游客与登录用户只读，并可点「刷新」触发 R2 → D1 同步
+- **权限模型**：支持账号密码登录与 **GitHub OAuth 登录**（仅申请只读 `read:user user:email read:org`）；登录时自动校验账号是否属于 `xjtu-zyxf` 组织的 `web-admin` Team（`state === "active"`），符合则自动授予网站 `admin` 权限（可新建文件夹、上传、删除、改名、移动、排序），否则为只读 `user`；该 Team 不绑定仓库写权限，因此不会赋予修改 GitHub 仓库的权限
 
 ## 技术栈
 
@@ -59,6 +59,8 @@ npm run dev
 | `JWT_SECRET` | Secret（必填） | ≥ 32 位随机串，用于签发/校验 HMAC-SHA256 JWT |
 | `ADMIN_USER` / `ADMIN_PASSWORD` | Secret（必填） | 管理员账号凭证（密码走 `scrypt`/兼容历史 `bcrypt`） |
 | `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | Secret（上传必填） | R2 S3 API 凭证，用于签发浏览器直传预签名 `PUT` URL |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Secret（GitHub 登录） | GitHub OAuth App 凭据（未配置时自动隐藏前端 GitHub 登录按钮） |
+| `GITHUB_ORG` / `GITHUB_ADMIN_TEAM` / `OAUTH_PUBLIC_ORIGIN` | `wrangler.toml` `[vars]` | 组织与管理员团队校验配置（默认 `xjtu-zyxf` / `web-admin`）及 OAuth 回调基址（`https://zyxf.top`） |
 | `R2_PUBLIC_BASE` / `R2_KEY_PREFIX` | `wrangler.toml` `[vars]` | 下载自定义域（`https://dl.zyxf.top`）与对象键前缀（`zyxf/`） |
 | `WORKERS_AI_MODEL` | `wrangler.toml` `[vars]` | Workers AI 模型（当前 `@cf/zai-org/glm-4.7-flash`） |
 | `DOWNLOAD_LOG_RETENTION_DAYS` | `wrangler.toml` `[vars]` | 下载日志保留天数（默认 `400`，由 Cron 定时清理） |

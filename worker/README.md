@@ -40,9 +40,9 @@ cd ../worker && npm run deploy
 
 ## 4. 敏感 Secrets 与变量管理
 
-非敏感变量集中在 `wrangler.toml` `[vars]`（`R2_PUBLIC_BASE`、`R2_KEY_PREFIX`、`WORKERS_AI_MODEL`、`DOWNLOAD_LOG_RETENTION_DAYS`、`CORS_ORIGIN`、`JWT_EXPIRES_IN`）。
+非敏感变量集中在 `wrangler.toml` `[vars]`（`R2_PUBLIC_BASE`、`R2_KEY_PREFIX`、`WORKERS_AI_MODEL`、`DOWNLOAD_LOG_RETENTION_DAYS`、`CORS_ORIGIN`、`JWT_EXPIRES_IN`、`GITHUB_ORG`、`GITHUB_ADMIN_TEAM`、`OAUTH_PUBLIC_ORIGIN`）。
 
-敏感密钥通过 Cloudflare Wrangler 命令行安全设置（本地开发写入 `worker/.dev.vars`）：
+敏感密钥通过 Cloudflare Wrangler 命令行安全设置（本地开发写入 `worker/.dev.vars`，本地联调 GitHub 登录时可覆写 `OAUTH_PUBLIC_ORIGIN=http://localhost:5173`）：
 ```bash
 npx wrangler secret put JWT_SECRET
 npx wrangler secret put ADMIN_USER
@@ -50,4 +50,11 @@ npx wrangler secret put ADMIN_PASSWORD
 npx wrangler secret put R2_ACCOUNT_ID
 npx wrangler secret put R2_ACCESS_KEY_ID
 npx wrangler secret put R2_SECRET_ACCESS_KEY
+npx wrangler secret put GITHUB_CLIENT_ID
+npx wrangler secret put GITHUB_CLIENT_SECRET
 ```
+
+### GitHub OAuth 授权与团队权限说明
+- 仅申请只读 Scope：`read:user user:email read:org`（不含任何仓库写权限）。
+- 登录回调校验 `GET /orgs/{GITHUB_ORG}/teams/{GITHUB_ADMIN_TEAM}/memberships/{username}`（默认 `xjtu-zyxf` / `web-admin`）：仅当 `state === "active"` 时授予网站 `admin` 权限，否则降级为 `user` 并递增 `token_epoch` 失效旧令牌。
+- 建议直接在 **`xjtu-zyxf` 组织** 下创建 OAuth App，回调 URL 填 `https://zyxf.top/api/auth/oauth/github/callback`。

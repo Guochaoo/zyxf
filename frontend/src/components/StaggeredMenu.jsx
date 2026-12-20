@@ -93,7 +93,12 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
   const langLabel = locale === 'en' ? t('menu.langOptions.en') : t('menu.langOptions.zh');
   const nextLocale = locale === 'en' ? 'zh' : 'en';
   const [open, setOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const openRef = useRef(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [account?.avatarUrl]);
   const panelRef = useRef(null);
   const preLayersRef = useRef(null);
   const plusHRef = useRef(null);
@@ -700,7 +705,17 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
             ) : (
               <>
                 <span className="sm-account-avatar" aria-hidden="true">
-                  {account.avatarText}
+                  {account.avatarUrl && !avatarFailed ? (
+                    <img
+                      src={account.avatarUrl}
+                      alt=""
+                      className="sm-account-avatar-img"
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarFailed(true)}
+                    />
+                  ) : (
+                    account.avatarText
+                  )}
                 </span>
                 <span className="sm-account-meta">
                   <span className="sm-account-name">{account.name}</span>

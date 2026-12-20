@@ -357,10 +357,11 @@ describe('Cloudflare Worker API Integration Tests', () => {
     };
     const before = Date.now();
     await scheduled({}, pruneEnv);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     assert.ok(calls[0].sql.includes('DELETE FROM download_logs'));
     const cutoff = calls[0].params[0];
     assert.ok(cutoff <= before - 29 * 86400000 && cutoff >= before - 31 * 86400000);
+    assert.ok(calls[1].sql.includes('DELETE FROM oauth_exchange_codes'));
   });
 
   test('buildUploadTarget generates valid SigV4 presigned PUT URL for R2', async () => {

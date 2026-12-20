@@ -113,6 +113,16 @@ export async function login(username, password) {
   return data;
 }
 
+export async function getAuthProviders({ signal } = {}) {
+  const { data } = await api.get('/auth/providers', { signal });
+  return Array.isArray(data?.providers) ? data.providers : [];
+}
+
+export async function exchangeOAuthCode(authCode) {
+  const { data } = await api.post('/auth/oauth/exchange', { auth_code: authCode });
+  return data;
+}
+
 export async function listFolder(id = 0, sort = 'name', order = 'asc', { signal } = {}) {
   const { data } = await api.get(`/folders/${id}/contents`, { params: { sort, order }, signal });
   return data;

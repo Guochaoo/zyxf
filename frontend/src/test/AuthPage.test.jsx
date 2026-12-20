@@ -3,13 +3,17 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const login = vi.fn();
+const getAuthProviders = vi.fn();
 
 vi.mock('../api.js', () => {
   const api = { get: vi.fn(), post: vi.fn() };
   return {
     default: api,
+    API_BASE: '/api',
     TOKEN_KEY: 'zyxf_token',
     login: (...args) => login(...args),
+    getAuthProviders: (...args) => getAuthProviders(...args),
+    exchangeOAuthCode: vi.fn(),
   };
 });
 
@@ -33,6 +37,8 @@ describe('AuthPage', () => {
   beforeEach(() => {
     localStorage.clear();
     login.mockReset();
+    getAuthProviders.mockReset();
+    getAuthProviders.mockResolvedValue([]);
   });
 
   test('renders the login form on /login without register link', () => {
@@ -41,6 +47,19 @@ describe('AuthPage', () => {
     expect(screen.getByRole('button', { name: '登录' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '注册账号' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('邮箱验证码')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '使用 GitHub 登录' })).not.toBeInTheDocument();
+  });
+
+  test('shows GitHub login link when github provider is enabled', async () => {
+    getAuthProviders.mockResolvedValue(['github']);
+    renderPage(['/login']);
+    const link = await screen.findByRole('link', { name: '使用 GitHub 登录' });
+    expect(link).toHaveAttribute('href', '/api/auth/oauth/github/start');
+  });
+
+  test('shows mapped error toast from oauth_error query parameter', async () => {
+    renderPage(['/login?oauth_error=oauth_denied']);
+    expect(await screen.findByText('已取消授权登录')).toBeInTheDocument();
   });
 
   test('submits login credentials', async () => {
