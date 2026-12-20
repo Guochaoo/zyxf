@@ -21,8 +21,8 @@ import {
 } from 'react-icons/bs';
 
 import { normalizeExt } from '../utils.js';
-// 与后端白名单同源（IMPROVE-19）：这里只覆盖有专用图标的类型，其余回落到通用文档图标。
-import { ALLOWED_EXTS, ARCHIVE_EXTS } from '@backend/extPolicy.js';
+// 与 Worker 端白名单同源：这里只覆盖有专用图标的类型，其余回落到通用文档图标。
+import { ALLOWED_EXTS, ARCHIVE_EXTS } from '@worker/extPolicy.js';
 
 const EXT_MAP = {
   pdf: BsFiletypePdf,

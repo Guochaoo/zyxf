@@ -230,18 +230,12 @@
 - **右栏不再有对话卡片**：AI 能力收敛为搜索候选框顶部的一次性检索，结构与样式见上面「搜索」里的 **AI 搜索卡**
 - 一次性而非多轮：点一下用当前关键词检索，命中条目直接点开（跳转 / 预览）；关键词一变即作废回入口态
 - 随卡片一并删除的旧实现：消息气泡、输入槽与发送 / 停止按钮、清空会话、耗时计时器、像素网格 + 微光文字的「生成中」loading、`react-markdown` 渲染的 markdown 正文（`.chat-md`），以及 `chat.*` 字典段和 `.chat-prompt` / `.shimmer-label` / `pixel-on` 样式
-- 线上生产直接使用 **Cloudflare Workers AI**（`env.AI`），本地 Node `backend/` 依赖 `.env` 的 `LLM_*` 环境变量（未配置时接口返回 503 → 「AI 功能未配置」）；已移除设置页
-
-### LLM 协议适配（`backend/` 服务端三选一）
-- **`openai-completions`**：`${baseUrl}/chat/completions`，`Authorization: Bearer`
-- **`openai-responses`**：`${baseUrl}/responses`，system 走顶层 `instructions`、工具是独立的 `function_call` 条目、工具结果 `function_call_output` 用 `call_id` 关联、`store: false` 不在上游留副本
-- **`anthropic-messages`**：`${baseUrl}/messages`，`x-api-key` + `anthropic-version`，system 走顶层，工具调用换成 `tool_use` / `tool_result` 内容块
-- 差异全部收敛在 `backend/src/llmProtocols.js`（纯函数 + `PROTOCOL_IMPLS` 分发表），`backend/src/routes/chat.js` 的工具回路与前端事件形状都不感知协议；服务端由 `.env` 的 `LLM_PROTOCOL` 选（旧值 `openai` / `anthropic` 仍兼容），自动给 `LLM_BASE_URL` 接上各自协议对应的路径（地址只填到版本层）。线上 Worker 固定走 `env.AI`（Workers AI）
+- 线上生产直接使用 **Cloudflare Workers AI**（`env.AI`），未绑定时接口返回 503 → 「AI 功能未配置」；已移除设置页
 
 ### 弹窗、通知与遮罩
 - **上传 / 重命名弹窗**：`.rb-card` 阴影栈 + `bg-white` + 8px 圆角（`rounded-lg`），自带**纯黑遮罩**（重命名 `bg-black/35`、上传 `bg-black/60`），不用磨砂遮罩；弹窗内部固定亮色（白底 + `slate-900` 文字，输入框带 `slate-200` 细边），**暗色主题下弹窗仍是白底**；上传弹窗含拖放区（`border-2 border-dashed border-slate-300`）与并行上传进度条（并行度 3；错误 `bg-red`、完成 `bg-[#1E8E3E]`、其余为墨黑进度）
 - **底部悬浮胶囊 `FloatingPill`**：拖拽提示 / 移动错误 / 同步结果共用骨架，`fixed` 居中 + 全圆角 + Tailwind 默认 `shadow-md` + 12px 文字
-- **使用须知 `NoticeModal`**：首次访问的条款弹窗，`localStorage` 记录同意状态（升级条款递增版本号即重新展示）；用磨砂遮罩，**没有关闭按钮**，不同意无法进入站点。卡片最大 520px、圆角 14px、`--surface` 底、走 §6 的 Modal 阴影栈；标题 18px / 600 / +0.01em，条目 12.5px（`--ink-2`，标题 600），列表底部 16px 渐隐；同意按钮是**全宽墨黑按钮**（圆角 12px、文字 `#fff`、14px / 600），不复用 `rb-btn-dark`。**卡片本体拆在 `NoticeCard.jsx`（纯展示件）**：它是首屏最长的正文、也就是 LCP 元素，构建期由 `src/shell/boot.jsx` 预渲染进 `index.html`（见 DEPLOY §4.1.2），React 挂载时**接管而不是重画**——重画会把 LCP 推回 JS 就绪时刻。
+- **使用须知 `NoticeModal`**：首次访问的条款弹窗，`localStorage` 记录同意状态（升级条款递增版本号即重新展示）；用磨砂遮罩，**没有关闭按钮**，不同意无法进入站点。卡片最大 520px、圆角 14px、`--surface` 底、走 §6 的 Modal 阴影栈；标题 18px / 600 / +0.01em，条目 12.5px（`--ink-2`，标题 600），列表底部 16px 渐隐；同意按钮是**全宽墨黑按钮**（圆角 12px、文字 `#fff`、14px / 600），不复用 `rb-btn-dark`。**卡片本体拆在 `NoticeCard.jsx`（纯展示件）**：它是首屏最长的正文、也就是 LCP 元素，构建期由 `src/shell/boot.jsx` 预渲染进 `index.html`，React 挂载时**接管而不是重画**——重画会把 LCP 推回 JS 就绪时刻。
 - **Toast**：顶部通知卡（`top: 50px`、宽 330px、圆角 8px、四种类型 error 红 / success 绿 / info 蓝 / warning 橙 + wave 装饰 + 圆形图标底 + 主标题 15px/700 + 副行 13px）；从上方滑入滑出；用于登录 / 注册结果、同步结果等
 - **遮罩分两种**：磨砂 `.rb-frost-backdrop`（§2）用于 StaggeredMenu、使用须知、知识图谱全屏弹窗；上传（`bg-black/60`）、重命名（`bg-black/35`）与文件预览（`bg-black/60`）用自己的纯黑半透明遮罩。打开任一弹层都锁 `body` 滚动
 - **启动失败兜底（白屏）**：模块求值或首屏渲染抛错时 `#root` 会空着，`bootError.js` 直接接管并画一张卡（原生 DOM + 内联样式——此时的成因可能就是样式表没加载，不能依赖 Tailwind）：面向用户只有「页面出了点问题」+ 一句怎么办（含联系邮箱）+ 墨黑刷新按钮（14px 圆角、与站点 CTA 同款，但内联写死）；**原始错误与堆栈只在开发环境展开**（`import.meta.env.DEV`），生产环境仅 `console.error`，不把内部标识符摆到用户面前。只在 `#root` 无子元素时接管，运行期偶发错误不会清掉已经可用的界面
@@ -330,7 +324,7 @@
 | 9999px | 胶囊按钮、建议 chip、徽章圆底、滚动条滑块 |
 | 50% | 头像、品牌 logo 圆 |
 
-**同心圆角**：内层贴合外层、四周等距内缩时，要满足 `外圆角 = 内圆角 + 内缩`，否则**转角处的间距会被挤得比直边窄**。AI 搜索卡就是这么定的：外 12 − 内缩 1.5 = 内 10.5。但这条**只在 `外圆角 > 内缩` 时成立**——当内缩 ≥ 外圆角时公式给出的「正确」内圆角是 0px，而 0px 在这里更难看：Dashboard 卡（外 12px + `p-3` 12px）的内嵌面板实测过 A/B，改成直角后灰色面板在圆角卡里显得又硬又割裂，所以那里**保留 `rounded-control` 的 10px**，接受轻微的挤角（结论见 issue [#76](https://github.com/Guochaoo/zyxf/issues/76)）。
+**同心圆角**：内层贴合外层、四周等距内缩时，要满足 `外圆角 = 内圆角 + 内缩`，否则**转角处的间距会被挤得比直边窄**。AI 搜索卡就是这么定的：外 12 − 内缩 1.5 = 内 10.5。但这条**只在 `外圆角 > 内缩` 时成立**——当内缩 ≥ 外圆角时公式给出的「正确」内圆角是 0px，而 0px 在这里更难看：Dashboard 卡（外 12px + `p-3` 12px）的内嵌面板实测过 A/B，改成直角后灰色面板在圆角卡里显得又硬又割裂，所以那里**保留 `rounded-control` 的 10px**，接受轻微的挤角（结论见 issue [#76](https://github.com/xjtu-zyxf/zyxf/issues/76)）。
 
 **档位纪律**：上表已是 10 档，够用。同一类元素必须同档（主按钮 14 / 卡片 12·14 / 表单与行 6 / 弹窗 8·16 / 内嵌面 10 各有分工），**不要再新增第 11 档**——6 与 7、8 与 9 与 10、12 与 14 都是肉眼难辨的近邻，再细分只会让「拼凑感」回来。
 

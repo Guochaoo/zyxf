@@ -98,6 +98,17 @@ const en = {
     pwdShow: 'Show password',
     // 提交按钮的加载态文案（整句，不再依赖「取前两字 + 后缀」的拼接）。
     loginLoading: 'Signing in…',
+    orContinueWith: 'Or continue with',
+    githubLogin: 'Continue with GitHub',
+    oauthCompleting: 'Completing sign-in…',
+    oauthErrors: {
+      oauth_denied: 'Authorization was cancelled',
+      oauth_state_invalid: 'Sign-in state verification failed, please try again',
+      oauth_provider_unavailable: 'This sign-in method is currently unavailable',
+      oauth_exchange_failed: 'Third-party sign-in failed, please try again later',
+      oauth_profile_failed: 'Failed to load profile from provider, please try again',
+      oauth_team_check_failed: 'Failed to verify organization team membership, please try again',
+    },
     brandTitle1: 'Let',
     brandTitle2: 'knowledge',
     brandTitle3: 'flow in order',

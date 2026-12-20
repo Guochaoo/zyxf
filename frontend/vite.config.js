@@ -3,14 +3,14 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-const backendSrc = fileURLToPath(new URL('../backend/src/', import.meta.url));
+const workerSrc = fileURLToPath(new URL('../worker/src/', import.meta.url));
 
 export default defineConfig({
   plugins: [tailwindcss(), react()],
   resolve: {
-    // IMPROVE-19：扩展名分类表以**后端白名单为唯一来源**。extPolicy.js 是纯数据模块
-    // （无 node 依赖），前端直接读它，不再手抄副本；改名后构建期即报错，不会静默漂移。
-    alias: { '@backend': backendSrc },
+    // 扩展名分类表以 Worker 端 extPolicy.js 为唯一来源（纯数据模块，无 Node 依赖），
+    // 前端直接复用，不再手抄副本；改名后构建期即报错，不会静默漂移。
+    alias: { '@worker': workerSrc },
   },
   build: {
     rollupOptions: {
@@ -53,10 +53,8 @@ export default defineConfig({
       ignored: ['**/*.tmpdir/**', '**/*.tmp', '**/.*.tmpdir/**'],
     },
     proxy: {
-      // 用 127.0.0.1 而非 localhost：后端默认只绑 IPv4 回环（HOST=127.0.0.1），
-      // 而 localhost 在 Node 里优先解析为 ::1，会让每次代理请求先白试一次 IPv6；
-      // 在不启用 autoSelectFamily 的环境下则会直接连不上。nginx 那边同样用 127.0.0.1。
-      '/api': 'http://127.0.0.1:4000',
+      // 指向 wrangler dev 默认端口（127.0.0.1:8787），避免 localhost 优先解析 ::1。
+      '/api': 'http://127.0.0.1:8787',
     },
   },
   test: {

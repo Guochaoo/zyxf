@@ -113,6 +113,16 @@ export async function login(username, password) {
   return data;
 }
 
+export async function getAuthProviders({ signal } = {}) {
+  const { data } = await api.get('/auth/providers', { signal });
+  return Array.isArray(data?.providers) ? data.providers : [];
+}
+
+export async function exchangeOAuthCode(authCode) {
+  const { data } = await api.post('/auth/oauth/exchange', { auth_code: authCode });
+  return data;
+}
+
 export async function listFolder(id = 0, sort = 'name', order = 'asc', { signal } = {}) {
   const { data } = await api.get(`/folders/${id}/contents`, { params: { sort, order }, signal });
   return data;
@@ -186,10 +196,7 @@ export async function getHeatmap({ signal } = {}) {
   return data;
 }
 
-// Sync the local library with the shared OSS bucket (multi-deployment support).
-// 服务端按身份分层限流（backend/src/limiter.js 的 tieredLimiter，见 routes/sync.js）：
-// 游客 2 次/分钟（按 IP，IPv6 归并到子网）、登录用户 5 次/分钟（按 user id，不占 IP 配额）、
-// 管理员豁免。注意不是「按 IP 一律 5 次/分钟」——评审时不要据此判断滥用面。
+// Sync the D1 index with the R2 bucket.
 export async function syncOss() {
   const { data } = await api.post('/sync');
   return data;
@@ -200,49 +207,20 @@ export async function search(q, { signal } = {}) {
   return data;
 }
 
-// Direct-to-storage upload. Two shapes, decided by the backend's upload target:
-// - OSS: PostObject policy (multipart POST to `host`)
-// - R2:  presigned PUT (`method === 'PUT'`) with the raw body
+// Upload file directly through Worker native R2 binding (single PUT, max 100 MB).
 export async function uploadFile({ file, folderId, onProgress }) {
-  const { data: policy } = await api.post('/files/upload-url', {
-    filename: file.name,
-    folder_id: folderId || null,
-  });
-
   const reportProgress = (e) => {
     if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100));
   };
 
-  if (policy.method === 'PUT') {
-    // R2：签名只覆盖 host，Content-Type 不参与签名，可以按文件真实类型发。
-    await axios.put(policy.url, file, {
-      headers: { 'Content-Type': file.type || 'application/octet-stream' },
-      onUploadProgress: reportProgress,
-    });
-  } else {
-    const form = new FormData();
-    form.append('key', policy.key);
-    form.append('policy', policy.policy);
-    form.append('OSSAccessKeyId', policy.OSSAccessKeyId);
-    form.append('success_action_status', policy.success_action_status);
-    form.append('signature', policy.signature);
-    form.append('file', file);
-
-    await axios.post(policy.host, form, { onUploadProgress: reportProgress });
-  }
-
-  try {
-    const { data } = await api.post('/files', {
-      name: file.name,
-      oss_key: policy.key,
-      size: file.size,
+  const { data } = await api.put('/files/upload', file, {
+    params: {
+      filename: file.name,
       folder_id: folderId || null,
-      // 不上报 mime_type：服务端按扩展名派生为权威值（BUG-26）。
-    });
-    return data;
-  } catch (e) {
-    // Attempt to clean up the orphaned OSS object so it doesn't waste storage.
-    api.post('/files/cleanup-upload', { oss_key: policy.key }).catch(() => {});
-    throw e;
-  }
+      size: file.size,
+    },
+    headers: { 'Content-Type': 'application/octet-stream' },
+    onUploadProgress: reportProgress,
+  });
+  return data;
 }

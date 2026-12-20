@@ -5,8 +5,8 @@ import { forwardRef, useEffect, useState } from 'react';
 // （x + opacity），关闭时流回；关闭态 opacity:0 + pointer-events:none（CSS）
 // + tabIndex:-1（本组件按 active 切换）。
 // 「Star on GitHub」是品牌短语，与菜单里的社交渠道一样不做翻译。
-const REPO_URL = 'https://github.com/Guochaoo/zyxf';
-const REPO_API = 'https://api.github.com/repos/Guochaoo/zyxf';
+const REPO_URL = 'https://github.com/xjtu-zyxf/zyxf';
+const REPO_API = 'https://api.github.com/repos/xjtu-zyxf/zyxf';
 
 // 模块级缓存：组件常驻渲染，挂载即请求一次，反复开合菜单不重复发；失败不缓存。
 let starsCache = null;

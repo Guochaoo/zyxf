@@ -6,7 +6,7 @@ import { invalidateLibraryCaches } from '../cache.js';
 const app = new Hono();
 
 app.post('/', async (c) => {
-  const prefix = c.env.R2_KEY_PREFIX || c.env.OSS_KEY_PREFIX || 'zyxf/';
+  const prefix = c.env.R2_KEY_PREFIX || 'zyxf/';
   const objects = await listStorageObjects(c.env, prefix);
 
   // 获取现存全部文件和文件夹

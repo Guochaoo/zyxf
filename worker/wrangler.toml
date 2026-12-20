@@ -3,11 +3,14 @@ name = "zyxf"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
+preview_urls = true
 
-# 生产域名绑定（Workers Custom Domains）
-routes = [
-  { pattern = "zyxf.top", custom_domain = true }
-]
+# 生产域名绑定（Workers Custom Domains；previews_enabled 让非生产分支自动获得 https://<branch>.zyxf.top，如 dev.zyxf.top）
+# 注：需合入 main 发布一次生产后，自定义域预览路由才会正式生效。
+[[routes]]
+pattern = "zyxf.top"
+custom_domain = true
+previews_enabled = true
 
 # Workers Static Assets 前端一体化托管
 [assets]
@@ -31,23 +34,46 @@ bucket_name = "zyxf"
 [ai]
 binding = "AI"
 
-# 显式别名：../backend/src/searchMatch.js 位于 worker 外，Workers Builds CI 仅安装 worker 依赖
-[alias]
-"pinyin-pro" = "./node_modules/pinyin-pro"
-
 [triggers]
 crons = ["0 3 * * *"]
 
 [vars]
 JWT_EXPIRES_IN = "7d"
 DOWNLOAD_LOG_RETENTION_DAYS = "400"
-STORAGE_DRIVER = "r2"
 WORKERS_AI_MODEL = "@cf/zai-org/glm-4.7-flash"
 CORS_ORIGIN = "https://zyxf.top"
 R2_PUBLIC_BASE = "https://dl.zyxf.top"
 R2_KEY_PREFIX = "zyxf/"
+GITHUB_ORG = "xjtu-zyxf"
+GITHUB_ADMIN_TEAM = "web-admin"
+OAUTH_PUBLIC_ORIGIN = "https://zyxf.top"
 
-# 敏感密钥通过 wrangler secret put 写入：
-# wrangler secret put JWT_SECRET
-# wrangler secret put ADMIN_PASSWORD
-# wrangler secret put ADMIN_USER
+# 非生产分支预览环境（wrangler preview）：复用现有 D1/R2 便于验收页面与检索，
+# 在预览 URL 下请勿执行删除/覆盖等破坏性写操作；如需完全隔离可后续替换为独立预览库/桶。
+[previews.vars]
+JWT_EXPIRES_IN = "7d"
+DOWNLOAD_LOG_RETENTION_DAYS = "400"
+WORKERS_AI_MODEL = "@cf/zai-org/glm-4.7-flash"
+CORS_ORIGIN = "*"
+R2_PUBLIC_BASE = "https://dl.zyxf.top"
+R2_KEY_PREFIX = "zyxf/"
+GITHUB_ORG = "xjtu-zyxf"
+GITHUB_ADMIN_TEAM = "web-admin"
+OAUTH_PUBLIC_ORIGIN = "https://zyxf.top"
+
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "zyxf-db"
+database_id = "01fa99b3-4957-41b5-a218-551f658950fc"
+
+[[previews.r2_buckets]]
+binding = "BUCKET"
+bucket_name = "zyxf"
+
+[previews.ai]
+binding = "AI"
+
+# 敏感密钥（仅需 3 项，在 Cloudflare 控制台或 wrangler secret put 写入；R2 走原生绑定无需 S3 密钥）：
+# - JWT_SECRET
+# - GITHUB_CLIENT_ID
+# - GITHUB_CLIENT_SECRET

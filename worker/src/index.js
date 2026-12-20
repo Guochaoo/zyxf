@@ -71,10 +71,12 @@ app.onError((err, c) => {
 
 export async function scheduled(_event, env) {
   if (!env?.DB) return;
+  const now = Date.now();
   const rawDays = Number(env.DOWNLOAD_LOG_RETENTION_DAYS);
   const retentionDays = Number.isFinite(rawDays) && rawDays > 0 ? rawDays : 400;
-  const cutoff = Date.now() - retentionDays * 86400000;
+  const cutoff = now - retentionDays * 86400000;
   await dbRun(env.DB, 'DELETE FROM download_logs WHERE downloaded_at < ?', cutoff);
+  await dbRun(env.DB, 'DELETE FROM oauth_exchange_codes WHERE expires_at < ?', now);
 }
 
 export { app };

@@ -106,7 +106,7 @@ describe('StaggeredMenu GitHub Star 按钮', () => {
     const star = document.querySelector('.sm-gh-star');
     expect(star).not.toBeNull();
     expect(star.closest('.staggered-menu-wrapper')).not.toBeNull();
-    expect(star.getAttribute('href')).toBe('https://github.com/Guochaoo/zyxf');
+    expect(star.getAttribute('href')).toBe('https://github.com/xjtu-zyxf/zyxf');
     expect(star.getAttribute('target')).toBe('_blank');
     await waitFor(() => expect(document.querySelector('.sm-gh-star-num').textContent).toBe('7'));
   });

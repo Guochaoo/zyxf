@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
-import { BsCaretLeftFill, BsEyeFill, BsEyeSlashFill } from 'react-icons/bs';
+import { BsCaretLeftFill, BsEyeFill, BsEyeSlashFill, BsGithub } from 'react-icons/bs';
+import { API_BASE, getAuthProviders } from '../api.js';
 import { errMsg } from '../utils.js';
 import Toast from '../components/Toast.jsx';
 import useMediaQuery from '../hooks/useMediaQuery.js';
@@ -82,19 +83,50 @@ function useSubmit(setErr) {
   return { busy, run };
 }
 
+const OAUTH_ERROR_KEYS = new Set([
+  'oauth_denied',
+  'oauth_state_invalid',
+  'oauth_provider_unavailable',
+  'oauth_exchange_failed',
+  'oauth_profile_failed',
+  'oauth_team_check_failed',
+]);
+
 function LoginForm() {
   const { login } = useAuth();
   const { t } = useTranslation();
   const nav = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
+  const [providers, setProviders] = useState([]);
   const { busy: loading, run } = useSubmit(setErr);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getAuthProviders({ signal: controller.signal })
+      .then((list) => setProviders(list))
+      .catch(() => setProviders([]));
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const oauthError = searchParams.get('oauth_error');
+    if (!oauthError) return;
+    const key = OAUTH_ERROR_KEYS.has(oauthError) ? oauthError : 'oauth_exchange_failed';
+    setErr(t(`auth.oauthErrors.${key}`));
+    const next = new URLSearchParams(searchParams);
+    next.delete('oauth_error');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, t]);
 
   const onSubmit = (e) => {
     e.preventDefault();
     run(() => login(username, password), t('auth.loginFail'), () => nav('/'));
   };
+
+  const hasGithub = providers.includes('github');
 
   return (
     <div style={{ animation: FORM_ANIM }}>
@@ -134,6 +166,23 @@ function LoginForm() {
           loadingText={t('auth.loginLoading')}
         />
       </form>
+
+      {hasGithub && (
+        <div className="mt-5">
+          <div className="mb-4 flex items-center gap-3">
+            <span className="h-px flex-1 bg-neutral-200" />
+            <span className="text-xs text-neutral-400">{t('auth.orContinueWith')}</span>
+            <span className="h-px flex-1 bg-neutral-200" />
+          </div>
+          <a
+            href={`${API_BASE}/auth/oauth/github/start`}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[14px] bg-neutral-100 px-4 py-2.5 sm:py-3 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-200"
+          >
+            <BsGithub className="h-4 w-4" aria-hidden="true" />
+            {t('auth.githubLogin')}
+          </a>
+        </div>
+      )}
     </div>
   );
 }

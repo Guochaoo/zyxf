@@ -104,6 +104,88 @@ paths:
                       - $ref: '#/components/schemas/User'
                     nullable: true
 
+  /api/auth/providers:
+    get:
+      tags: [auth]
+      summary: 获取当前已启用的第三方登录方式
+      responses:
+        '200':
+          description: 已启用 provider 列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  providers:
+                    type: array
+                    items:
+                      type: string
+
+  /api/auth/oauth/github/start:
+    get:
+      tags: [auth]
+      summary: 发起 GitHub OAuth 授权登录（302 跳转，含 PKCE S256 与只读 Scope）
+      responses:
+        '302':
+          description: 跳转至 GitHub 授权页
+        '503':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/auth/oauth/github/callback:
+    get:
+      tags: [auth]
+      summary: GitHub OAuth 回调（校验 state 与 xjtu-zyxf/web-admin 团队成员身份，签发一次性 auth_code）
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: 成功跳转 /auth/callback?auth_code=...，失败跳转 /login?oauth_error=...
+
+  /api/auth/oauth/exchange:
+    post:
+      tags: [auth]
+      summary: 使用一次性 auth_code 交换 JWT 与用户信息
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [auth_code]
+              properties:
+                auth_code:
+                  type: string
+      responses:
+        '200':
+          description: 交换成功，返回 JWT 与用户信息
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+
   /api/folders/tree:
     get:
       tags: [folders]
@@ -306,31 +388,44 @@ paths:
         '403':
           $ref: '#/components/responses/ErrorResponse'
 
-  /api/files/upload-url:
-    post:
+  /api/files/upload:
+    put:
       tags: [files]
-      summary: 获取 R2 直传预签名上传地址（管理员）
+      summary: 经 Worker 原生 R2 绑定流式上传文件（管理员，单文件上限 100 MB）
       security:
         - bearerAuth: []
+      parameters:
+        - name: filename
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: folder_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            nullable: true
+            minimum: 0
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 104857600
       requestBody:
         required: true
         content:
-          application/json:
+          application/octet-stream:
             schema:
-              type: object
-              required: [filename]
-              properties:
-                filename:
-                  type: string
-                  minLength: 1
-                  maxLength: 255
-                folder_id:
-                  type: integer
-                  nullable: true
-                  minimum: 0
+              type: string
+              format: binary
       responses:
-        '200':
-          description: 返回直传凭证与目标对象键
+        '201':
+          description: 上传并注册成功
           content:
             application/json:
               schema:
@@ -345,82 +440,7 @@ paths:
           $ref: '#/components/responses/ErrorResponse'
         '409':
           $ref: '#/components/responses/ErrorResponse'
-
-  /api/files:
-    post:
-      tags: [files]
-      summary: 注册已直传完成的文件记录（管理员）
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name, oss_key, size]
-              properties:
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 255
-                oss_key:
-                  type: string
-                  minLength: 1
-                  maxLength: 1024
-                size:
-                  type: integer
-                  minimum: 0
-                folder_id:
-                  type: integer
-                  nullable: true
-                  minimum: 0
-      responses:
-        '201':
-          description: 文件注册成功
-          content:
-            application/json:
-              schema:
-                type: object
-        '400':
-          $ref: '#/components/responses/ErrorResponse'
-        '401':
-          $ref: '#/components/responses/ErrorResponse'
-        '403':
-          $ref: '#/components/responses/ErrorResponse'
-        '409':
-          $ref: '#/components/responses/ErrorResponse'
-
-  /api/files/cleanup-upload:
-    post:
-      tags: [files]
-      summary: 清理未入库的废弃上传对象（管理员）
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [oss_key]
-              properties:
-                oss_key:
-                  type: string
-                  minLength: 1
-                  maxLength: 1024
-      responses:
-        '200':
-          description: 清理成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OkResponse'
-        '400':
-          $ref: '#/components/responses/ErrorResponse'
-        '401':
-          $ref: '#/components/responses/ErrorResponse'
-        '403':
+        '413':
           $ref: '#/components/responses/ErrorResponse'
 
   /api/files/{id}/url:

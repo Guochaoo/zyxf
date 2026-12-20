@@ -7,6 +7,7 @@ import BrowsePage from './pages/BrowsePage.jsx';
 // 非首屏路由按需加载（BUG-21）：AuthPage 依赖 three（最大依赖），DashboardPage 依赖
 // liveline，AboutPage 依赖 framer-motion——懒加载后这些都不进首屏 chunk。
 const AuthPage = lazy(() => import('./pages/AuthPage.jsx'));
+const OAuthCallbackPage = lazy(() => import('./pages/OAuthCallbackPage.jsx'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'));
 const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 // 公示栏：纯前端版式样例（数据在 pages/Disclosure/data.js），无重依赖，
@@ -138,9 +139,10 @@ export default function App() {
     () =>
       user
         ? {
-            name: user.username || t('app.account.defaultName'),
+            name: user.display_name || user.username || t('app.account.defaultName'),
             subtitle: user.role === 'admin' ? t('app.account.admin') : t('app.account.normalUser'),
-            avatarText: (user.username || t('app.account.guestName')).slice(0, 1).toUpperCase(),
+            avatarText: (user.display_name || user.username || t('app.account.guestName')).slice(0, 1).toUpperCase(),
+            avatarUrl: user.avatar_url || null,
             onLogout: logout,
           }
         : { name: t('app.account.guestName'), subtitle: t('app.account.guestSub'), guest: true, avatarText: '', onLogin: () => navigate('/login') },
@@ -326,6 +328,7 @@ export default function App() {
               <Route path="/disclosure" element={<DisclosurePage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/login" element={<AuthPage />} />
+              <Route path="/auth/callback" element={<OAuthCallbackPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

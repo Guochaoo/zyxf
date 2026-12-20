@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { dbAll } from '../db.js';
-import { matchScore } from '../../../backend/src/searchMatch.js';
+import { matchScore } from '../searchMatch.js';
 
 const app = new Hono();
 const PATH_PENALTY = 60;

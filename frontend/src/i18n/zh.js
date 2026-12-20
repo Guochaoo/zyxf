@@ -105,6 +105,17 @@ const zh = {
     // 提交按钮的加载态文案。中英构词方式不同（中文「X中…」/ 英文动词 -ing），
     // 故各自独立成键，不再用「取前两字 + 后缀」拼接（该拼接会把英文拼坏）。
     loginLoading: '登录中…',
+    orContinueWith: '或使用以下方式登录',
+    githubLogin: '使用 GitHub 登录',
+    oauthCompleting: '正在完成登录…',
+    oauthErrors: {
+      oauth_denied: '已取消授权登录',
+      oauth_state_invalid: '登录状态校验失败，请重试',
+      oauth_provider_unavailable: '当前未启用该登录方式',
+      oauth_exchange_failed: '第三方登录失败，请稍后重试',
+      oauth_profile_failed: '获取第三方账号信息失败，请重试',
+      oauth_team_check_failed: '校验组织权限失败，请稍后重试',
+    },
     brandTitle1: '让',
     brandTitle2: '知识',
     brandTitle3: '有序流动',
