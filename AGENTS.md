@@ -35,7 +35,7 @@ zyxf/
     └── openapi.yaml       # Cloudflare Web Assets 用 OpenAPI 3.0.3 架构
 ```
 
-> 缺陷与改进追踪在 **GitHub Issues**（<https://github.com/Guochaoo/zyxf/issues>），仓库内不再维护清单文档（§4）。
+> 缺陷与改进追踪在 **GitHub Issues**（<https://github.com/xjtu-zyxf/zyxf/issues>），仓库内不再维护清单文档（§4）。
 
 ### 0.2 启动方式
 
@@ -84,10 +84,13 @@ cd frontend && npm install && npm run dev
 ### 2.2 开发中
 - **提交频率由 agent 自行判断**：既不要在很长一段时间不 commit（避免改动大量积压、难以 review），也不要每个小改动都 commit（避免碎片化）。以「一个逻辑完整、可独立 review 的增量」为粒度做一次 commit。
 
-### 2.3 提交、合并与自动部署
-- 完成改动后：提交到本地 `dev` → **push 到远程 `dev`**。
-- 仅当人类明确要求时，才从 `dev` 提交 PR 到 **`main`**，审核后合并进生产分支。
-- **线上部署一律由远程仓库推送触发 Cloudflare Workers Builds 自动完成**：对于修改的代码必须先提交并推送到远程仓库，由 Cloudflare 自动构建发布，**严禁未推送代码就直接在本地执行 `wrangler deploy` 手动上线**（避免线上运行版本与仓库脱节）。
+### 2.3 提交、预览构建、合并与自动部署
+- **标准工作流（预览优先）**：
+  1. 在本地 `dev`（或基于 `dev` 的新分支）完成改动与本地测试（`npm test` / `npm run build`）。
+  2. 提交并推送到远端 `dev`（或对应分支），由 **Cloudflare Workers Builds** 自动触发**预览构建（Preview URL）**。
+  3. 在预览地址验收无误后，再通过 PR（或经人类明确要求后）合并到 `main`，由 Cloudflare Workers Builds 自动构建并发布正式版（`zyxf.top`）。
+- **禁止本地执行 `wrangler` 命令**：不要在本地直接运行 `wrangler deploy`、`wrangler versions upload` 或其他 `wrangler` 部署/远端变更指令；构建、预览与发布一律通过推送远端仓库触发 Cloudflare 自动构建完成。
+- **注意**：`AGENTS.md` 属于仓库规范文件，**不要加入 `.gitignore`**，随代码正常提交推送。
 
 ### 2.4 外网访问与代理
 - 访问 GitHub（push / pull）、npm registry、外网 API 等出现**连接超时 / 连接被重置**时，先判断是否为网络可达性问题（如 `curl -sI https://github.com` 超时），再尝试走本地代理，而不是反复重试或直接判定失败。
@@ -116,7 +119,7 @@ cd frontend && npm install && npm run dev
 
 ## 4. 缺陷与改进追踪（GitHub Issues）
 
-> 追踪载体是 **GitHub Issues**：<https://github.com/Guochaoo/zyxf/issues>。
+> 追踪载体是 **GitHub Issues**：<https://github.com/xjtu-zyxf/zyxf/issues>。
 > 2026-09-20 之前用仓库内 `docs/ISSUES.md`（`BUG-<n>` / `IMPROVE-<n>` 编号）；该文件已删除，**已归档的 151 条不迁移**
 > （需要时用 `git log --all -- docs/ISSUES.md` 翻历史），当时待处理的 10 条已迁到 issue 并在标题里保留原编号前缀。
 

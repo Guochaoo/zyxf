@@ -3,6 +3,7 @@ name = "zyxf"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
+preview_urls = true
 
 # 生产域名绑定（Workers Custom Domains）
 routes = [
