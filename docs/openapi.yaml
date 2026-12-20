@@ -37,6 +37,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: D1 数据库不可达或未绑定
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
 
   /api/health:
     get:
@@ -45,6 +51,12 @@ paths:
       responses:
         '200':
           description: 服务正常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: D1 数据库不可达或未绑定
           content:
             application/json:
               schema:
@@ -842,6 +854,9 @@ components:
           type: integer
         runtime:
           type: string
+        db:
+          type: string
+          enum: [ok, error, unbound]
     DeleteResult:
       type: object
       properties:
