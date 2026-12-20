@@ -13,7 +13,7 @@ export function Breadcrumb({ children, ariaLabel = 'Breadcrumb', className = '' 
       aria-label={ariaLabel}
       className={`flex w-full items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
     >
-      <ol className="flex items-center gap-2 px-0.5">
+      <ol className="flex items-center gap-2 px-1">
         {items.map((item, index) => (
           <Fragment key={item.key ?? index}>
             {index > 0 && (
@@ -33,6 +33,9 @@ export function Breadcrumb({ children, ariaLabel = 'Breadcrumb', className = '' 
   );
 }
 
+const BASE_ITEM_CLS =
+  '-mx-1 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 whitespace-nowrap text-meta font-medium';
+
 export function BreadcrumbItem({
   children,
   icon: Icon,
@@ -49,18 +52,19 @@ export function BreadcrumbItem({
     </>
   );
 
+  // current 与可交互态共用同一套内/外边距，避免首页↔子目录切换时整行宽高突变导致表格跳动
   if (current) {
     return (
       <li
         aria-current="page"
-        className={`flex items-center gap-1.5 whitespace-nowrap text-meta font-medium text-ink ${className}`}
+        className={`${BASE_ITEM_CLS} text-ink ${className}`}
       >
         {content}
       </li>
     );
   }
 
-  const interactiveCls = `-mx-1 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 whitespace-nowrap text-meta font-medium text-ink-3 outline-none transition-colors duration-fast hover:bg-hover hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${className}`;
+  const interactiveCls = `${BASE_ITEM_CLS} text-ink-3 outline-none transition-colors duration-fast hover:bg-hover hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${className}`;
 
   return (
     <li className="flex items-center">
