@@ -914,3 +914,18 @@ input[type='password']::-ms-clear {
     display: none;
   }
 }
+
+/* ---- 环形加载指示器（借鉴 BoardUI SpinnerGlyph）---- */
+@keyframes rb-spinner-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.rb-spinner {
+  animation: rb-spinner-orbit 0.85s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-spinner {
+    animation-duration: 2.4s;
+  }
+}
