@@ -83,12 +83,12 @@ export default {
         gate: 'var(--z-gate)',
       },
       fontSize: {
-        micro: ['10px', { lineHeight: '1.2' }],
-        caption: ['11px', { lineHeight: '1.35' }],
-        meta: ['12px', { lineHeight: '1.4' }],
-        ui: ['13px', { lineHeight: '1.45' }],
-        body: ['14px', { lineHeight: '1.45' }],
-        title: ['17px', { lineHeight: '1.2', letterSpacing: '-0.01em' }],
+        micro: ['10px', { lineHeight: '12px' }],
+        caption: ['11px', { lineHeight: '15px', letterSpacing: '0.018em' }],
+        meta: ['12px', { lineHeight: '16px', letterSpacing: '0.012em' }],
+        ui: ['13px', { lineHeight: '18px' }],
+        body: ['14px', { lineHeight: '20px' }],
+        title: ['17px', { lineHeight: '20px', letterSpacing: '-0.01em' }],
       },
       transitionTimingFunction: {
         'out-ui': 'var(--ease-out)',

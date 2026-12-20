@@ -107,15 +107,8 @@ export default function ItemList({
   );
 }
 
-// 大小配色：6 档（小→大）基色，底色 / 文字 / 描边由 .records-tag 经 color-mix 主题自适应派生
-const SIZE_TONES = [
-  '#3DAB7D', // 1 绿
-  '#50A8C4', // 2 蓝
-  '#896BD9', // 3 紫
-  '#CF81DA', // 4 粉紫
-  '#D982AB', // 5 粉
-  '#D2615A', // 6 红
-];
+// 大小配色：6 档语义色名（小→大），对应 tokens.css 的 --chip-*-{bg,fg} 成对令牌
+const SIZE_TONES = ['lime', 'cyan', 'blue', 'purple', 'orange', 'rose'];
 
 // 按当前列表实际大小数量等分成 6 段，返回 5 个分位阈值（单位：字节）
 function sizeThresholds(sizes) {
@@ -136,11 +129,11 @@ function toneFor(size, thresholds) {
   return i;
 }
 
-// 大小标签徽章：按档位取对应配色并渲染格式化后的文件大小
+// 大小标签（借鉴 BoardUI Chip caption 变体）：按分位映射语义色名
 function SizeChip(size, tone) {
-  const base = SIZE_TONES[tone] ?? SIZE_TONES[0];
+  const key = SIZE_TONES[tone] ?? SIZE_TONES[0];
   return (
-    <span className="records-tag" style={{ '--tag-base': base }}>
+    <span className="records-tag" data-tone={key}>
       {formatSize(size)}
     </span>
   );

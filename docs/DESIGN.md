@@ -178,7 +178,7 @@
 - **行**：`px-3 sm:px-4 py-3 sm:py-2.5`，hover 由 **GlideList 滑动高亮条**表达，色值 `bg-hover` = rgba(23,23,23,.05)；**没有分隔线**，也没有描边
 - **行反馈**：按下 `active:scale-[0.98]`（**按在行内操作按钮上时不缩放**，原因见下条）；键盘焦点 `focus-visible:ring-2 ring-inset ring-ink/30`
 - **日期 / 元信息**：12px `text-ink-3`
-- **大小胶囊 `.records-tag`**：圆角 6px、12px / 500、`2px 8px` 内边距；组件仅传入 `--tag-base` 基色（绿 → 蓝 → 紫 → 粉紫 → 粉 → 红 6 档），底色 / 文字 / 描边统一由 `color-mix(in oklab, var(--tag-base) ...)` 随 `--surface` / `--ink` 主题自适应（列表里唯一的彩色元素）
+- **大小胶囊 `.records-tag`**：借鉴 BoardUI Chip `caption` 变体——无边框、圆角 6px、`padding: 4px 6px`（高 24px 与行内操作按钮齐平）、`12px / 16px / 500 / +0.012em` + `tabular-nums`；组件仅传入语义色名 `data-tone="lime|cyan|blue|purple|orange|rose"`，亮/暗成对底字由 `tokens.css` 的 `--chip-*-{bg,fg}` 提供（列表里唯一的彩色元素）
 - **行操作按钮**：单色图标，`p-1 rounded`（4px）+ hover `bg-black/5`
 - **行操作按钮的命中区**：视觉盒/灰底仍是 **24×24**，命中区用 `::after` 外扩到 **28×44**——横向各 2px 是上限（按钮间距 `gap-1` = 4px，各扩一半正好在中线相遇，不会吃掉相邻按钮的盒子），纵向撑满行高。原因：按钮只有 24px 见方而行高 44px，紧贴按钮的那一圈（含灰框圆角**外侧**）原先命中的是**行本身**，点偏一点就从「下载」变成「打开预览 / 进入文件夹」。操作列容器自身也 `self-stretch` 撑满行高，列内点空处一律不落到行上。⚠️ 行按下缩放会把按钮从光标下移开：按钮在行最右端，以**行中心**为原点缩放 0.98 会让它左移约 6.6px，光标抬起时已落在按钮外、click 归给行——所以按在按钮上时行不缩放（`not-has-[button:active]:active:scale-[0.98]`）
 - **拖放指示**：中性——拖入 `bg-hover` 底 + `ring-1 ring-inset ring-line-strong`，插入线 `inset 0 2px 0 var(--ink-2)`

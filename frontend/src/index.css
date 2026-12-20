@@ -409,20 +409,46 @@ a:focus-visible,
   color: var(--ink);
 }
 
-/* 文件大小胶囊——完全参照 records-tag：由 --tag-base 经 color-mix 派生出
- * 底色 / 文字 / 描边（对 --surface / --ink 主题自适应，同 FilterTable 思路） */
+/* 文件大小标签（借鉴 BoardUI Chip caption 变体：无边框、6px 圆角、12/16/500、tabular-nums） */
 .records-tag {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   border-radius: var(--radius-sm);
-  padding: 2px 8px;
+  padding: 4px 6px;
   font-size: 12px;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 16px;
+  letter-spacing: 0.012em;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  border: 1px solid color-mix(in oklab, var(--tag-base) 32%, transparent);
-  background: color-mix(in oklab, var(--tag-base) 16%, var(--surface));
-  color: color-mix(in oklab, var(--tag-base) 82%, var(--ink));
+  background: var(--chip-bg, var(--chip-lime-bg));
+  color: var(--chip-fg, var(--chip-lime-fg));
+}
+
+.records-tag[data-tone='lime'] {
+  --chip-bg: var(--chip-lime-bg);
+  --chip-fg: var(--chip-lime-fg);
+}
+.records-tag[data-tone='cyan'] {
+  --chip-bg: var(--chip-cyan-bg);
+  --chip-fg: var(--chip-cyan-fg);
+}
+.records-tag[data-tone='blue'] {
+  --chip-bg: var(--chip-blue-bg);
+  --chip-fg: var(--chip-blue-fg);
+}
+.records-tag[data-tone='purple'] {
+  --chip-bg: var(--chip-purple-bg);
+  --chip-fg: var(--chip-purple-fg);
+}
+.records-tag[data-tone='orange'] {
+  --chip-bg: var(--chip-orange-bg);
+  --chip-fg: var(--chip-orange-fg);
+}
+.records-tag[data-tone='rose'] {
+  --chip-bg: var(--chip-rose-bg);
+  --chip-fg: var(--chip-rose-fg);
 }
 
 /* ---- Forms (DESIGN.md §4): shadow-border inputs ---- */

@@ -121,6 +121,20 @@
   --duration-chart: 360ms;
   --duration-slow: 500ms;
 
+  /* ---- 色彩：文件大小标签 Chip（借鉴 BoardUI Chip，小→大 6 档成对）---- */
+  --chip-lime-bg: #e4f8c0;
+  --chip-lime-fg: #3c6300;
+  --chip-cyan-bg: #cefafe;
+  --chip-cyan-fg: #155e75;
+  --chip-blue-bg: #dbeafe;
+  --chip-blue-fg: #1e40af;
+  --chip-purple-bg: #f3e8ff;
+  --chip-purple-fg: #6b21a8;
+  --chip-orange-bg: #ffedd5;
+  --chip-orange-fg: #9a3412;
+  --chip-rose-bg: #ffe4e6;
+  --chip-rose-fg: #9f1239;
+
   /* ---- 布局尺寸 ---- */
   --sidebar-w: 250px;
   --right-rail-w: 300px;
@@ -151,6 +165,20 @@
   --orange-text: #ffb066;
   --red-text: #ff7b80;
   --green-text: #62d18d;
+
+  /* 文件大小标签 Chip（暗色：深底半透 + 提亮文字） */
+  --chip-lime-bg: rgba(25, 46, 3, 0.65);
+  --chip-lime-fg: #9ae600;
+  --chip-cyan-bg: rgba(8, 51, 68, 0.65);
+  --chip-cyan-fg: #22d3ee;
+  --chip-blue-bg: rgba(23, 37, 84, 0.65);
+  --chip-blue-fg: #93c5fd;
+  --chip-purple-bg: rgba(59, 7, 100, 0.55);
+  --chip-purple-fg: #d8b4fe;
+  --chip-orange-bg: rgba(67, 20, 7, 0.65);
+  --chip-orange-fg: #fdba74;
+  --chip-rose-bg: rgba(76, 5, 25, 0.65);
+  --chip-rose-fg: #fb7185;
 
   --chart-cursor: rgba(237, 237, 237, 0.18);
   --kg-label-stroke: transparent;
