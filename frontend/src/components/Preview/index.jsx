@@ -29,9 +29,9 @@ import PreviewUnavailable from './PreviewUnavailable.jsx';
  * 取回按纯文本渲染；Office 与压缩包仍走「暂不支持预览 + 下载」。Office 若要在线看，
  * 得先在服务端转成 PDF 再回到这里。
  *
- * 下载 URL 每次打开都重新取，不进 data/resource.js 的缓存：限流与下载记账挂在
- * `/api/files/:id/url` 上，而且文件被删后要立刻暴露 404，而不是拿缓存里的旧 URL
- * 渲染（与 issue #83「换了凭证就重建 viewer」是同一类问题）。
+ * 文件 URL 每次打开都重新取，不进 data/resource.js 的缓存：文件被删后要立刻暴露 404，
+ * 而不是拿缓存里的旧 URL 渲染（与 issue #83「换了凭证就重建 viewer」是同一类问题）。
+ * 预览请求不带 `download=1`，不会记入下载日志；点下载按钮时才带上 `?download=1` 记账。
  */
 export default function Preview({ file, onClose }) {
   const { t } = useTranslation();

@@ -184,7 +184,7 @@ app.put('/upload', requireAdmin, async (c) => {
   );
 });
 
-// 3. 获取文件下载/预览 URL 并记账
+// 3. 获取文件下载/预览 URL（仅 download=1 时记入下载日志）
 app.get('/:id/url', async (c) => {
   const id = parseInt(c.req.param('id'), 10);
   if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
@@ -207,25 +207,27 @@ app.get('/:id/url', async (c) => {
     fullUrl = `${origin}/api/files/${file.id}/raw${filenameSuffix}${isDownload ? '?download=1' : ''}`;
   }
 
-  const clientIp = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for') || '';
-  const ua = c.req.header('user-agent') || '';
+  // 仅显式下载（?download=1）才记入 download_logs，预览请求不计入下载统计
+  if (isDownload) {
+    const clientIp = c.req.header('cf-connecting-ip') || c.req.header('x-forwarded-for') || '';
+    const ua = c.req.header('user-agent') || '';
 
-  // 记账（异步非阻塞执行）
-  const logPromise = dbRun(
-    c.env.DB,
-    'INSERT INTO download_logs (file_id, file_name, oss_key, downloaded_at, ip, ua) VALUES (?, ?, ?, ?, ?, ?)',
-    file.id,
-    file.name,
-    file.oss_key,
-    Date.now(),
-    clientIp,
-    ua
-  ).catch(() => {});
+    const logPromise = dbRun(
+      c.env.DB,
+      'INSERT INTO download_logs (file_id, file_name, oss_key, downloaded_at, ip, ua) VALUES (?, ?, ?, ?, ?, ?)',
+      file.id,
+      file.name,
+      file.oss_key,
+      Date.now(),
+      clientIp,
+      ua
+    ).catch(() => {});
 
-  try {
-    c.executionCtx.waitUntil(logPromise);
-  } catch {
-    // 单元测试或本地调用未注入 executionCtx 时静默忽略
+    try {
+      c.executionCtx.waitUntil(logPromise);
+    } catch {
+      // 单元测试或本地调用未注入 executionCtx 时静默忽略
+    }
   }
 
   return c.json({ url: fullUrl, name: file.name, ext: file.ext, size: file.size });
