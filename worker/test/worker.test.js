@@ -130,6 +130,43 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.ok(fallbackBody.url.includes('/api/files/10/raw/10.pdf'));
   });
 
+  test('GET /api/files/10/url logs download_logs only when download=1', async () => {
+    const insertSqls = [];
+    const envWithSpy = {
+      ...mockEnv,
+      DB: {
+        ...mockEnv.DB,
+        prepare(sql) {
+          return {
+            bind() { return this; },
+            async first() {
+              if (sql.includes('FROM files')) {
+                return { id: 10, name: '高数讲义.pdf', oss_key: 'zyxf/高数/高数讲义.pdf', ext: 'pdf', size: 1024 };
+              }
+              return null;
+            },
+            async run() {
+              insertSqls.push(sql);
+              return { meta: { changes: 1, last_row_id: 1 } };
+            },
+          };
+        },
+      },
+    };
+
+    const previewRes = await app.request('/api/files/10/url', {}, envWithSpy);
+    assert.equal(previewRes.status, 200);
+    assert.equal(insertSqls.filter((s) => s.includes('INSERT INTO download_logs')).length, 0);
+
+    const previewZeroRes = await app.request('/api/files/10/url?download=0', {}, envWithSpy);
+    assert.equal(previewZeroRes.status, 200);
+    assert.equal(insertSqls.filter((s) => s.includes('INSERT INTO download_logs')).length, 0);
+
+    const dlRes = await app.request('/api/files/10/url?download=1', {}, envWithSpy);
+    assert.equal(dlRes.status, 200);
+    assert.equal(insertSqls.filter((s) => s.includes('INSERT INTO download_logs')).length, 1);
+  });
+
   test('GET /api/search?q=高数 matches items', async () => {
     const res = await app.request('/api/search?q=高数', {}, mockEnv);
     assert.equal(res.status, 200);

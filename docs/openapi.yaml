@@ -458,12 +458,13 @@ paths:
   /api/files/{id}/url:
     get:
       tags: [files]
-      summary: 获取文件预览或下载链接并记入下载日志
+      summary: 获取文件预览或下载链接（仅 download=1 记入下载日志）
       parameters:
         - $ref: '#/components/parameters/NumericId'
         - name: download
           in: query
           required: false
+          description: 设为 '1' 表示下载，此时计入 download_logs
           schema:
             type: string
             enum: ['0', '1']

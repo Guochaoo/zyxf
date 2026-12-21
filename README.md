@@ -11,7 +11,7 @@
 - **智能搜索**：名称子串、汉字缩写（搜「高数」命中「高等数学」）、拼音全拼与首字母（`gaoshu` / `gdsx`）、所在文件夹路径命中；名称命中排在路径命中之前，结果标注所属文件夹
 - **AI 搜索**：搜索候选框顶部提供「AI 搜索更多结果」入口，点击即用当前关键词触发一次 AI 检索——LLM 按需调用资料库工具检索，命中的资料以可点击条目列在卡片里（跳转 / 预览），**不展示 LLM 正文**。直接使用 **Cloudflare Workers AI**（`@cf/zai-org/glm-4.7-flash`），免 Key 开箱即用
 - **全格式在线查看**：PDF 在浮层内用浏览器自带阅读器打开；代码 / 纯文本 / Markdown（30+ 种格式）按纯文本解码渲染（兼容 UTF-8 / GB18030）；图片（PNG、JPG、WebP、GIF、SVG 等）支持缩放、旋转、拖拽平移；音视频（MP4、WebM、MP3、WAV、OGG 等）支持 `Range` 分片流式播放；Office 文档（Word / PPT / Excel）通过微软官方 Office Web Viewer 免下载预览；压缩包及可执行文件提示安全下载
-- **下载**：点击条目打开浮层或直接下载；客户端请求 `/api/files/:id/url` 完成下载记账后，由 `dl.zyxf.top` R2 自定义域边缘直出（未配公共下载域时回落同源 `/api/files/:id/raw`）
+- **下载**：点击条目打开浮层或直接下载；客户端请求 `/api/files/:id/url?download=1` 完成下载记账后，由 `dl.zyxf.top` R2 自定义域边缘直出（未配公共下载域时回落同源 `/api/files/:id/raw`）
 - **知识图谱**：按目录连接关系的力导向图，点击节点跳转文件夹或打开文件浮层，支持全库视图与当前文件夹邻域放大
 - **统计面板**（`/dashboard`）：近一年 GitHub 式下载热力图、文件类型分布、下载 / 占用排行、今日上传下载动态与累计下载量；Worker 侧对目录树（60s）与统计数据（30s）接入 **Cloudflare Cache API（`caches.default`）**，写路径主动失效，并每天定时清理超过保留期的 `download_logs`
 - **权限模型**：支持账号密码登录与 **GitHub OAuth 登录**（仅申请只读 `read:user user:email read:org`）；登录时自动校验账号是否属于 `xjtu-zyxf` 组织的 `web-admin` Team（`state === "active"`），符合则自动授予网站 `admin` 权限（可新建文件夹、上传、删除、改名、移动、排序），否则为只读 `user`；该 Team 不绑定仓库写权限，因此不会赋予修改 GitHub 仓库的权限
