@@ -567,20 +567,6 @@ input:-webkit-autofill:active {
   transition: background-color 9999s ease-in-out 0s !important;
 }
 
-/* Fade the graph edges into the card background on all four sides so nodes
-   dissolve softly instead of clipping hard at the border. Two crossing
-   linear gradients + intersect composite = fade on every edge. */
-.kg-graph {
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%),
-    linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%),
-    linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
-  mask-composite: intersect;
-}
-
 /* ---- 主题令牌已抽离至 ./styles/tokens.css（规范总表见 docs/TOKENS.md）---- */
 
 /* Chart stage + pointer-driven hover affordances (mirrors the InsightCards

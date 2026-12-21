@@ -85,8 +85,11 @@ for (const f of files.filter((f) => extname(f) === '.css')) {
 if (!html.includes('id="boot-shell"')) {
   failures.push('index.html 缺少预渲染的首屏壳（id="boot-shell"）——prerender-boot 没跑？');
 }
-if (!html.includes('src="/boot.js"')) {
-  failures.push('index.html 缺少 /boot.js（首屏壳的开关脚本）——否则老访客会看到一闪的遮罩');
+if (!html.includes('id="boot-script"') || !html.includes('usage-notice-v2-agreed')) {
+  failures.push('index.html 缺少内联 boot-script（首屏壳的开关脚本）——否则老访客会看到一闪的遮罩');
+}
+if (!html.includes('id="boot-critical"')) {
+  failures.push('index.html 缺少内联关键 CSS（id="boot-critical"）——首屏静态壳无法零阻塞绘制');
 }
 
 // ---- 输出 ----

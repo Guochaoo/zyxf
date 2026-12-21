@@ -30,8 +30,9 @@ describe('首屏静态壳', () => {
   test('index.html 保留预渲染占位符与开关脚本', () => {
     expect(indexHTML).toContain('<!--boot-shell-->');
     expect(indexHTML).toContain('src="/boot.js"');
-    // 占位符必须在 #root 内：React 首次 commit 才能把它连同真实弹窗一起接管
-    expect(indexHTML).toMatch(/<div id="root"><!--boot-shell--><\/div>/);
+    // 占位符必须在 #root 外作为兄弟节点：避免 React 启动时搬迁 DOM 重置 LCP
+    expect(indexHTML).toMatch(/<div id="root"><\/div>[\s\S]*<!--boot-shell-->/);
+    expect(indexHTML).not.toMatch(/<div id="root"><!--boot-shell--><\/div>/);
   });
 
   test('NoticeCard 可在无 DOM 环境静态渲染（构建期 SSR 的前提）', () => {

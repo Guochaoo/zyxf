@@ -19,9 +19,9 @@ function modalHTML(locale, notice) {
       role="dialog"
       aria-modal="true"
       aria-label={notice.title}
-      // 英文那份默认靠 `hidden` 收起来（UA 规则，样式表挂掉也不会两份叠着显示）；
-      // 样式里的 `html[data-boot-lang='en'] ... { display: flex }` 会覆盖它。
-      hidden={locale === 'en' ? true : undefined}
+      // 默认隐藏由内联关键 CSS（#boot-shell #boot-modal-en { display: none }）负责：
+      // 不能挂 hidden 属性，Tailwind v4 Preflight 的 `@layer base { [hidden]{display:none!important} }`
+      // 会反超未分层的 display:flex!important，导致英文访客弹窗完全不显示。
     >
       <NoticeCard
         items={notice.items}
