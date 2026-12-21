@@ -643,20 +643,18 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
               <div className="sm-socials" aria-label={t('menu.officialChannels')}>
                 <div className="sm-socials-head">
                   <h3 className="sm-socials-title">{t('menu.officialChannels')}</h3>
+                  <ThemeSwitch theme={theme} setTheme={setTheme} />
                   <LocaleSwitch locale={locale} setLocale={setLocale} />
                 </div>
-                <div className="sm-socials-row">
-                  <ul className="sm-socials-list" role="list">
-                    {socialItems.map((s, i) => (
-                      <li key={s.label + i} className="sm-socials-item">
-                        <a href={s.link} target="_blank" rel="noopener noreferrer" className="sm-socials-link">
-                          {s.label}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                  <ThemeSwitch theme={theme} setTheme={setTheme} />
-                </div>
+                <ul className="sm-socials-list" role="list">
+                  {socialItems.map((s, i) => (
+                    <li key={s.label + i} className="sm-socials-item">
+                      <a href={s.link} target="_blank" rel="noopener noreferrer" className="sm-socials-link">
+                        {s.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : (
               <PrefsRow

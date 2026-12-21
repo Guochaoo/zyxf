@@ -32,7 +32,7 @@ const en = {
     openAria: 'Open menu',
     closeAria: 'Close menu',
     noItems: 'No items',
-    officialChannels: 'Official Channels',
+    officialChannels: 'Channels',
     appearance: 'Appearance',
     language: 'Language',
     themeSwitch: 'Switch theme (current: {{mode}})',

@@ -262,7 +262,7 @@ describe('StaggeredMenu 主题与语言分段切换控件（无设置弹窗）',
     expect(document.documentElement.lang).toBe('zh-CN');
   });
 
-  test('展示官方渠道时，语言滑块与「官方渠道」同行、主题滑块与渠道链接同行右对齐', () => {
+  test('展示官方渠道时，标题、主题滑块与语言滑块在同一行均匀分布', () => {
     const { container } = render(
       <MemoryRouter>
         <StaggeredMenu
@@ -274,12 +274,9 @@ describe('StaggeredMenu 主题与语言分段切换控件（无设置弹窗）',
       </MemoryRouter>
     );
     const head = container.querySelector('.sm-socials-head');
-    const row = container.querySelector('.sm-socials-row');
     expect(head).not.toBeNull();
-    expect(row).not.toBeNull();
     expect(head.querySelector('.sm-socials-title')).toHaveTextContent('官方渠道');
+    expect(head.querySelector('.sm-seg--3')).not.toBeNull();
     expect(head.querySelector('.sm-seg--2')).not.toBeNull();
-    expect(row.querySelector('.sm-socials-link')).toHaveTextContent('Bilibili');
-    expect(row.querySelector('.sm-seg--3')).not.toBeNull();
   });
 });

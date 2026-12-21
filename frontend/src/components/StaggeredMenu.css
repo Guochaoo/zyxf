@@ -401,11 +401,11 @@
 }
 
 .sm-seg--3 {
-  grid-template-columns: repeat(3, 26px);
+  grid-template-columns: repeat(3, 24px);
 }
 
 .sm-seg--2 {
-  grid-template-columns: repeat(2, 28px);
+  grid-template-columns: repeat(2, 26px);
 }
 
 .sm-seg-thumb {
@@ -486,16 +486,15 @@
 .sm-socials {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.75rem;
 }
 
-.sm-socials-head,
-.sm-socials-row {
+.sm-socials-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+  gap: 0.5rem;
   min-height: 28px;
 }
 
