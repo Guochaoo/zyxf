@@ -70,7 +70,7 @@
 
 ### 语义 token（亮色；`index.css :root`）
 - 文字阶：`--ink` #171717 · `--ink-2` rgba(23,23,23,.65)（次级文字，如目录树行、聊天正文）· `--ink-3` rgba(23,23,23,.45)（三级文字、占位符、目录标签）
-- 表面阶：`--page` #f8f8f8 · `--surface` #ffffff · `--inset` #f7f8f9（图表 / 内嵌面板、目录树激活项）· `--field` #efefef（卡片头部条、输入槽、分段控件底、热力图空格、菜单主题/语言按钮底）· `--app-sidebar` #ececee（资料库左栏）
+- 表面阶：`--page` #f8f8f8 · `--surface` #ffffff · `--inset` #f7f8f9（图表 / 内嵌面板、目录树激活项）· `--field` #efefef（卡片头部条、输入槽、分段控件底、热力图空格、菜单主题/语言分段轨道底）· `--app-sidebar` #ececee（资料库左栏）
 - 线与态：`--hover` rgba(23,23,23,.05)（行 hover、浮层选项 hover）· `--hover-strong` rgba(23,23,23,.09)（强调态 hover，如搜索结果下载按钮）· `--line` rgba(23,23,23,.08)（细分割线）· `--line-strong` rgba(23,23,23,.14)（**表单 hairline**、富文本引用线、图谱文件节点描边）· `--focus-ring` hsla(212,100%,48%,1)（键盘 Focus Blue 焦点环）
 - 成对状态色与图表扩展：`--accent-soft` / `--orange-soft` / `--red-soft` / `--green-soft`（经 `color-mix(in oklab, var(--*) 12%–14%, var(--surface))` 随主题自适应）；`--accent-text` #124fff · `--orange-text` #b45309 · `--red-text` #d10d0d · `--green-text` #1f7a40（Toast、错误胶囊、菜单登录/退出图标）；`--chart-5` #8b5cf6 · `--chart-6` #14b8a6（类型分布第 5/6 档）· `--chart-cursor` rgba(23,23,23,.14)（图表悬停游标）
 - 图谱专用：`--kg-label-stroke` #ffffff（亮色下给图谱标签白衬边；暗色为 `transparent`）
@@ -214,8 +214,8 @@
 - 全站**没有 topbar**：导航开关钉在右上角（`top: 5px`），所有尺寸一致；点击向右滑出面板。面板宽 `clamp(240px, 30vw, 340px)`；`≤1100px` 时 `clamp(280px, 48vw, 340px)`；`≤640px` 时随一个 92% 宽的菜单头条（`left: 6.5%`）布局，面板 `clamp(240px, 78vw, 340px)`
 - 开关按钮：黑底白字、最小高 34px、**14px 圆角**、14px / 600（不是 50% 圆形，也不是白底）；hover #1a1a1a + 双层投影（见 §2 自有配色）
 - GitHub Star 按钮（`.sm-gh-star`，`GithubStarButton.jsx`）：**wrapper 直接子级**（不在面板内），absolute 终位 `left: calc(100% - var(--sm-panel-w) + 2em)`——面板宽抽成 `--sm-panel-w` 变量（面板 / 预层 / 按钮三处同源），与「资料库」等条目左缘对齐且断点自动同步；top 12px 与开关垂直持平；z-index 15（面板 10 之上、header 20 之下）。开合由菜单 gsap 时间线驱动：打开时从开关按钮下方**淡入并向左流出**（起点右缘与开关右缘重合，不从屏幕边缘进场），关闭时流回；关闭态 `opacity: 0` + `pointer-events: none` + `tabIndex: -1`。黑底胶囊 34px / 14px 圆角与开关成对，扫光 + 金星 hover 保留；star 数挂载时请求一次 GitHub API（模块缓存，失败则隐藏数字块）；**≤480px 紧凑形态**只显示图标 + 「GitHub」+ star 数（隐藏 Star on 前缀，媒体规则须放在各 display 规则之后）；在面板外但参与 click-outside 豁免（点击不收起菜单）。**图标 fill 必须直接写在 path 上**——`fill: currentColor` 以未解析关键字继承、在 path 自己的 color 上解析，祖先墨色染色规则会把它染黑（BUG-107/108/109 根因）
-- 面板内容自上而下：主导航（资料库 / 统计面板 / 公示栏 / 关于我们 / 岱宗盒子 / 服务状态，**没有 active 态**）+ `.sm-panel-bottom`（主题三态切换按钮 + 语言切换按钮，接着社交渠道 Bilibili）+ 底部账号条
-- **主题与语言按钮（`.sm-prefs` / `.sm-pref-btn`）**：不再单设设置弹窗，主题（`跟随系统` → `暗色` → `亮色` 循环）与语言（`简体中文` ↔ `English` 切换）各自做成无边框浅灰按钮（`--field` 底、`rounded-control` 10px 圆角、高 36px），放在 `.sm-panel-bottom` 顶部（社交渠道上方），随菜单面板一起参与 GSAP 错峰入场动画
+- 面板内容自上而下：主导航（资料库 / 统计面板 / 公示栏 / 关于我们 / 岱宗盒子 / 服务状态，**没有 active 态**）+ `.sm-panel-bottom`（「官方渠道」同行均匀分布标题、主题滑块与语言滑块，下方为社交渠道 Bilibili）+ 底部账号条
+- **主题与语言分段滑块（`.sm-prefs` / `.sm-seg`）**：不再单设设置弹窗也不单独占行，主题（`亮色` / `暗色` / `跟随系统` 三档图标，宽 `76px`）与语言（`中` / `EN` 两档短文案，宽 `56px`）各自做成带滑动底块的分段控件（`--field` 轨道、`rounded-sm` 6px 圆角、高 28px；亮色滑块为 `--surface`，暗色滑块为浅半透白）；与「官方渠道」（英文缩短为 `Channels`）作为三个直接子项通过 `justify-content: space-between` 在同一行均匀分布，中英文均保持单行，随菜单面板一起参与 GSAP 错峰入场动画
 - 面板**自身不滚动**（`overflow: hidden`）：滚动条与左右 `2em` 内边距都落在内层 `.sm-panel-inner`（`min-height: 0` 是它能滚的前提）。账号条是 `aside` 的直接子级、在滚动容器之外，所以列表滚动时它常驻贴底；放进滚动容器里则会被滚动条槽挤窄约 15px（实测 `cardRight` 短一截）
 - 账号条：**通栏贴底的矩形条**——宽 = 面板宽（`--sm-panel-w`）、左右下三边与面板边缘齐平、无圆角，底色沿用原胶囊的 `--field`；内容贴条的两端（头像左边距 = 图标组右边距 = `1rem`），不再跟着列表的 `2em` 内容栏。未登录时是中立条（图标头像 + 「未登录 / 游客」文案，头像为 34px 纯白圆底 `#ffffff`，暗色下回到 `--inset` 灰底——纯白配上被强制反转的浅色图标会看不见），点整条进登录；已登录显示用户名 + 角色，右侧为登录 / 退出图标操作（配色见 §2）
 - 打开时用 `.rb-frost-backdrop` 遮罩；面板内文字与图标在打开态强制白 / 黑配对，避免被全局 `.app-theme svg { color: var(--ink) }` 规则染成墨色
@@ -323,7 +323,7 @@
 | 7px | 左栏开合按钮（`rounded-[7px]`） |
 | 8px | 上传 / 重命名弹窗容器（`rounded-lg`）、浮层选项、Toast |
 | 9px | AI 搜索卡结果区的命中条目行（`rounded-[9px]`，内缩 8px 后的 10.5px 内层里） |
-| 10px | `rounded-control`（内嵌面板）、图表提示、菜单主题/语言快捷按钮（`.sm-pref-btn`） |
+| 10px | `rounded-control`（内嵌面板）、图表提示 |
 | 12px | `rounded-card`（Dashboard 卡片）、搜索下拉、文件预览弹窗（`sm:rounded-xl`） |
 | 14px | **按钮主导半径**（主 / 工具栏 / 搜索胶囊 / 排序指示器 / 登录页按钮与输入框）、浏览页三卡片、图谱全屏卡片、使用须知卡片 |
 | 9999px | 胶囊按钮、建议 chip、徽章圆底、滚动条滑块 |

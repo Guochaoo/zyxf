@@ -206,55 +206,77 @@ describe('StaggeredMenu 关闭后悬停开关文字不复位（BUG-110）', () =
   }, 15000);
 });
 
-describe('StaggeredMenu 主题与语言快捷按钮（无设置弹窗）', () => {
+describe('StaggeredMenu 主题与语言分段切换控件（无设置弹窗）', () => {
   test('底部账号栏不再渲染设置按钮', () => {
     renderMenu();
     expect(document.querySelector('[aria-label="设置"]')).toBeNull();
   });
 
-  test('主题按钮依次切换 system → dark → light → system，同步 data-theme 与 localStorage', async () => {
+  test('主题分段控件可直达亮色 / 暗色 / 跟随系统，同步 aria-checked、data-theme 与 localStorage', async () => {
     renderMenu();
     fireEvent.click(document.querySelector('.sm-toggle'));
     const panel = document.getElementById('staggered-menu-panel');
     await waitFor(() => expect(panel.hasAttribute('inert')).toBe(false));
 
-    const themeBtn = () => screen.getByRole('button', { name: /切换主题/ });
-    expect(themeBtn()).toHaveTextContent('跟随系统');
+    const sysRadio = screen.getByRole('radio', { name: '跟随系统' });
+    const darkRadio = screen.getByRole('radio', { name: '暗色' });
+    const lightRadio = screen.getByRole('radio', { name: '亮色' });
+    expect(sysRadio).toHaveAttribute('aria-checked', 'true');
 
-    fireEvent.click(themeBtn());
-    expect(themeBtn()).toHaveTextContent('暗色');
+    fireEvent.click(darkRadio);
+    expect(darkRadio).toHaveAttribute('aria-checked', 'true');
+    expect(sysRadio).toHaveAttribute('aria-checked', 'false');
     expect(localStorage.getItem(THEME_KEY)).toBe('dark');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
 
-    fireEvent.click(themeBtn());
-    expect(themeBtn()).toHaveTextContent('亮色');
+    fireEvent.click(lightRadio);
+    expect(lightRadio).toHaveAttribute('aria-checked', 'true');
     expect(localStorage.getItem(THEME_KEY)).toBe('light');
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
 
-    fireEvent.click(themeBtn());
-    expect(themeBtn()).toHaveTextContent('跟随系统');
+    fireEvent.click(sysRadio);
+    expect(sysRadio).toHaveAttribute('aria-checked', 'true');
     expect(localStorage.getItem(THEME_KEY)).toBe('system');
   });
 
-  test('语言按钮在简体中文与 English 间切换，同步按钮文案与 <html lang>', async () => {
+  test('语言分段控件可直达简体中文与 English，同步 aria-checked 与 <html lang>', async () => {
     renderMenu();
     fireEvent.click(document.querySelector('.sm-toggle'));
     const panel = document.getElementById('staggered-menu-panel');
     await waitFor(() => expect(panel.hasAttribute('inert')).toBe(false));
 
-    const langBtn = () => screen.getByRole('button', { name: /切换语言|Switch language/ });
-    expect(langBtn()).toHaveTextContent('简体中文');
+    const zhRadio = screen.getByRole('radio', { name: '简体中文' });
+    const enRadio = screen.getByRole('radio', { name: 'English' });
+    expect(zhRadio).toHaveAttribute('aria-checked', 'true');
 
-    fireEvent.click(langBtn());
+    fireEvent.click(enRadio);
     await waitFor(() => expect(i18n.language).toBe('en'));
-    expect(langBtn()).toHaveTextContent('English');
+    expect(enRadio).toHaveAttribute('aria-checked', 'true');
     expect(localStorage.getItem('zyxf_lang')).toBe('en');
     expect(document.documentElement.lang).toBe('en');
 
-    fireEvent.click(langBtn());
+    fireEvent.click(zhRadio);
     await waitFor(() => expect(i18n.language).toBe('zh'));
-    expect(langBtn()).toHaveTextContent('简体中文');
+    expect(zhRadio).toHaveAttribute('aria-checked', 'true');
     expect(localStorage.getItem('zyxf_lang')).toBe('zh');
     expect(document.documentElement.lang).toBe('zh-CN');
+  });
+
+  test('展示官方渠道时，标题、主题滑块与语言滑块在同一行均匀分布', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <StaggeredMenu
+          items={items}
+          account={account}
+          displaySocials
+          socialItems={[{ label: 'Bilibili', link: 'https://space.bilibili.com/549612395' }]}
+        />
+      </MemoryRouter>
+    );
+    const head = container.querySelector('.sm-socials-head');
+    expect(head).not.toBeNull();
+    expect(head.querySelector('.sm-socials-title')).toHaveTextContent('官方渠道');
+    expect(head.querySelector('.sm-seg--3')).not.toBeNull();
+    expect(head.querySelector('.sm-seg--2')).not.toBeNull();
   });
 });

@@ -105,4 +105,21 @@ describe('FolderTree 渲染与展开', () => {
     expect(screen.getByText('高数').closest('a')).toHaveAttribute('href', '/folder/2');
     expect(screen.getByText('首页').closest('a')).toHaveAttribute('href', '/');
   });
+
+  test('悬浮节点时启用 GlideList 滑动高亮条，移出后隐藏', async () => {
+    const { container } = renderTree(0);
+    const folderLabel = await screen.findByText('高数');
+    const row = folderLabel.closest('[data-glide-row]');
+    expect(row).not.toBeNull();
+
+    const bar = container.querySelector('[data-glide-bar]');
+    expect(bar).not.toBeNull();
+    expect(bar.style.opacity).toBe('0');
+
+    fireEvent.mouseOver(row);
+    expect(bar.style.opacity).toBe('1');
+
+    fireEvent.mouseLeave(container.querySelector('[role="tree"]'));
+    expect(bar.style.opacity).toBe('0');
+  });
 });

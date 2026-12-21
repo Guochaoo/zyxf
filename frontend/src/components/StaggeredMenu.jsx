@@ -1,12 +1,12 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { ExternalLink, Monitor, Moon, Sun } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import useTheme from '../hooks/useTheme.js';
 import useLocale from '../hooks/useLocale.js';
 import GithubStarButton from './GithubStarButton.jsx';
-import PrefsRow from './StaggeredMenu/PrefsRow.jsx';
+import PrefsRow, { LocaleSwitch, ThemeSwitch } from './StaggeredMenu/PrefsRow.jsx';
 import AccountBar from './StaggeredMenu/AccountBar.jsx';
 import './StaggeredMenu.css';
 
@@ -46,8 +46,8 @@ function resetPanelContent(g, panel) {
   }
   const socialTitle = panel.querySelector('.sm-socials-title');
   if (socialTitle) g.set(socialTitle, { opacity: 0 });
-  const prefBtns = Array.from(panel.querySelectorAll('.sm-pref-btn'));
-  if (prefBtns.length) g.set(prefBtns, { y: 20, opacity: 0 });
+  const prefBtns = Array.from(panel.querySelectorAll('.sm-seg'));
+  if (prefBtns.length) g.set(prefBtns, { y: 12, opacity: 0 });
   const socialLinks = Array.from(panel.querySelectorAll('.sm-socials-link'));
   if (socialLinks.length) g.set(socialLinks, { y: 25, opacity: 0 });
   const accountCard = panel.querySelector('.sm-account-card');
@@ -88,12 +88,6 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
   const { t } = useTranslation();
   const { theme, setTheme } = useTheme();
   const { locale, setLocale } = useLocale();
-  const THEME_CYCLE = ['system', 'dark', 'light'];
-  const nextTheme = THEME_CYCLE[(THEME_CYCLE.indexOf(theme) + 1) % THEME_CYCLE.length];
-  const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor;
-  const themeLabel = t(`menu.theme.${theme}`);
-  const langLabel = locale === 'en' ? t('menu.langOptions.en') : t('menu.langOptions.zh');
-  const nextLocale = locale === 'en' ? 'zh' : 'en';
   const [open, setOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const openRef = useRef(false);
@@ -645,18 +639,13 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
             )}
           </ul>
           <div className="sm-panel-bottom">
-            <PrefsRow
-              ThemeIcon={ThemeIcon}
-              themeLabel={themeLabel}
-              nextTheme={nextTheme}
-              setTheme={setTheme}
-              langLabel={langLabel}
-              nextLocale={nextLocale}
-              setLocale={setLocale}
-            />
-            {displaySocials && socialItems && socialItems.length > 0 && (
+            {displaySocials && socialItems && socialItems.length > 0 ? (
               <div className="sm-socials" aria-label={t('menu.officialChannels')}>
-                <h3 className="sm-socials-title">{t('menu.officialChannels')}</h3>
+                <div className="sm-socials-head">
+                  <h3 className="sm-socials-title">{t('menu.officialChannels')}</h3>
+                  <ThemeSwitch theme={theme} setTheme={setTheme} />
+                  <LocaleSwitch locale={locale} setLocale={setLocale} />
+                </div>
                 <ul className="sm-socials-list" role="list">
                   {socialItems.map((s, i) => (
                     <li key={s.label + i} className="sm-socials-item">
@@ -667,6 +656,13 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
                   ))}
                 </ul>
               </div>
+            ) : (
+              <PrefsRow
+                theme={theme}
+                setTheme={setTheme}
+                locale={locale}
+                setLocale={setLocale}
+              />
             )}
           </div>
         </div>
