@@ -15,14 +15,12 @@ window.addEventListener('error', (e) => showBootError(e.error || e.message));
 window.addEventListener('unhandledrejection', (e) => showBootError(e.reason));
 
 // 首屏静态壳（构建期预渲染的「使用须知」，见 scripts/prerender-boot.mjs）：
-// 它在 #root 里，而 createRoot 首次 commit 会把 #root 清空。**先把它挪到 body**——
-// 若让 React 重画这张弹窗，那个新 paint 会把 LCP 直接推回到 JS 到齐的时刻，
-// 预渲染就白做了。已同意的访客由 boot.js 打了 boot-agreed，壳直接扔掉。
-// 接管细节（不再重复渲染弹窗）见 components/NoticeModal.jsx 的 adopted 分支。
+// 它作为 #root 的兄弟节点原地存活，createRoot 不会碰它，因此不再需要搬迁 DOM
+// （搬迁会触发重新布局/绘制并把 LCP 推迟到 JS 启动时刻）。已同意的访客由 boot.js
+// 打了 boot-agreed，这里顺手移出 DOM；接管细节见 components/NoticeModal.jsx 的 adopted 分支。
 const bootShell = document.getElementById('boot-shell');
-if (bootShell) {
-  if (document.documentElement.classList.contains('boot-agreed')) bootShell.remove();
-  else document.body.appendChild(bootShell);
+if (bootShell && document.documentElement.classList.contains('boot-agreed')) {
+  bootShell.remove();
 }
 
 try {

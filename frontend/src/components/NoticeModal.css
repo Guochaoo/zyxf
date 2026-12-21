@@ -93,6 +93,10 @@
 }
 
 /* ---- Footer / CTA ---- */
+.notice-foot {
+  padding: 16px 24px 20px;
+}
+
 .notice-agree {
   display: flex;
   width: 100%;

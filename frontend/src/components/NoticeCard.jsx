@@ -56,7 +56,7 @@ export default function NoticeCard({ items, title, agreeLabel, caption, onAgree 
         })}
       </ul>
 
-      <div className="px-6 pb-5 pt-4">
+      <div className="notice-foot">
         <button type="button" onClick={onAgree} className="notice-agree">
           <BadgeCheck size={16} />
           {agreeLabel}

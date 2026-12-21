@@ -11,9 +11,10 @@
     <title>仲英学辅</title>
   </head>
   <body class="bg-white">
+    <div id="root"></div>
     <!-- 构建期由 scripts/prerender-boot.mjs 把「使用须知」预渲染到这里（LCP 元素就在其中）；
-         React 首次 commit 会整块替换掉它。占位符不能删，脚本靠它定位。 -->
-    <div id="root"><!--boot-shell--></div>
+         作为 #root 的兄弟节点原地存活，避免 React 启动时搬迁 DOM 重置 LCP。占位符不能删。 -->
+    <!--boot-shell-->
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
