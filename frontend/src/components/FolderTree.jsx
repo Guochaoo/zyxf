@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
 import { BsFolder, BsFolder2Open } from 'react-icons/bs';
 import FileIcon from './FileIcon.jsx';
+import GlideList from './GlideList.jsx';
 import { FolderTreeSkeleton } from './Skeleton.jsx';
 import { useFolderTree } from '../hooks/useFolderTree.js';
 import { openFilePreview } from '../ui.js';
@@ -85,7 +86,12 @@ export default function FolderTree({ currentId = 0, className = '' }) {
         className="rb-side-scroll -mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-2"
         onScroll={handleTreeScroll}
       >
-        <div role="tree" aria-label={t('tree.title')} className="flex min-w-0 flex-col">
+        <GlideList
+          role="tree"
+          aria-label={t('tree.title')}
+          className="flex min-w-0 flex-col"
+          highlightClassName="bg-hover"
+        >
           <TreeNode
             node={{ id: 0, name: t('tree.home'), children: tree || [], files: rootFiles }}
             depth={0}
@@ -95,7 +101,7 @@ export default function FolderTree({ currentId = 0, className = '' }) {
             continuingLevels={[]}
             hasNext={false}
           />
-        </div>
+        </GlideList>
       </nav>
     </aside>
   );
@@ -169,6 +175,7 @@ function TreeNode({ node, depth, currentId, expanded, onToggle, continuingLevels
 
   const row = (
     <span
+      data-glide-row
       data-active={isCurrent ? 'true' : undefined}
       className="rb-tree-row relative flex h-8 min-w-0 w-full items-center gap-1.5 rounded-sm pr-2 text-body leading-none text-ink-2"
       style={{ paddingLeft: `${INDENT_BASE + depth * INDENT_STEP}px` }}
@@ -271,6 +278,7 @@ function FileRow({ file, depth, continuingLevels, hasNext }) {
       className="block w-full text-left"
     >
       <span
+        data-glide-row
         className="rb-tree-row relative flex h-8 min-w-0 w-full items-center gap-1.5 rounded-sm pr-2 text-body leading-none text-ink-2"
         style={{ paddingLeft: `${INDENT_BASE + depth * INDENT_STEP}px` }}
       >

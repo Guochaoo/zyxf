@@ -64,7 +64,7 @@ export default function ItemList({
   const dirFor = (key) => (sort === key ? order : null);
 
   return (
-    <Table size="sm" ariaLabel={t('browse.colName')}>
+    <Table size="sm" glide ariaLabel={t('browse.colName')}>
       <TableHeader>
         <TableColumn
           sortable={!!onSort}

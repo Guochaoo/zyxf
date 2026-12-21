@@ -3,6 +3,7 @@
 // 溢出边缘渐隐，以及支持 aria-sort 的可排序列头；无需引入 react-aria-components。
 import { useEffect, useRef } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import GlideList from './GlideList.jsx';
 
 const EDGE_FADE_WIDTH = 32;
 const EDGE_FADE_DISTANCE = 24;
@@ -112,6 +113,7 @@ function useOverlayScrollbar(rootRef, scrollerRef, trackRef, thumbRef) {
 
 export function Table({
   size = 'md',
+  glide = false,
   className = '',
   containerClassName = '',
   ariaLabel,
@@ -123,18 +125,29 @@ export function Table({
   const thumbRef = useRef(null);
   useOverlayScrollbar(rootRef, scrollerRef, trackRef, thumbRef);
 
+  const tableEl = (
+    <table
+      aria-label={ariaLabel}
+      data-glide={glide ? 'true' : undefined}
+      className={`rb-table ${size === 'sm' ? 'rb-table-sm' : ''} ${className}`}
+    >
+      {children}
+    </table>
+  );
+
   return (
     <div ref={rootRef} className="rb-table-root relative isolate w-full">
       <div
         ref={scrollerRef}
         className={`rb-table-scroller w-full overflow-x-auto ${containerClassName}`}
       >
-        <table
-          aria-label={ariaLabel}
-          className={`rb-table ${size === 'sm' ? 'rb-table-sm' : ''} ${className}`}
-        >
-          {children}
-        </table>
+        {glide ? (
+          <GlideList highlightClassName="bg-hover" barClassName="rounded-none">
+            {tableEl}
+          </GlideList>
+        ) : (
+          tableEl
+        )}
       </div>
       <div
         ref={trackRef}

@@ -10,6 +10,7 @@ export default function GlideList({
   children,
   className = '',
   highlightClassName = 'bg-hover',
+  barClassName = 'rounded-sm',
   rowSelector = '[data-glide-row]',
   offsetY = 0,
   ...rest
@@ -17,6 +18,7 @@ export default function GlideList({
   const boxRef = useRef(null);
   const barRef = useRef(null);
   const hoveredRef = useRef(null);
+  const goneRef = useRef(true);
   const [gone, setGone] = useState(true);
 
   const place = (row) => {
@@ -31,20 +33,43 @@ export default function GlideList({
     bar.style.height = `${rowRect.height}px`;
   };
 
+  const hide = () => {
+    hoveredRef.current = null;
+    if (!goneRef.current) {
+      goneRef.current = true;
+      setGone(true);
+    }
+  };
+
   const moveTo = (row) => {
     hoveredRef.current = row;
-    place(row);
-    setGone(false);
+    const bar = barRef.current;
+    if (goneRef.current && bar) {
+      // 首次进入时直接落位并淡入，避免高亮条从 (0,0) 飞过去
+      bar.style.transition = 'opacity var(--duration-normal) var(--ease-out)';
+      place(row);
+      void bar.offsetHeight;
+      bar.style.transition = '';
+    } else {
+      place(row);
+    }
+    if (goneRef.current) {
+      goneRef.current = false;
+      setGone(false);
+    }
   };
 
   const onMouseOver = (e) => {
     const row = e.target.closest?.(rowSelector);
-    if (row && boxRef.current?.contains(row) && row !== hoveredRef.current) moveTo(row);
+    if (row && boxRef.current?.contains(row)) {
+      if (row !== hoveredRef.current) moveTo(row);
+    } else {
+      hide();
+    }
   };
 
   const onMouseLeave = () => {
-    hoveredRef.current = null;
-    setGone(true);
+    hide();
   };
 
   // 尺寸变化（行增删/容器变宽）时，高亮条继续对准当前悬浮行
@@ -52,7 +77,13 @@ export default function GlideList({
     const box = boxRef.current;
     if (!box) return;
     const recompute = () => {
-      if (hoveredRef.current) place(hoveredRef.current);
+      const active = hoveredRef.current;
+      if (!active) return;
+      if (!box.contains(active)) {
+        hide();
+        return;
+      }
+      place(active);
     };
     const ro = new ResizeObserver(recompute);
     ro.observe(box);
@@ -71,8 +102,9 @@ export default function GlideList({
     >
       <span
         ref={barRef}
+        data-glide-bar
         aria-hidden
-        className={`pointer-events-none absolute -z-10 rounded-sm transition-[top,left,width,height,opacity] duration-normal ${highlightClassName}`}
+        className={`pointer-events-none absolute -z-10 transition-[top,left,width,height,opacity] duration-normal motion-reduce:transition-none ${barClassName} ${highlightClassName}`}
         style={{
           top: 0,
           left: 0,

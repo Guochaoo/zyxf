@@ -335,4 +335,22 @@ describe('BrowsePage', () => {
     const msg = await screen.findByText('OSS 不可用');
     expect(msg.closest('.toast-card').className).toContain('toast-card--error');
   });
+
+  test('文件列表启用 GlideList 滑动高亮条：悬浮行显示，移到表头隐藏', async () => {
+    const { container } = renderPage();
+    await screen.findByText('物理.pdf');
+
+    const table = container.querySelector('table');
+    expect(table).toHaveAttribute('data-glide', 'true');
+
+    const bar = container.querySelector('[data-glide-bar]');
+    expect(bar).not.toBeNull();
+    expect(bar.style.opacity).toBe('0');
+
+    fireEvent.mouseOver(rows()[0]);
+    expect(bar.style.opacity).toBe('1');
+
+    fireEvent.mouseOver(container.querySelector('thead th'));
+    expect(bar.style.opacity).toBe('0');
+  });
 });

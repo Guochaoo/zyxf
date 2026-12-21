@@ -1018,7 +1018,7 @@ input[type='password']::-ms-clear {
 .rb-table tbody tr:last-child {
   border-bottom: 0;
 }
-.rb-table tbody tr[data-interactive='true']:hover {
+.rb-table:not([data-glide='true']) tbody tr[data-interactive='true']:hover {
   background: var(--hover);
 }
 .rb-table td {
@@ -1096,7 +1096,6 @@ input[type='password']::-ms-clear {
     box-shadow 150ms var(--ease-out);
 }
 .rb-tree-row:hover {
-  background: var(--hover);
   color: var(--ink);
 }
 .rb-tree-row[data-active='true'] {
