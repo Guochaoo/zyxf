@@ -25,9 +25,10 @@ beforeEach(() => {
 });
 
 describe('AuthProvider', () => {
-  test('starts ready with no user when there is no token', async () => {
+  test('starts ready with no user when there is no token', () => {
     const { result } = renderAuth();
-    await waitFor(() => expect(result.current.ready).toBe(true));
+    // 必须同步就绪：首帧就进 App，不再先画一帧骨架再二次 commit。
+    expect(result.current.ready).toBe(true);
     expect(result.current.user).toBeNull();
     expect(result.current.isAdmin).toBe(false);
   });

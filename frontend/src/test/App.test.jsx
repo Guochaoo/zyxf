@@ -85,7 +85,7 @@ vi.mock('../api.js', () => ({
 }));
 
 const api = (await import('../api.js')).default;
-const { TOKEN_KEY } = await import('../api.js');
+const { TOKEN_KEY, getFolderTree } = await import('../api.js');
 
 beforeEach(() => {
   localStorage.clear();
@@ -203,6 +203,39 @@ describe('App', () => {
     expect(main.style.transitionProperty).toBe('padding');
     expect(main.style.transitionDuration).toBe('320ms');
     expect(main.style.transitionTimingFunction).toBe(ease);
+  });
+
+  test('窄屏不挂载 FolderTree（不拉取 /api/folders/tree），宽屏才拉取', async () => {
+    const origMatchMedia = window.matchMedia;
+    const mockMatches = (desktop) => {
+      window.matchMedia = (query) => ({
+        matches: desktop && query.includes('1100px'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      });
+    };
+
+    try {
+      mockMatches(false);
+      const mobile = renderApp('/');
+      await screen.findByText('此文件夹为空');
+      expect(getFolderTree).not.toHaveBeenCalled();
+      mobile.unmount();
+
+      __resetResourceStore();
+      vi.clearAllMocks();
+      mockMatches(true);
+      renderApp('/');
+      await screen.findByText('此文件夹为空');
+      expect(getFolderTree).toHaveBeenCalledTimes(1);
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
   });
 });
 

@@ -2,7 +2,7 @@
 // 管理操作与页面级弹窗。展示件在 ./Browse/ 下，数据请求在 ./Browse/use*.js 里。
 // 传给 ItemList 的处理器一律 useCallback（IMPROVE-52）：行组件 memo 依赖
 // 处理器身份稳定，每次渲染换新闭包会让列表行全部跟着重渲染。
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CloudUpload, FolderPlus, Home, RotateCw } from 'lucide-react';
@@ -15,8 +15,6 @@ import {
   renameFolder,
 } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import Preview from '../components/Preview/index.jsx';
-import UploadDialog from '../components/UploadDialog.jsx';
 import Toast from '../components/Toast.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import NamePromptDialog from '../components/NamePromptDialog.jsx';
@@ -29,6 +27,10 @@ import { useOssSync } from './Browse/useOssSync.js';
 import ItemList from './Browse/ItemList.jsx';
 import RenameDialog from './Browse/RenameDialog.jsx';
 import { FloatingPill, ToolbarIconButton } from './Browse/primitives.jsx';
+
+// 非首屏浮层按需加载，避免首屏解析全部预览器与上传弹窗代码。
+const Preview = lazy(() => import('../components/Preview/index.jsx'));
+const UploadDialog = lazy(() => import('../components/UploadDialog.jsx'));
 
 export default function BrowsePage() {
   const { id: idParam } = useParams();
@@ -358,13 +360,20 @@ export default function BrowsePage() {
         busy={deleting}
       />
 
-      {previewing && <Preview file={previewing} onClose={() => setPreviewing(null)} />}
+      {/* 自带 Suspense，避免懒加载浮层时把外层 BrowsePage 整页换成 RouteSkeleton。 */}
+      {previewing && (
+        <Suspense fallback={null}>
+          <Preview file={previewing} onClose={() => setPreviewing(null)} />
+        </Suspense>
+      )}
       {uploadOpen && (
-        <UploadDialog
-          folderId={folderId || null}
-          onClose={() => setUploadOpen(false)}
-          onDone={refresh}
-        />
+        <Suspense fallback={null}>
+          <UploadDialog
+            folderId={folderId || null}
+            onClose={() => setUploadOpen(false)}
+            onDone={refresh}
+          />
+        </Suspense>
       )}
     </div>
   );

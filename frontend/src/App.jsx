@@ -19,6 +19,8 @@ import FolderTree from './components/FolderTree.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import useTheme from './hooks/useTheme.js';
 import useLocale from './hooks/useLocale.js';
+import useMediaQuery from './hooks/useMediaQuery.js';
+import { MEDIA_QUERIES } from './constants/layout.js';
 import NoticeModal from './components/NoticeModal.jsx';
 import { Toaster } from './components/Toast.jsx';
 import { RouteSkeleton } from './components/Skeleton.jsx';
@@ -85,6 +87,8 @@ export default function App() {
   );
   // Collapsible left rail (docs layout) on wide screens. Defaults open.
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  // 手机端 CSS hidden 不会阻止 FolderTree 挂载和请求整棵目录树（/api/folders/tree），只在宽屏才挂载。
+  const isDesktop = useMediaQuery(MEDIA_QUERIES.LG_UP);
   // 中列内边距是否处于「刚被手动开合过」的窗口内（见下方 animateLayoutOnce）。
   const [layoutAnimating, setLayoutAnimating] = useState(false);
 
@@ -243,7 +247,7 @@ export default function App() {
               {sidebarToggle('shrink-0 h-7 w-7')}
             </span>
           </div>
-          <FolderTree currentId={folderId} />
+          {isDesktop && <FolderTree currentId={folderId} />}
         </div>
       )}
       {/* 折叠后，左上角浮现一个固定的「展开侧边栏」按钮；展开时它淡出消失，

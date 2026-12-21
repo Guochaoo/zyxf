@@ -7,14 +7,12 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [ready, setReady] = useState(false);
+  // 无 token 时首帧即可就绪，避免访客先渲染骨架再二次 commit 整棵 App。
+  const [ready, setReady] = useState(() => !getToken());
 
   useEffect(() => {
     const token = getToken();
-    if (!token) {
-      setReady(true);
-      return;
-    }
+    if (!token) return;
     api
       .get('/auth/me')
       .then((r) => setUser(r.data.user || null))
