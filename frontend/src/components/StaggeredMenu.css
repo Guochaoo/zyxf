@@ -355,13 +355,21 @@
 .sm-panel-inner {
   flex: 1;
   /* 内层承担滚动 + 左右内边距（面板已无内边距）：min-height:0 是 flex 子项
-     能真正滚动的前提，否则内容会把容器撑高、滚动条永不出现。 */
+     能真正滚动的前提。视觉上隐藏滚动条，避免入场动画 y 位移临时撑出高度时
+     右侧闪现滚动条并把内容向左挤跳（矮屏仍可滚轮/触控滚动）。 */
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   padding: 0 2em;
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+}
+
+.sm-panel-inner::-webkit-scrollbar {
+  display: none;
 }
 
 /* ---- bottom block (socials), pushed to the bottom of the scrollable inner.
