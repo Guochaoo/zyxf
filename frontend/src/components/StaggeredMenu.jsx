@@ -6,7 +6,7 @@ import { useClickOutside } from '../hooks/useClickOutside.js';
 import useTheme from '../hooks/useTheme.js';
 import useLocale from '../hooks/useLocale.js';
 import GithubStarButton from './GithubStarButton.jsx';
-import PrefsRow from './StaggeredMenu/PrefsRow.jsx';
+import PrefsRow, { LocaleSwitch, ThemeSwitch } from './StaggeredMenu/PrefsRow.jsx';
 import AccountBar from './StaggeredMenu/AccountBar.jsx';
 import './StaggeredMenu.css';
 
@@ -643,22 +643,20 @@ const StaggeredMenu = forwardRef(function StaggeredMenu(
               <div className="sm-socials" aria-label={t('menu.officialChannels')}>
                 <div className="sm-socials-head">
                   <h3 className="sm-socials-title">{t('menu.officialChannels')}</h3>
-                  <PrefsRow
-                    theme={theme}
-                    setTheme={setTheme}
-                    locale={locale}
-                    setLocale={setLocale}
-                  />
+                  <LocaleSwitch locale={locale} setLocale={setLocale} />
                 </div>
-                <ul className="sm-socials-list" role="list">
-                  {socialItems.map((s, i) => (
-                    <li key={s.label + i} className="sm-socials-item">
-                      <a href={s.link} target="_blank" rel="noopener noreferrer" className="sm-socials-link">
-                        {s.label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                <div className="sm-socials-row">
+                  <ul className="sm-socials-list" role="list">
+                    {socialItems.map((s, i) => (
+                      <li key={s.label + i} className="sm-socials-item">
+                        <a href={s.link} target="_blank" rel="noopener noreferrer" className="sm-socials-link">
+                          {s.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                  <ThemeSwitch theme={theme} setTheme={setTheme} />
+                </div>
               </div>
             ) : (
               <PrefsRow
