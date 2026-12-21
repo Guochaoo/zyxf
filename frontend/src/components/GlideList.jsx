@@ -46,10 +46,10 @@ export default function GlideList({
     const bar = barRef.current;
     if (goneRef.current && bar) {
       // 首次进入时直接落位并淡入，避免高亮条从 (0,0) 飞过去
-      bar.style.transition = 'opacity var(--duration-normal) var(--ease-out)';
+      bar.style.transitionProperty = 'opacity';
       place(row);
       void bar.offsetHeight;
-      bar.style.transition = '';
+      bar.style.transitionProperty = '';
     } else {
       place(row);
     }
@@ -104,7 +104,7 @@ export default function GlideList({
         ref={barRef}
         data-glide-bar
         aria-hidden
-        className={`pointer-events-none absolute -z-10 transition-[top,left,width,height,opacity] duration-normal motion-reduce:transition-none ${barClassName} ${highlightClassName}`}
+        className={`pointer-events-none absolute -z-10 transition-[top,left,width,height,opacity] duration-[120ms] motion-reduce:transition-none ${barClassName} ${highlightClassName}`}
         style={{
           top: 0,
           left: 0,
