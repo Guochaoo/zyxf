@@ -37,6 +37,7 @@ const zh = {
     noItems: '暂无内容',
     officialChannels: '官方渠道',
     appearance: '外观',
+    language: '语言',
     themeSwitch: '切换主题（当前：{{mode}}）',
     langSwitch: '切换语言（当前：{{lang}}）',
     theme: {
@@ -47,6 +48,10 @@ const zh = {
     langOptions: {
       zh: '简体中文',
       en: 'English',
+    },
+    langShort: {
+      zh: '中',
+      en: 'EN',
     },
     login: '登录',
     logout: '退出登录',

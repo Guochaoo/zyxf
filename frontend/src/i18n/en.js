@@ -34,6 +34,7 @@ const en = {
     noItems: 'No items',
     officialChannels: 'Official Channels',
     appearance: 'Appearance',
+    language: 'Language',
     themeSwitch: 'Switch theme (current: {{mode}})',
     langSwitch: 'Switch language (current: {{lang}})',
     theme: {
@@ -44,6 +45,10 @@ const en = {
     langOptions: {
       zh: '简体中文',
       en: 'English',
+    },
+    langShort: {
+      zh: '中',
+      en: 'EN',
     },
     login: 'Sign in',
     logout: 'Sign out',
