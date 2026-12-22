@@ -62,8 +62,9 @@ GITHUB_ADMIN_TEAM = "web-admin"
 # GITHUB_SUPER_ADMIN_LOGINS = "Guochaoo"
 OAUTH_PUBLIC_ORIGIN = "https://zyxf.top"
 
-# 非生产分支预览环境（wrangler preview）：复用现有 D1/R2 便于验收页面与检索，
-# 在预览 URL 下请勿执行删除/覆盖等破坏性写操作；如需完全隔离可后续替换为独立预览库/桶。
+# 非生产分支预览环境（wrangler preview）：使用独立预览库 zyxf-db-preview 隔离用户/权限 schema，
+# 避免 dev 的新 OAuth/组织架构表结构与线上 main 分支共用 zyxf-db 造成线上故障或预览登录报错。
+# R2 桶仍复用现有 zyxf 以便预览浏览，请在预览 URL 下避免执行删除/覆盖等破坏性文件写操作。
 [previews.vars]
 JWT_EXPIRES_IN = "7d"
 DOWNLOAD_LOG_RETENTION_DAYS = "400"
@@ -73,12 +74,13 @@ R2_PUBLIC_BASE = "https://dl.zyxf.top"
 R2_KEY_PREFIX = "zyxf/"
 GITHUB_ORG = "xjtu-zyxf"
 GITHUB_ADMIN_TEAM = "web-admin"
+GITHUB_SUPER_ADMIN_LOGINS = "Guochaoo"
 OAUTH_PUBLIC_ORIGIN = "https://dev.preview.zyxf.top"
 
 [[previews.d1_databases]]
 binding = "DB"
-database_name = "zyxf-db"
-database_id = "01fa99b3-4957-41b5-a218-551f658950fc"
+database_name = "zyxf-db-preview"
+database_id = "e1672ed8-981a-4c90-9ea2-faf486b22d03"
 
 [[previews.r2_buckets]]
 binding = "BUCKET"
