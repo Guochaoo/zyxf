@@ -136,7 +136,7 @@ describe('App', () => {
 
   test('shows logout for admins', async () => {
     localStorage.setItem(TOKEN_KEY, 't');
-    api.get.mockResolvedValue({ data: { user: { id: 1, username: 'admin', role: 'admin' } } });
+    api.get.mockResolvedValue({ data: { user: { id: 1, username: 'admin', role: 'doc_admin' } } });
     renderApp();
     expect(await screen.findByRole('button', { name: '退出登录' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '登录' })).not.toBeInTheDocument();

@@ -57,6 +57,9 @@ R2_PUBLIC_BASE = "https://dl.zyxf.top"
 R2_KEY_PREFIX = "zyxf/"
 GITHUB_ORG = "xjtu-zyxf"
 GITHUB_ADMIN_TEAM = "web-admin"
+# 可选：自动授予 super_admin 的 GitHub 团队 slug 或逗号分隔的用户名
+# GITHUB_SUPER_ADMIN_TEAM = "web-super-admin"
+# GITHUB_SUPER_ADMIN_LOGINS = "Guochaoo"
 OAUTH_PUBLIC_ORIGIN = "https://zyxf.top"
 
 # 非生产分支预览环境（wrangler preview）：复用现有 D1/R2 便于验收页面与检索，

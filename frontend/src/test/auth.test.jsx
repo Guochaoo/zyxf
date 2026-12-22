@@ -35,7 +35,7 @@ describe('AuthProvider', () => {
   test('fetches the profile when a token exists', async () => {
     localStorage.setItem(TOKEN_KEY, 't');
     api.get.mockResolvedValue({
-      data: { user: { id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', display_name: 'Admin', role: 'admin' } },
+      data: { user: { id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', display_name: 'Admin', role: 'doc_admin' } },
     });
 
     const { result } = renderAuth();
@@ -57,7 +57,7 @@ describe('AuthProvider', () => {
   test('completeOAuthLogin stores the token and sets the user', async () => {
     exchangeOAuthCode.mockResolvedValue({
       token: 'new-token',
-      user: { id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', display_name: 'Alice', role: 'admin' },
+      user: { id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', display_name: 'Alice', role: 'doc_admin' },
     });
     const { result } = renderAuth();
     await act(async () => {
@@ -69,7 +69,7 @@ describe('AuthProvider', () => {
 
   test('logout clears token and user', async () => {
     localStorage.setItem(TOKEN_KEY, 't');
-    api.get.mockResolvedValue({ data: { user: { id: 'usr_01', role: 'admin' } } });
+    api.get.mockResolvedValue({ data: { user: { id: 'usr_01', role: 'doc_admin' } } });
     const { result } = renderAuth();
     await waitFor(() => expect(result.current.ready).toBe(true));
 

@@ -191,6 +191,51 @@ export async function unbindAuthIdentity(provider) {
   return data;
 }
 
+export async function getOrgStructure({ signal } = {}) {
+  const { data } = await api.get('/org/structure', { signal });
+  return data;
+}
+
+export async function getAdminUsers(params = {}, { signal } = {}) {
+  const { data } = await api.get('/admin/users', { params, signal });
+  return data;
+}
+
+export async function updateAdminUserRole(userId, role) {
+  const { data } = await api.patch(`/admin/users/${encodeURIComponent(userId)}/role`, { role });
+  return data;
+}
+
+export async function revokeAdminUserSessions(userId) {
+  const { data } = await api.post(`/admin/users/${encodeURIComponent(userId)}/revoke`);
+  return data;
+}
+
+export async function getAdminDepartments({ signal } = {}) {
+  const { data } = await api.get('/admin/departments', { signal });
+  return data;
+}
+
+export async function assignAdminOrgRole(payload) {
+  const { data } = await api.post('/admin/org-roles', payload);
+  return data;
+}
+
+export async function updateAdminOrgRole(roleId, payload) {
+  const { data } = await api.patch(`/admin/org-roles/${roleId}`, payload);
+  return data;
+}
+
+export async function removeAdminOrgRole(roleId) {
+  const { data } = await api.delete(`/admin/org-roles/${roleId}`);
+  return data;
+}
+
+export async function getAdminAuditLogs({ limit = 30, signal } = {}) {
+  const { data } = await api.get('/admin/audit-logs', { params: { limit }, signal });
+  return Array.isArray(data?.logs) ? data.logs : [];
+}
+
 export async function listFolder(id = 0, sort = 'name', order = 'asc', { signal } = {}) {
   const { data } = await api.get(`/folders/${id}/contents`, { params: { sort, order }, signal });
   return data;

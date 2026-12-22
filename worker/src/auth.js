@@ -1,4 +1,5 @@
 import { dbGet } from './db.js';
+import { isAdminRole, isSuperAdminRole } from './roles.js';
 
 /**
  * JWT 实现：使用 WebCrypto 原生 HMAC-SHA256，无额外重量级依赖。
@@ -148,14 +149,28 @@ export async function authMiddleware(c, next) {
 }
 
 /**
- * 管理员权限拦截中间件
+ * 资料管理权限拦截中间件（允许 doc_admin 与 super_admin）
  */
 export async function requireAdmin(c, next) {
   const user = c.get('user');
   if (!user) {
     return c.json({ error: 'unauthenticated' }, 401);
   }
-  if (user.role !== 'admin') {
+  if (!isAdminRole(user.role)) {
+    return c.json({ error: 'forbidden' }, 403);
+  }
+  return await next();
+}
+
+/**
+ * 超级管理员权限拦截中间件（仅允许 super_admin）
+ */
+export async function requireSuperAdmin(c, next) {
+  const user = c.get('user');
+  if (!user) {
+    return c.json({ error: 'unauthenticated' }, 401);
+  }
+  if (!isSuperAdminRole(user.role)) {
     return c.json({ error: 'forbidden' }, 403);
   }
   return await next();

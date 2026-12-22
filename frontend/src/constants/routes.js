@@ -9,6 +9,7 @@ export const ROUTES = {
   LOGIN: '/login',
   REGISTER: '/register',
   DZHZ: '/dzhz',
+  ADMIN: '/admin',
 };
 
 export const folderTarget = (folderId) => (folderId ? `/folder/${folderId}` : ROUTES.HOME);

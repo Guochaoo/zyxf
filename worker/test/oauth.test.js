@@ -401,7 +401,7 @@ describe('Unified OAuth (GitHub + QQ) with usr_<ULID>', () => {
       assert.equal(exRes.status, 200);
       const { token, user } = await exRes.json();
       assert.ok(isValidUserId(user.id), user.id);
-      assert.equal(user.role, 'admin');
+      assert.equal(user.role, 'doc_admin');
       assert.equal(user.display_name, 'Alice');
       assert.equal(user.identities.length, 1);
 
@@ -464,7 +464,7 @@ describe('Unified OAuth (GitHub + QQ) with usr_<ULID>', () => {
       );
       const qqData = await qqEx.json();
       assert.equal(qqData.user.id, user.id);
-      assert.equal(qqData.user.role, 'admin');
+      assert.equal(qqData.user.role, 'doc_admin');
       assert.equal(qqData.user.display_name, 'Alice');
       assert.equal(qqData.user.identities.length, 2);
       assert.equal(
@@ -509,7 +509,7 @@ describe('Unified OAuth (GitHub + QQ) with usr_<ULID>', () => {
   test('GitHub callback downgrades role and bumps token_epoch when user leaves web-admin team', async () => {
     const uid = generateUserId();
     const db = createMemoryDb(
-      [{ id: uid, role: 'admin', display_name: 'Alice', avatar_url: null, email: null, token_epoch: 0, created_at: 1, updated_at: 1 }],
+      [{ id: uid, role: 'doc_admin', display_name: 'Alice', avatar_url: null, email: null, token_epoch: 0, created_at: 1, updated_at: 1 }],
       [{ id: 1, user_id: uid, provider: 'github', provider_uid: '1001', union_id: null, login: 'alice', display_name: 'Alice', avatar_url: null, email: null, last_login_at: 1, created_at: 1, updated_at: 1 }]
     );
     const env = makeEnv(db);

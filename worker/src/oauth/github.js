@@ -6,11 +6,20 @@ const GITHUB_API_BASE = 'https://api.github.com';
 const GITHUB_SCOPE = 'read:user user:email read:org';
 
 export function getGithubConfig(env) {
+  const rawSuperLogins = (env?.GITHUB_SUPER_ADMIN_LOGINS || '').trim();
+  const superAdminLogins = rawSuperLogins
+    ? rawSuperLogins
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    : [];
   return {
     clientId: (env?.GITHUB_CLIENT_ID || '').trim(),
     clientSecret: (env?.GITHUB_CLIENT_SECRET || '').trim(),
     org: (env?.GITHUB_ORG || 'xjtu-zyxf').trim(),
     teamSlug: (env?.GITHUB_ADMIN_TEAM || 'web-admin').trim(),
+    superAdminTeamSlug: (env?.GITHUB_SUPER_ADMIN_TEAM || '').trim(),
+    superAdminLogins,
   };
 }
 
@@ -58,7 +67,8 @@ export async function checkGithubTeamMembership({ accessToken, org, teamSlug, us
 }
 
 export async function fetchGithubIdentity({ env, code, codeVerifier, redirectUri }) {
-  const { clientId, clientSecret, org, teamSlug } = getGithubConfig(env);
+  const { clientId, clientSecret, org, teamSlug, superAdminTeamSlug, superAdminLogins } =
+    getGithubConfig(env);
 
   const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
@@ -127,6 +137,18 @@ export async function fetchGithubIdentity({ env, code, codeVerifier, redirectUri
     }
   }
 
+  const loginLower = String(profile.login).toLowerCase();
+  const isSuperAdminByLogin = superAdminLogins.includes(loginLower);
+  const isSuperAdminByTeam = superAdminTeamSlug
+    ? await checkGithubTeamMembership({
+        accessToken,
+        org,
+        teamSlug: superAdminTeamSlug,
+        username: profile.login,
+      })
+    : false;
+  const isSuperAdmin = isSuperAdminByLogin || isSuperAdminByTeam;
+
   const isTeamAdmin = await checkGithubTeamMembership({
     accessToken,
     org,
@@ -143,6 +165,7 @@ export async function fetchGithubIdentity({ env, code, codeVerifier, redirectUri
     avatarUrl: sanitizeAvatarUrl(profile.avatar_url),
     email,
     isTeamAdmin,
+    isSuperAdmin,
   };
 }
 

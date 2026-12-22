@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "test": "node --test test/worker.test.js test/oauth.test.js test/searchMatch.test.js test/extPolicy.test.js test/openapi.test.js",
+    "test": "node --test test/worker.test.js test/oauth.test.js test/rolesOrg.test.js test/searchMatch.test.js test/extPolicy.test.js test/openapi.test.js",
     "lint": "eslint .",
     "deploy": "wrangler deploy",
     "tail": "wrangler tail",

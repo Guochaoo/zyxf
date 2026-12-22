@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import api, { exchangeOAuthCode } from './api.js';
 import { getToken, setToken, clearToken } from './ui.js';
 import { EVENTS } from './constants/events.js';
+import { isAdminRole, isSuperAdminRole } from '@worker/roles.js';
 
 const AuthContext = createContext(null);
 
@@ -60,7 +61,8 @@ export function AuthProvider({ children }) {
         completeOAuthLogin,
         refreshUser,
         logout,
-        isAdmin: user?.role === 'admin',
+        isAdmin: isAdminRole(user?.role),
+        isSuperAdmin: isSuperAdminRole(user?.role),
       }}
     >
       {children}

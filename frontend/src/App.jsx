@@ -13,6 +13,9 @@ const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 // 公示栏：纯前端版式样例（数据在 pages/Disclosure/data.js），无重依赖，
 // 同样懒加载——首屏不为它多下一个字节。
 const DisclosurePage = lazy(() => import('./pages/DisclosurePage.jsx'));
+const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
+const SettingsModal = lazy(() => import('./components/SettingsModal.jsx'));
+import { accountSubtitle } from './utils/roleLabels.js';
 import StaggeredMenu from './components/StaggeredMenu.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import FolderTree from './components/FolderTree.jsx';
@@ -24,8 +27,6 @@ import { MEDIA_QUERIES } from './constants/layout.js';
 import NoticeModal from './components/NoticeModal.jsx';
 import { Toaster, toast } from './components/Toast.jsx';
 import { RouteSkeleton } from './components/Skeleton.jsx';
-
-const AccountModal = lazy(() => import('./components/AccountModal.jsx'));
 
 // Social links shown in the menu footer, static (brand names are not translated).
 const socialItems = [
@@ -59,10 +60,15 @@ export default function App() {
   const { t } = useTranslation();
   // 主题与语言按钮住在 StaggeredMenu 里；App 挂载时同步 <html lang>/<html data-theme> 与标题。
   useLocale();
-  const { user, setUser, logout, ready } = useAuth();
+  const { user, setUser, logout, ready, isSuperAdmin } = useAuth();
   const navigate = useNavigate();
   const { pathname: pagePath, search: pageSearch } = useLocation();
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState(undefined);
+  const openSettings = useCallback((tab) => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  }, []);
   useTheme();
   // Menus are language-reactive (labels come from the dictionary).
   const menuItems = useMemo(
@@ -71,6 +77,9 @@ export default function App() {
       { label: t('menu.dashboard'), ariaLabel: t('menu.dashboardAria'), link: '/dashboard' },
       { label: t('menu.disclosure'), ariaLabel: t('menu.disclosureAria'), link: '/disclosure' },
       { label: t('menu.about'), ariaLabel: t('menu.aboutAria'), link: '/about' },
+      ...(isSuperAdmin
+        ? [{ label: t('menu.admin'), ariaLabel: t('menu.adminAria'), link: '/admin' }]
+        : []),
       {
         label: t('menu.dzhz'),
         ariaLabel: t('menu.dzhzAria'),
@@ -86,7 +95,7 @@ export default function App() {
         externalIcon: true,
       },
     ],
-    [t]
+    [t, isSuperAdmin]
   );
   // Collapsible left rail (docs layout) on wide screens. Defaults open.
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -125,6 +134,7 @@ export default function App() {
   // 公示栏也是文档流独立页：铺满可用宽度，宽度由页面自己用 max-w-5xl 收窄
   // （读长文 / 看表格都需要比 7xl 更短的测量宽度）。
   const isDisclosure = pagePath === '/disclosure';
+  const isAdminPage = pagePath === '/admin';
   const folderId = Number(pagePath.match(/^\/folder\/(\d+)/)?.[1]) || 0;
 
   // 绑定第三方登录回调跳回首页时弹出提示并清理 URL 参数。
@@ -161,14 +171,22 @@ export default function App() {
       user
         ? {
             name: user.display_name || user.username || t('app.account.defaultName'),
-            subtitle: user.role === 'admin' ? t('app.account.admin') : t('app.account.normalUser'),
+            subtitle: accountSubtitle(user, t),
             avatarText: (user.display_name || user.username || t('app.account.guestName')).slice(0, 1).toUpperCase(),
             avatarUrl: user.avatar_url || null,
-            onManage: () => setAccountOpen(true),
+            onManage: () => openSettings('profile'),
+            onSettings: () => openSettings('profile'),
             onLogout: logout,
           }
-        : { name: t('app.account.guestName'), subtitle: t('app.account.guestSub'), guest: true, avatarText: '', onLogin: () => navigate('/login') },
-    [user, logout, navigate, t]
+        : {
+            name: t('app.account.guestName'),
+            subtitle: t('app.account.guestSub'),
+            guest: true,
+            avatarText: '',
+            onSettings: () => openSettings('appearance'),
+            onLogin: () => navigate('/login'),
+          },
+    [user, logout, navigate, openSettings, t]
   );
 
   const brand = useMemo(
@@ -211,7 +229,7 @@ export default function App() {
     mainLayout = `w-full ${
       sidebarOpen ? 'lg:pl-[266px]' : 'lg:pl-0'
     } ${layoutAnimating ? 'lg:transition-[padding]' : ''}`;
-  } else if (isDashboard || isAbout || isDisclosure) {
+  } else if (isDashboard || isAbout || isDisclosure || isAdminPage) {
     mainLayout = 'mx-auto w-full';
   } else {
     mainLayout = 'mx-auto w-full max-w-7xl';
@@ -321,7 +339,7 @@ export default function App() {
           // 统计面板 / 公示栏 / 关于我们都用同一个「logo + 页面名」页头
           // （components/PageTitle），统一用固定的 pt-[11px] 把它按到与资料库左栏
           // 品牌行同一水平线；登录注册页走自己的版式，用下面那档内边距。
-          isDashboard || isDisclosure || isAbout
+          isDashboard || isDisclosure || isAbout || isAdminPage
             ? 'px-4 pt-[11px] pb-6'
             : 'px-3 pt-4 pb-2 sm:px-4 sm:pt-[10.5px] sm:pb-2'
         } ${mainLayout}`}
@@ -341,6 +359,7 @@ export default function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/disclosure" element={<DisclosurePage />} />
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/admin" element={<AdminPage />} />
               <Route path="/login" element={<AuthPage />} />
               <Route path="/auth/callback" element={<OAuthCallbackPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -367,12 +386,13 @@ export default function App() {
       <NoticeModal />
       {/* 全局右下角轻提示栈（任意模块可直接调用 toast.success / error / info / warning）。 */}
       <Toaster position="bottom-end" />
-      {accountOpen && user && (
+      {settingsOpen && (
         <Suspense fallback={null}>
-          <AccountModal
-            open={accountOpen}
+          <SettingsModal
+            open={settingsOpen}
             user={user}
-            onClose={() => setAccountOpen(false)}
+            defaultTab={settingsTab}
+            onClose={() => setSettingsOpen(false)}
             onUserChange={setUser}
           />
         </Suspense>

@@ -2,6 +2,7 @@ import { dbAll, dbGet, dbRun } from '../db.js';
 import { randomBase64Url, sha256Hex } from './crypto.js';
 import { generateUserId } from './id.js';
 import { OAUTH_EXCHANGE_CODE_TTL_MS } from '../constants.js';
+import { listUserOrgRoles } from '../org.js';
 
 function formatIdentityRow(row) {
   return {
@@ -55,6 +56,7 @@ export async function getUserPublicProfile(db, userId) {
   if (!user) return null;
 
   const identities = await listUserIdentities(db, userId);
+  const orgRoles = await listUserOrgRoles(db, userId);
   const primary = identities[0] || null;
 
   return {
@@ -67,6 +69,7 @@ export async function getUserPublicProfile(db, userId) {
     created_at: user.created_at ?? null,
     updated_at: user.updated_at ?? null,
     identities,
+    org_roles: orgRoles,
   };
 }
 
@@ -119,20 +122,22 @@ export async function upsertOAuthUser(db, identity) {
     );
 
     if (user) {
-      // 仅当 provider 显式参与角色裁决（如 GitHub team 检查）时才同步 role；
-      // QQ 等普通登录传 isTeamAdmin: null，绝不能把已有 admin 降级为 user。
-      if (identity.isTeamAdmin !== null) {
-        const targetRole = identity.isTeamAdmin ? 'admin' : 'user';
-        if (user.role !== targetRole) {
-          await dbRun(
-            db,
-            'UPDATE users SET role = ?, token_epoch = ?, updated_at = ? WHERE id = ?',
-            targetRole,
-            (user.token_epoch || 0) + 1,
-            now,
-            user.id
-          );
-        }
+      // GitHub super_admin 自动提权；已有 super_admin 绝不被常规团队校验降级。
+      let targetRole = user.role;
+      if (identity.isSuperAdmin === true) {
+        targetRole = 'super_admin';
+      } else if (user.role !== 'super_admin' && identity.isTeamAdmin !== null) {
+        targetRole = identity.isTeamAdmin ? 'doc_admin' : 'user';
+      }
+      if (user.role !== targetRole) {
+        await dbRun(
+          db,
+          'UPDATE users SET role = ?, token_epoch = ?, updated_at = ? WHERE id = ?',
+          targetRole,
+          (user.token_epoch || 0) + 1,
+          now,
+          user.id
+        );
       }
       await backfillUserProfile(db, user, identity, now);
       return await getUserPublicProfile(db, user.id);
@@ -140,7 +145,8 @@ export async function upsertOAuthUser(db, identity) {
   }
 
   const userId = generateUserId(now);
-  const initialRole = identity.isTeamAdmin === true ? 'admin' : 'user';
+  const initialRole =
+    identity.isSuperAdmin === true ? 'super_admin' : identity.isTeamAdmin === true ? 'doc_admin' : 'user';
   await dbRun(
     db,
     `INSERT INTO users (id, role, display_name, avatar_url, email, token_epoch, created_at, updated_at)
@@ -239,12 +245,18 @@ export async function bindIdentityToUser(db, userId, identity) {
     );
   }
 
-  // 绑定 GitHub 时若该账号在 web-admin 团队内且当前仍是普通用户，同步提权；不因未入团而误降级。
-  if (identity.isTeamAdmin === true && user.role !== 'admin') {
+  // 绑定 GitHub 时按最高匹配权限提权，绝不把 super_admin 降级为 doc_admin。
+  let nextBindRole = user.role;
+  if (identity.isSuperAdmin === true) {
+    nextBindRole = 'super_admin';
+  } else if (identity.isTeamAdmin === true && user.role === 'user') {
+    nextBindRole = 'doc_admin';
+  }
+  if (nextBindRole !== user.role) {
     await dbRun(
       db,
       'UPDATE users SET role = ?, token_epoch = ?, updated_at = ? WHERE id = ?',
-      'admin',
+      nextBindRole,
       (user.token_epoch || 0) + 1,
       now,
       userId
