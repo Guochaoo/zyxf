@@ -27,7 +27,13 @@ export default function AccountBar({ account, avatarFailed, setAvatarFailed, onA
           </span>
         </button>
       ) : (
-        <>
+        <button
+          type="button"
+          className="sm-account-go"
+          aria-label={t('account.manageAria')}
+          title={t('account.manageAria')}
+          onClick={() => onAction(account.onManage)}
+        >
           <span className="sm-account-avatar" aria-hidden="true">
             {account.avatarUrl && !avatarFailed ? (
               <img
@@ -47,7 +53,7 @@ export default function AccountBar({ account, avatarFailed, setAvatarFailed, onA
               <span className="sm-account-sub">{account.subtitle}</span>
             )}
           </span>
-        </>
+        </button>
       )}
       <span className="sm-account-actions">
         <button

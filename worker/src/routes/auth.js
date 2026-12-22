@@ -1,19 +1,19 @@
 import { Hono } from 'hono';
-import { dbGet } from '../db.js';
-import { signToken, comparePassword } from '../auth.js';
+import { signToken } from '../auth.js';
 import {
-  buildGithubAuthorizeUrl,
+  bindIdentityToUser,
   clearOAuthStateCookie,
   consumeExchangeCode,
   createExchangeCode,
   createOAuthStateCookie,
-  fetchGithubIdentity,
   generatePkcePair,
   getEnabledProviders,
   getOAuthPublicOrigin,
+  getProvider,
   getUserPublicProfile,
-  isGithubOAuthEnabled,
-  upsertGithubUser,
+  listUserIdentities,
+  unbindIdentity,
+  upsertOAuthUser,
   verifyOAuthStateCookie,
 } from '../oauth.js';
 
@@ -25,126 +25,134 @@ function redirectWithCookie(location, setCookie, status = 302) {
   return new Response(null, { status, headers });
 }
 
-app.post('/login', async (c) => {
-  const body = await c.req.json().catch(() => ({}));
-  const { username, password } = body || {};
-  const nil = (v) => v === undefined || v === null || v === '';
-
-  if (nil(username) || nil(password)) {
-    return c.json({ error: '用户名和密码不能为空' }, 400);
-  }
-  if (typeof username !== 'string' || typeof password !== 'string') {
-    return c.json({ error: '用户名和密码格式不正确' }, 400);
-  }
-
-  const identifier = username.trim();
-  if (!identifier || !password) {
-    return c.json({ error: '用户名和密码不能为空' }, 400);
-  }
-
-  // 允许通过用户名或邮箱登录（兼容存量已注册账号）
-  const user = await dbGet(
-    c.env.DB,
-    'SELECT id, username, password_hash, role, token_epoch, email FROM users WHERE username = ? OR email = ?',
-    identifier,
-    identifier.toLowerCase()
-  );
-
-  if (!user || !(await comparePassword(password, user.password_hash))) {
-    return c.json({ error: '用户名或密码错误' }, 401);
-  }
-
-  const token = await signToken(
-    {
-      id: user.id,
-      username: user.username,
-      role: user.role,
-      token_epoch: user.token_epoch || 0,
-    },
-    c.env.JWT_SECRET,
-    c.env.JWT_EXPIRES_IN || '7d'
-  );
-
-  return c.json({
-    token,
-    user: {
-      id: user.id,
-      username: user.username,
-      role: user.role,
-      email: user.email,
-    },
-  });
-});
+function stripEpoch(profile) {
+  const { token_epoch: _epoch, ...publicUser } = profile;
+  return publicUser;
+}
 
 app.get('/providers', (c) => {
   return c.json({ providers: getEnabledProviders(c.env) });
 });
 
-app.get('/oauth/github/start', async (c) => {
-  if (!isGithubOAuthEnabled(c.env)) {
-    return c.json({ error: 'GitHub 登录未配置' }, 503);
+app.get('/oauth/:provider/start', async (c) => {
+  const provider = getProvider(c.req.param('provider'));
+  if (!provider) {
+    return c.json({ error: '不支持的登录方式' }, 404);
+  }
+  if (!provider.isEnabled(c.env)) {
+    return c.json({ error: '当前未启用该登录方式' }, 503);
   }
 
   const origin = getOAuthPublicOrigin(c.env, c.req.url);
   const isSecure = origin.startsWith('https://');
-  const redirectUri = `${origin}/api/auth/oauth/github/callback`;
-  const { verifier, challenge } = await generatePkcePair();
+  const redirectUri = `${origin}/api/auth/oauth/${provider.id}/callback`;
+  const pkce = provider.usesPkce ? await generatePkcePair() : null;
   const { state, setCookie } = await createOAuthStateCookie({
     secret: c.env.JWT_SECRET,
-    provider: 'github',
-    verifier,
+    provider: provider.id,
+    verifier: pkce?.verifier || null,
+    intent: 'login',
     isSecure,
   });
 
-  const authorizeUrl = buildGithubAuthorizeUrl({
+  const authorizeUrl = provider.buildAuthorizeUrl({
     env: c.env,
     redirectUri,
     state,
-    codeChallenge: challenge,
+    codeChallenge: pkce?.challenge,
   });
   return redirectWithCookie(authorizeUrl, setCookie, 302);
 });
 
-app.get('/oauth/github/callback', async (c) => {
+// 绑定必须走 POST + Authorization Bearer：浏览器 GET 跳转不会携带 JWT 请求头。
+app.post('/oauth/:provider/bind-start', async (c) => {
+  const user = c.get('user');
+  if (!user) {
+    return c.json({ error: 'unauthenticated' }, 401);
+  }
+
+  const provider = getProvider(c.req.param('provider'));
+  if (!provider) {
+    return c.json({ error: '不支持的登录方式' }, 404);
+  }
+  if (!provider.isEnabled(c.env)) {
+    return c.json({ error: '当前未启用该登录方式' }, 503);
+  }
+
+  const origin = getOAuthPublicOrigin(c.env, c.req.url);
+  const isSecure = origin.startsWith('https://');
+  const redirectUri = `${origin}/api/auth/oauth/${provider.id}/callback`;
+  const pkce = provider.usesPkce ? await generatePkcePair() : null;
+  const { state, setCookie } = await createOAuthStateCookie({
+    secret: c.env.JWT_SECRET,
+    provider: provider.id,
+    verifier: pkce?.verifier || null,
+    intent: 'bind',
+    bindUserId: user.id,
+    isSecure,
+  });
+
+  const authorizeUrl = provider.buildAuthorizeUrl({
+    env: c.env,
+    redirectUri,
+    state,
+    codeChallenge: pkce?.challenge,
+  });
+  c.header('Set-Cookie', setCookie);
+  return c.json({ authorizeUrl });
+});
+
+app.get('/oauth/:provider/callback', async (c) => {
+  const providerId = String(c.req.param('provider') || '').toLowerCase();
+  const provider = getProvider(providerId);
   const origin = getOAuthPublicOrigin(c.env, c.req.url);
   const isSecure = origin.startsWith('https://');
   const clearCookie = clearOAuthStateCookie(isSecure);
-  const failRedirect = (reason) =>
-    redirectWithCookie(`${origin}/login?oauth_error=${encodeURIComponent(reason)}`, clearCookie, 302);
+  const failRedirect = (reason, targetPath = '/login') =>
+    redirectWithCookie(`${origin}${targetPath}?oauth_error=${encodeURIComponent(reason)}`, clearCookie, 302);
 
-  if (!isGithubOAuthEnabled(c.env)) {
+  if (!provider || !provider.isEnabled(c.env)) {
     return failRedirect('oauth_provider_unavailable');
-  }
-
-  if (c.req.query('error')) {
-    return failRedirect('oauth_denied');
-  }
-
-  const code = c.req.query('code') || '';
-  const returnedState = c.req.query('state') || '';
-  if (!code || !returnedState) {
-    return failRedirect('oauth_state_invalid');
   }
 
   const statePayload = await verifyOAuthStateCookie({
     cookieHeader: c.req.header('cookie') || '',
     secret: c.env.JWT_SECRET,
-    provider: 'github',
-    returnedState,
+    provider: provider.id,
+    returnedState: c.req.query('state') || '',
   });
-  if (!statePayload?.verifier) {
-    return failRedirect('oauth_state_invalid');
+  const failTarget = statePayload?.intent === 'bind' ? '/' : '/login';
+
+  if (c.req.query('error')) {
+    return failRedirect('oauth_denied', failTarget);
+  }
+
+  const code = c.req.query('code') || '';
+  if (!code || !statePayload || (provider.usesPkce && !statePayload.verifier)) {
+    return failRedirect('oauth_state_invalid', failTarget);
   }
 
   try {
-    const redirectUri = `${origin}/api/auth/oauth/github/callback`;
-    const identity = await fetchGithubIdentity({
+    const redirectUri = `${origin}/api/auth/oauth/${provider.id}/callback`;
+    const identity = await provider.fetchIdentity({
       env: c.env,
       code,
       codeVerifier: statePayload.verifier,
       redirectUri,
     });
-    const user = await upsertGithubUser(c.env.DB, identity);
+
+    if (statePayload.intent === 'bind') {
+      const bound = await bindIdentityToUser(c.env.DB, statePayload.bindUserId, identity);
+      // 绑定完成后同步签发一次性 auth_code（若绑定触发了 GitHub 管理员提权，可无感刷新 JWT）。
+      const authCode = await createExchangeCode(c.env.DB, bound.user.id);
+      const url = new URL(`${origin}/auth/callback`);
+      url.searchParams.set('auth_code', authCode);
+      url.searchParams.set('bind_provider', provider.id);
+      url.searchParams.set('bind_status', bound.status);
+      return redirectWithCookie(url.toString(), clearCookie, 302);
+    }
+
+    const user = await upsertOAuthUser(c.env.DB, identity);
     const authCode = await createExchangeCode(c.env.DB, user.id);
     return redirectWithCookie(
       `${origin}/auth/callback?auth_code=${encodeURIComponent(authCode)}`,
@@ -152,8 +160,8 @@ app.get('/oauth/github/callback', async (c) => {
       302
     );
   } catch (err) {
-    console.error('GitHub OAuth callback error:', err?.message || err);
-    return failRedirect(err?.code || 'oauth_exchange_failed');
+    console.error(`${provider.id} OAuth callback error:`, err?.message || err);
+    return failRedirect(err?.code || 'oauth_exchange_failed', failTarget);
   }
 });
 
@@ -176,8 +184,8 @@ app.post('/oauth/exchange', async (c) => {
 
   const token = await signToken(
     {
+      sub: profile.id,
       id: profile.id,
-      username: profile.username,
       role: profile.role,
       token_epoch: profile.token_epoch || 0,
     },
@@ -185,8 +193,7 @@ app.post('/oauth/exchange', async (c) => {
     c.env.JWT_EXPIRES_IN || '7d'
   );
 
-  const { token_epoch: _epoch, ...publicUser } = profile;
-  return c.json({ token, user: publicUser });
+  return c.json({ token, user: stripEpoch(profile) });
 });
 
 app.get('/me', async (c) => {
@@ -195,8 +202,25 @@ app.get('/me', async (c) => {
 
   const profile = await getUserPublicProfile(c.env.DB, user.id).catch(() => null);
   if (!profile) return c.json({ user });
-  const { token_epoch: _epoch, ...publicUser } = profile;
-  return c.json({ user: publicUser });
+  return c.json({ user: stripEpoch(profile) });
+});
+
+app.get('/identities', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'unauthenticated' }, 401);
+  const identities = await listUserIdentities(c.env.DB, user.id);
+  return c.json({ identities });
+});
+
+app.delete('/identities/:provider', async (c) => {
+  const user = c.get('user');
+  if (!user) return c.json({ error: 'unauthenticated' }, 401);
+  const providerId = String(c.req.param('provider') || '').toLowerCase();
+  const res = await unbindIdentity(c.env.DB, user.id, providerId);
+  if (!res.ok) {
+    return c.json({ error: res.error }, res.status);
+  }
+  return c.json({ user: stripEpoch(res.user) });
 });
 
 export default app;

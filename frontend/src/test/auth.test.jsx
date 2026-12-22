@@ -6,12 +6,12 @@ vi.mock('../api.js', () => {
   return {
     default: api,
     TOKEN_KEY: 'zyxf_token',
-    login: vi.fn(),
+    exchangeOAuthCode: vi.fn(),
   };
 });
 
 const api = (await import('../api.js')).default;
-const { TOKEN_KEY, login: loginApi } = await import('../api.js');
+const { TOKEN_KEY, exchangeOAuthCode } = await import('../api.js');
 
 const { AuthProvider, useAuth } = await import('../auth.jsx');
 
@@ -27,7 +27,6 @@ beforeEach(() => {
 describe('AuthProvider', () => {
   test('starts ready with no user when there is no token', () => {
     const { result } = renderAuth();
-    // 必须同步就绪：首帧就进 App，不再先画一帧骨架再二次 commit。
     expect(result.current.ready).toBe(true);
     expect(result.current.user).toBeNull();
     expect(result.current.isAdmin).toBe(false);
@@ -35,12 +34,14 @@ describe('AuthProvider', () => {
 
   test('fetches the profile when a token exists', async () => {
     localStorage.setItem(TOKEN_KEY, 't');
-    api.get.mockResolvedValue({ data: { user: { id: 1, username: 'admin', role: 'admin' } } });
+    api.get.mockResolvedValue({
+      data: { user: { id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', display_name: 'Admin', role: 'admin' } },
+    });
 
     const { result } = renderAuth();
     await waitFor(() => expect(result.current.ready).toBe(true));
     expect(api.get).toHaveBeenCalledWith('/auth/me');
-    expect(result.current.user.username).toBe('admin');
+    expect(result.current.user.id).toBe('usr_01JHR4V9X8M2N7P3Q5R6S8T9VW');
     expect(result.current.isAdmin).toBe(true);
   });
 
@@ -53,21 +54,22 @@ describe('AuthProvider', () => {
     expect(result.current.user).toBeNull();
   });
 
-  test('login stores the token and sets the user', async () => {
-    loginApi.mockResolvedValue({ token: 'new-token', user: { id: 2, username: 'u', role: 'admin' } });
+  test('completeOAuthLogin stores the token and sets the user', async () => {
+    exchangeOAuthCode.mockResolvedValue({
+      token: 'new-token',
+      user: { id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', display_name: 'Alice', role: 'admin' },
+    });
     const { result } = renderAuth();
-    await waitFor(() => expect(result.current.ready).toBe(true));
-
     await act(async () => {
-      await result.current.login('u', 'pw');
+      await result.current.completeOAuthLogin('code_123');
     });
     expect(localStorage.getItem(TOKEN_KEY)).toBe('new-token');
-    expect(result.current.user.username).toBe('u');
+    expect(result.current.user.display_name).toBe('Alice');
   });
 
   test('logout clears token and user', async () => {
     localStorage.setItem(TOKEN_KEY, 't');
-    api.get.mockResolvedValue({ data: { user: { id: 1, role: 'admin' } } });
+    api.get.mockResolvedValue({ data: { user: { id: 'usr_01', role: 'admin' } } });
     const { result } = renderAuth();
     await waitFor(() => expect(result.current.ready).toBe(true));
 
@@ -77,10 +79,8 @@ describe('AuthProvider', () => {
     expect(result.current.isAdmin).toBe(false);
   });
 
-  test('reacts to the auth:expired event (401 anywhere)', async () => {
+  test('reacts to the auth:expired event (401 anywhere)', () => {
     const { result } = renderAuth();
-    await waitFor(() => expect(result.current.ready).toBe(true));
-
     act(() => {
       window.dispatchEvent(new CustomEvent('auth:expired'));
     });

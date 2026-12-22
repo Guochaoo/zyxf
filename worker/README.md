@@ -8,7 +8,7 @@
 - **后端 API**：基于轻量极速的 **Hono** 框架，拦截 `/api/*` 路径。
 - **关系数据库**：**Cloudflare D1** (`zyxf-db`)，部署在香港/亚太（APAC/HKG）低延迟区域，100% 兼容 SQLite。
 - **对象存储**：**Cloudflare R2** (`zyxf` 存储桶)，全部通过 Worker 原生 `env.BUCKET` 绑定读写（流式上传上限 100 MB，零 S3 API 密钥），下载支持自定义域 `dl.zyxf.top` 边缘直出。
-- **安全与认证**：使用原生 WebCrypto 实现 HMAC-SHA256 JWT 签发与核验；密码采用 `scrypt`（兼容历史 bcrypt）存储。
+- **安全与认证**：纯 OAuth 登录（GitHub + QQ，已移除邮箱密码登录与 `bcryptjs`）；统一用户主键为不可枚举的 `usr_<ULID>`，支持同一账号显式绑定/解绑多个第三方登录方式。使用原生 WebCrypto 实现 HMAC-SHA256 JWT 签发与核验。
 
 ## 2. 线上绑定的 Cloudflare 资源
 
@@ -42,14 +42,18 @@ cd ../worker && npm run deploy
 
 非敏感变量集中在 `wrangler.toml` `[vars]`（`R2_PUBLIC_BASE`、`R2_KEY_PREFIX`、`WORKERS_AI_MODEL`、`DOWNLOAD_LOG_RETENTION_DAYS`、`CORS_ORIGIN`、`JWT_EXPIRES_IN`、`GITHUB_ORG`、`GITHUB_ADMIN_TEAM`、`OAUTH_PUBLIC_ORIGIN`）。
 
-敏感密钥只需 **3 项**（R2 通过 Worker 原生 `env.BUCKET` 绑定访问，无需 S3 密钥；本地开发写入 `worker/.dev.vars`）：
+敏感密钥（R2 通过 Worker 原生 `env.BUCKET` 绑定访问，无需 S3 密钥；本地开发写入 `worker/.dev.vars`）：
 ```bash
 JWT_SECRET
 GITHUB_CLIENT_ID
 GITHUB_CLIENT_SECRET
+# 启用 QQ 登录时额外配置（回调 URL：https://zyxf.top/api/auth/oauth/qq/callback）：
+QQ_APP_ID
+QQ_APP_KEY
 ```
 
-### GitHub OAuth 授权与团队权限说明
-- 仅申请只读 Scope：`read:user user:email read:org`（不含任何仓库写权限）。
-- 登录回调校验 `GET /orgs/{GITHUB_ORG}/teams/{GITHUB_ADMIN_TEAM}/memberships/{username}`（默认 `xjtu-zyxf` / `web-admin`）：仅当 `state === "active"` 时授予网站 `admin` 权限，否则降级为 `user` 并递增 `token_epoch` 失效旧令牌。
-- 建议直接在 **`xjtu-zyxf` 组织** 下创建 OAuth App，回调 URL 填 `https://zyxf.top/api/auth/oauth/github/callback`。
+### OAuth 授权、统一账号与团队权限说明
+- **统一账号模型**：`users.id` 为 `usr_<ULID>`（不暴露自增数字、不存密码、不存 OAuth `access_token`）；`user_identities` 保存 `1:N` 绑定关系，严禁按邮箱自动合并，仅允许已登录后通过 `POST /api/auth/oauth/:provider/bind-start` 显式绑定。
+- **GitHub OAuth**：仅申请只读 Scope `read:user user:email read:org`；校验 `GET /orgs/{GITHUB_ORG}/teams/{GITHUB_ADMIN_TEAM}/memberships/{username}`（默认 `xjtu-zyxf` / `web-admin`），仅 `state === "active"` 时赋予 `admin`。
+- **QQ OAuth**：3 步换取 `access_token` → `openid`（含可选 `unionid`）→ `get_user_info`；头像强转 `https://` 后过白名单校验；**QQ 登录传 `isTeamAdmin: null`，绝不覆盖已有管理员角色**。
+- **存量数据库迁移**：见 `migrations/001_oauth_unified_ids.sql`（执行前务必备份 D1 并确认所有管理员 GitHub 已在 `web-admin` 团队内）。

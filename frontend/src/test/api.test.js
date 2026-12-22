@@ -1,5 +1,5 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
-import api, { chatStream, login, uploadFile } from '../api.js';
+import api, { chatStream, exchangeOAuthCode, startOAuthBind, unbindAuthIdentity, uploadFile } from '../api.js';
 import { TOKEN_KEY, getToken, setToken } from '../ui.js';
 
 const origFetch = global.fetch;
@@ -87,17 +87,31 @@ describe('api fetch wrapper', () => {
   });
 });
 
-describe('login', () => {
-  test('posts JSON credentials to /auth/login', async () => {
-    const fetchMock = mockFetchJson({ data: { token: 't', user: { id: 1 } } });
-    const data = await login('admin', 'pw');
+describe('oauth helpers', () => {
+  test('exchangeOAuthCode posts auth_code to /auth/oauth/exchange', async () => {
+    const fetchMock = mockFetchJson({
+      data: { token: 't', user: { id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW' } },
+    });
+    const data = await exchangeOAuthCode('code_abc');
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/auth/login');
+    expect(url).toBe('/api/auth/oauth/exchange');
     expect(init.method).toBe('POST');
-    expect(init.headers['Content-Type']).toBe('application/json');
-    expect(JSON.parse(init.body)).toEqual({ username: 'admin', password: 'pw' });
-    expect(data.user.id).toBe(1);
+    expect(JSON.parse(init.body)).toEqual({ auth_code: 'code_abc' });
+    expect(data.user.id).toBe('usr_01JHR4V9X8M2N7P3Q5R6S8T9VW');
+  });
+
+  test('startOAuthBind and unbindAuthIdentity hit the expected endpoints', async () => {
+    setToken('tok');
+    const fetchMock = mockFetchJson({ data: { authorizeUrl: 'https://graph.qq.com/oauth2.0/authorize' } });
+    const started = await startOAuthBind('qq');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/oauth/qq/bind-start');
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+    expect(started.authorizeUrl).toContain('graph.qq.com');
+
+    mockFetchJson({ data: { user: { id: 'usr_01', identities: [{ provider: 'github' }] } } });
+    const unbound = await unbindAuthIdentity('qq');
+    expect(unbound.user.identities[0].provider).toBe('github');
   });
 });
 

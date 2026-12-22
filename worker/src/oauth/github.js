@@ -1,11 +1,9 @@
+import { getOAuthPublicOrigin, sanitizeAvatarUrl } from './shared.js';
+
+export { getOAuthPublicOrigin, sanitizeAvatarUrl };
+
 const GITHUB_API_BASE = 'https://api.github.com';
 const GITHUB_SCOPE = 'read:user user:email read:org';
-const ALLOWED_AVATAR_HOSTS = new Set([
-  'avatars.githubusercontent.com',
-  'thirdwx.qlogo.cn',
-  'q.qlogo.cn',
-  'thirdqq.qlogo.cn',
-]);
 
 export function getGithubConfig(env) {
   return {
@@ -19,30 +17,6 @@ export function getGithubConfig(env) {
 export function isGithubOAuthEnabled(env) {
   const { clientId, clientSecret } = getGithubConfig(env);
   return Boolean(clientId && clientSecret && env?.JWT_SECRET);
-}
-
-export function getEnabledProviders(env) {
-  const list = [];
-  if (isGithubOAuthEnabled(env)) list.push('github');
-  return list;
-}
-
-export function getOAuthPublicOrigin(env, reqUrl) {
-  const configured = (env?.OAUTH_PUBLIC_ORIGIN || '').trim().replace(/\/+$/, '');
-  if (configured) return configured;
-  return new URL(reqUrl).origin;
-}
-
-export function sanitizeAvatarUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== 'string') return null;
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:') return null;
-    if (!ALLOWED_AVATAR_HOSTS.has(parsed.hostname.toLowerCase())) return null;
-    return parsed.toString();
-  } catch {
-    return null;
-  }
 }
 
 export function buildGithubAuthorizeUrl({ env, redirectUri, state, codeChallenge }) {
@@ -136,7 +110,7 @@ export async function fetchGithubIdentity({ env, code, codeVerifier, redirectUri
     throw err;
   }
 
-  // 邮箱仅作展示信息（保存在 user_identities.email），绝不用于自动合并本地账号或提权。
+  // 邮箱仅作展示信息，绝不用于自动合并账号或提权。
   let email = typeof profile.email === 'string' && profile.email ? profile.email.toLowerCase() : null;
   if (!email) {
     try {
@@ -163,6 +137,7 @@ export async function fetchGithubIdentity({ env, code, codeVerifier, redirectUri
   return {
     provider: 'github',
     providerUid: String(profile.id),
+    unionId: null,
     login: String(profile.login),
     displayName: (typeof profile.name === 'string' && profile.name.trim()) || String(profile.login),
     avatarUrl: sanitizeAvatarUrl(profile.avatar_url),
@@ -170,3 +145,11 @@ export async function fetchGithubIdentity({ env, code, codeVerifier, redirectUri
     isTeamAdmin,
   };
 }
+
+export const githubProvider = {
+  id: 'github',
+  usesPkce: true,
+  isEnabled: isGithubOAuthEnabled,
+  buildAuthorizeUrl: buildGithubAuthorizeUrl,
+  fetchIdentity: fetchGithubIdentity,
+};

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import api, { exchangeOAuthCode, login as loginApi } from './api.js';
+import api, { exchangeOAuthCode } from './api.js';
 import { getToken, setToken, clearToken } from './ui.js';
 import { EVENTS } from './constants/events.js';
 
@@ -9,6 +9,18 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   // 无 token 时首帧即可就绪，避免访客先渲染骨架再二次 commit 整棵 App。
   const [ready, setReady] = useState(() => !getToken());
+
+  const refreshUser = useCallback(async () => {
+    const token = getToken();
+    if (!token) {
+      setUser(null);
+      return null;
+    }
+    const r = await api.get('/auth/me');
+    const nextUser = r.data?.user || null;
+    setUser(nextUser);
+    return nextUser;
+  }, []);
 
   useEffect(() => {
     const token = getToken();
@@ -27,13 +39,6 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener(EVENTS.AUTH_EXPIRED, onExpired);
   }, []);
 
-  const login = useCallback(async (username, password) => {
-    const { token, user } = await loginApi(username, password);
-    setToken(token);
-    setUser(user);
-    return user;
-  }, []);
-
   const completeOAuthLogin = useCallback(async (authCode) => {
     const { token, user: nextUser } = await exchangeOAuthCode(authCode);
     setToken(token);
@@ -47,7 +52,17 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, completeOAuthLogin, logout, isAdmin: user?.role === 'admin' }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        setUser,
+        ready,
+        completeOAuthLogin,
+        refreshUser,
+        logout,
+        isAdmin: user?.role === 'admin',
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

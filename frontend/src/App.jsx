@@ -22,8 +22,10 @@ import useLocale from './hooks/useLocale.js';
 import useMediaQuery from './hooks/useMediaQuery.js';
 import { MEDIA_QUERIES } from './constants/layout.js';
 import NoticeModal from './components/NoticeModal.jsx';
-import { Toaster } from './components/Toast.jsx';
+import { Toaster, toast } from './components/Toast.jsx';
 import { RouteSkeleton } from './components/Skeleton.jsx';
+
+const AccountModal = lazy(() => import('./components/AccountModal.jsx'));
 
 // Social links shown in the menu footer, static (brand names are not translated).
 const socialItems = [
@@ -57,9 +59,10 @@ export default function App() {
   const { t } = useTranslation();
   // 主题与语言按钮住在 StaggeredMenu 里；App 挂载时同步 <html lang>/<html data-theme> 与标题。
   useLocale();
-  const { user, logout, ready } = useAuth();
+  const { user, setUser, logout, ready } = useAuth();
   const navigate = useNavigate();
-  const { pathname: pagePath } = useLocation();
+  const { pathname: pagePath, search: pageSearch } = useLocation();
+  const [accountOpen, setAccountOpen] = useState(false);
   useTheme();
   // Menus are language-reactive (labels come from the dictionary).
   const menuItems = useMemo(
@@ -124,9 +127,35 @@ export default function App() {
   const isDisclosure = pagePath === '/disclosure';
   const folderId = Number(pagePath.match(/^\/folder\/(\d+)/)?.[1]) || 0;
 
-  // Bottom account card on the menu panel. Logged-in shows username + role;
-  // guests show a neutral "未登录" state. Login/logout actions live in the
-  // card's ChevronsUpDown popup menu, not on the card itself.
+  // 绑定第三方登录回调跳回首页时弹出提示并清理 URL 参数。
+  useEffect(() => {
+    if (!pageSearch) return;
+    const params = new URLSearchParams(pageSearch);
+    const bindProvider = params.get('bind_provider');
+    const bindStatus = params.get('bind_status');
+    const oauthError = params.get('oauth_error');
+    if (!bindProvider && !oauthError) return;
+
+    if (bindProvider) {
+      const label = bindProvider.toUpperCase();
+      toast.success(
+        bindStatus === 'already_bound'
+          ? t('account.alreadyBound', { provider: label })
+          : t('account.bindSuccess', { provider: label })
+      );
+      params.delete('bind_provider');
+      params.delete('bind_status');
+    }
+    if (oauthError) {
+      toast.error(t(`auth.oauthErrors.${oauthError}`, { defaultValue: t('auth.oauthErrors.oauth_exchange_failed') }));
+      params.delete('oauth_error');
+    }
+    const qs = params.toString();
+    navigate(`${pagePath}${qs ? `?${qs}` : ''}`, { replace: true });
+  }, [navigate, pagePath, pageSearch, t]);
+
+  // Bottom account card on the menu panel. Logged-in shows display name + role
+  // and opens AccountModal when clicked; guests show a neutral "未登录" state.
   const account = useMemo(
     () =>
       user
@@ -135,6 +164,7 @@ export default function App() {
             subtitle: user.role === 'admin' ? t('app.account.admin') : t('app.account.normalUser'),
             avatarText: (user.display_name || user.username || t('app.account.guestName')).slice(0, 1).toUpperCase(),
             avatarUrl: user.avatar_url || null,
+            onManage: () => setAccountOpen(true),
             onLogout: logout,
           }
         : { name: t('app.account.guestName'), subtitle: t('app.account.guestSub'), guest: true, avatarText: '', onLogin: () => navigate('/login') },
@@ -337,6 +367,16 @@ export default function App() {
       <NoticeModal />
       {/* 全局右下角轻提示栈（任意模块可直接调用 toast.success / error / info / warning）。 */}
       <Toaster position="bottom-end" />
+      {accountOpen && user && (
+        <Suspense fallback={null}>
+          <AccountModal
+            open={accountOpen}
+            user={user}
+            onClose={() => setAccountOpen(false)}
+            onUserChange={setUser}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

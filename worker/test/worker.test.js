@@ -34,7 +34,7 @@ describe('Cloudflare Worker API Integration Tests', () => {
           },
           async first() {
             if (sql.includes('FROM users')) {
-              return { id: 1, username: 'admin', role: 'admin', token_epoch: 0, password_hash: '$2a$10$abcdef' };
+              return { id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', role: 'admin', display_name: 'Admin', avatar_url: null, email: null, token_epoch: 0 };
             }
             if (sql.includes('FROM folders')) {
               return { id: 1, name: '高数', parent_id: null, sort_order: 1 };
@@ -186,17 +186,17 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.ok(Array.isArray(body.type_breakdown));
   });
 
-  test('POST /api/auth/login rejects empty body', async () => {
+  test('POST /api/auth/login returns 404 after password login removal', async () => {
     const res = await app.request(
       '/api/auth/login',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ username: 'admin', password: 'pw' }),
       },
       mockEnv
     );
-    assert.equal(res.status, 400);
+    assert.equal(res.status, 404);
   });
 
   test('POST /api/auth/register returns 404 after registration removal', async () => {
@@ -244,9 +244,9 @@ describe('Cloudflare Worker API Integration Tests', () => {
     );
   });
 
-  test('authMiddleware accepts legacy epoch claim from Node JWT', async () => {
+  test('authMiddleware accepts sub/id usr_<ULID> JWT and legacy epoch claim', async () => {
     const token = await signToken(
-      { id: 1, username: 'admin', role: 'admin', epoch: 0 },
+      { sub: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', role: 'admin', epoch: 0 },
       mockEnv.JWT_SECRET
     );
     const res = await app.request(
@@ -256,7 +256,8 @@ describe('Cloudflare Worker API Integration Tests', () => {
     );
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.equal(body.user?.username, 'admin');
+    assert.equal(body.user?.id, 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW');
+    assert.equal(body.user?.role, 'admin');
   });
 
   test('AI chat status, Workers AI binding guard, and tool-calling files event', async () => {

@@ -1,59 +1,14 @@
-import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { dbGet } from './db.js';
 
-const SCRYPT_PARAMS = { N: 32768, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
-const KEY_LEN = 32;
-const SALT_LEN = 16;
-
-const scryptAsync = (password, salt, opts) =>
-  new Promise((resolve, reject) => {
-    crypto.scrypt(password, salt, KEY_LEN, opts, (err, key) => (err ? reject(err) : resolve(key)));
-  });
-
-export async function hashPassword(password) {
-  const salt = crypto.randomBytes(SALT_LEN);
-  const key = await scryptAsync(password, salt, SCRYPT_PARAMS);
-  const { N, r, p } = SCRYPT_PARAMS;
-  return `scrypt$${N}$${r}$${p}$${salt.toString('base64')}$${key.toString('base64')}`;
-}
-
-export function isLegacyHash(hash) {
-  return typeof hash === 'string' && /^\$2[aby]\$/.test(hash);
-}
-
-export async function comparePassword(password, stored) {
-  if (typeof stored !== 'string' || !stored) return false;
-
-  if (isLegacyHash(stored)) {
-    return await bcrypt.compare(password, stored);
-  }
-
-  const parts = stored.split('$');
-  if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
-  const [, n, r, p, saltB64, keyB64] = parts;
-  try {
-    const key = await scryptAsync(password, Buffer.from(saltB64, 'base64'), {
-      N: Number(n),
-      r: Number(r),
-      p: Number(p),
-      maxmem: SCRYPT_PARAMS.maxmem,
-    });
-    const expected = Buffer.from(keyB64, 'base64');
-    return key.length === expected.length && crypto.timingSafeEqual(key, expected);
-  } catch {
-    return false;
-  }
-}
-
 /**
- * JWT 实现：使用 WebCrypto 原生 HMAC-SHA256，无额外重量级依赖，与 Node 版 jsonwebtoken 兼容。
+ * JWT 实现：使用 WebCrypto 原生 HMAC-SHA256，无额外重量级依赖。
+ * 纯 OAuth 模式：已移除密码哈希（scrypt / bcrypt）与密码登录校验。
  */
 
 function base64UrlEncode(str) {
   const bytes = typeof str === 'string' ? new TextEncoder().encode(str) : new Uint8Array(str);
   let binary = '';
-  for (let i = 0; i < bytes.byteLength; i++) {
+  for (let i = 0; i < bytes.byteLength; i += 1) {
     binary += String.fromCharCode(bytes[i]);
   }
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -64,7 +19,7 @@ function base64UrlDecode(str) {
   while (str.length % 4) str += '=';
   const binary = atob(str);
   const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
+  for (let i = 0; i < binary.length; i += 1) {
     bytes[i] = binary.charCodeAt(i);
   }
   return bytes;
@@ -84,8 +39,7 @@ async function getHmacKey(secret) {
 export async function signToken(payload, secret, expiresIn = '7d') {
   const header = { alg: 'HS256', typ: 'JWT' };
   const now = Math.floor(Date.now() / 1000);
-  
-  // 简易解析过期时长：7d -> 7*86400, 24h -> 24*3600
+
   let ttlSec = 7 * 86400;
   if (typeof expiresIn === 'string') {
     if (expiresIn.endsWith('d')) ttlSec = parseInt(expiresIn, 10) * 86400;
@@ -95,8 +49,10 @@ export async function signToken(payload, secret, expiresIn = '7d') {
     ttlSec = expiresIn;
   }
 
+  const subject = payload.sub || payload.id || undefined;
   const claims = {
     ...payload,
+    ...(subject ? { sub: subject } : {}),
     iat: now,
     exp: now + ttlSec,
   };
@@ -137,10 +93,9 @@ export async function verifyToken(token, secret) {
   }
 }
 
-
 /**
  * 校验用户中间件：解析 Authorization: Bearer <token>
- * 回查 D1 数据库校验 token_epoch（支持密码重置后旧 token 即刻失效）
+ * 回查 D1 校验 token_epoch（权限变更或撤销后旧 token 即刻失效）
  */
 export async function authMiddleware(c, next) {
   const authHeader = c.req.header('authorization') || '';
@@ -157,16 +112,16 @@ export async function authMiddleware(c, next) {
   }
 
   const payload = await verifyToken(match[1], secret);
-  if (!payload || !payload.id) {
+  const userId = payload?.sub || payload?.id;
+  if (!userId) {
     c.set('user', null);
     return await next();
   }
 
-  // 回查 D1 比对 token_epoch
   const row = await dbGet(
     c.env.DB,
-    'SELECT id, username, role, token_epoch FROM users WHERE id = ?',
-    payload.id
+    'SELECT id, role, display_name, avatar_url, email, token_epoch FROM users WHERE id = ?',
+    userId
   );
 
   if (!row) {
@@ -183,8 +138,10 @@ export async function authMiddleware(c, next) {
 
   c.set('user', {
     id: row.id,
-    username: row.username,
     role: row.role,
+    display_name: row.display_name || null,
+    avatar_url: row.avatar_url || null,
+    email: row.email || null,
   });
 
   return await next();

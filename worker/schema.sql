@@ -1,16 +1,16 @@
--- Cloudflare D1 初始建表脚本
+-- Cloudflare D1 初始建表脚本（纯 OAuth 统一账号模型）
 -- 执行方式：wrangler d1 execute <DB_NAME> --file=./schema.sql
 
 CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  username TEXT UNIQUE NOT NULL,
-  password_hash TEXT NOT NULL,
+  id TEXT PRIMARY KEY,
   role TEXT NOT NULL DEFAULT 'user',
-  created_at INTEGER NOT NULL,
+  display_name TEXT,
+  avatar_url TEXT,
   email TEXT,
-  token_epoch INTEGER NOT NULL DEFAULT 0
+  token_epoch INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS folders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,36 +54,30 @@ CREATE TABLE IF NOT EXISTS download_logs (
 CREATE INDEX IF NOT EXISTS idx_download_logs_at ON download_logs(downloaded_at);
 CREATE INDEX IF NOT EXISTS idx_download_logs_file ON download_logs(file_id, downloaded_at DESC);
 
-CREATE TABLE IF NOT EXISTS email_codes (
-  email TEXT PRIMARY KEY,
-  code_hash TEXT NOT NULL,
-  attempts INTEGER NOT NULL DEFAULT 0,
-  expires_at INTEGER NOT NULL,
-  created_at INTEGER NOT NULL,
-  sent_count INTEGER NOT NULL DEFAULT 0,
-  first_sent_at INTEGER NOT NULL,
-  uses INTEGER NOT NULL DEFAULT 0
-);
-
 CREATE TABLE IF NOT EXISTS user_identities (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL,
+  user_id TEXT NOT NULL,
   provider TEXT NOT NULL,
   provider_uid TEXT NOT NULL,
   union_id TEXT,
+  login TEXT,
   display_name TEXT,
   avatar_url TEXT,
   email TEXT,
+  last_login_at INTEGER,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   UNIQUE (provider, provider_uid),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_user_identities_user ON user_identities(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_identities_union
+  ON user_identities(provider, union_id)
+  WHERE union_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS oauth_exchange_codes (
   code_hash TEXT PRIMARY KEY,
-  user_id INTEGER NOT NULL,
+  user_id TEXT NOT NULL,
   expires_at INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
