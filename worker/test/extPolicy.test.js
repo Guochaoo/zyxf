@@ -19,7 +19,7 @@ describe('extPolicy', () => {
   });
 
   test('allowed office/pdf/text/archive extensions pass', () => {
-    for (const ext of ['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'csv', 'pdf', 'txt', 'zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'wps', 'dps', 'et']) {
+    for (const ext of ['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'csv', 'pdf', 'txt', 'zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'forklearn', 'wps', 'dps', 'et']) {
       assert.ok(isExtAllowed(ext), `expected ${ext} to be allowed`);
     }
   });
@@ -48,7 +48,7 @@ describe('extPolicy', () => {
   });
 
   test('shouldForceDownload: archives and anything blocked/empty are download-only', () => {
-    for (const ext of ['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2']) {
+    for (const ext of ['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'forklearn']) {
       assert.ok(shouldForceDownload(ext), `expected ${ext} to force download`);
     }
     assert.ok(shouldForceDownload('exe'));

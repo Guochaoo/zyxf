@@ -34,6 +34,7 @@ const socialItems = [
 ];
 
 // 服务状态页（UptimeRobot 托管，外部站点）。菜单里用站外链接 + 小图标提示「会跳出去」。
+const FORKLEARN_URL = 'https://forklearn.ythqwq.xyz/?from=zyxf';
 const DZHZ_URL = 'https://dzhz.top/';
 const STATUS_URL = 'https://stats.uptimerobot.com/dD0YPS6tpQ';
 
@@ -80,6 +81,13 @@ export default function App() {
       ...(isSuperAdmin
         ? [{ label: t('menu.admin'), ariaLabel: t('menu.adminAria'), link: '/admin' }]
         : []),
+      {
+        label: t('menu.forklearn'),
+        ariaLabel: t('menu.forklearnAria'),
+        link: FORKLEARN_URL,
+        external: true,
+        externalIcon: true,
+      },
       {
         label: t('menu.dzhz'),
         ariaLabel: t('menu.dzhzAria'),

@@ -112,8 +112,8 @@ export function getPreviewMode(ext) {
     return 'video';
   }
 
-  // 微软 Office 类
-  if (['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'].includes(e)) {
+  // 微软 Office 类（含带宏 pptm 及 rtf，优先走服务端转换的影子 PDF 预览）
+  if (['doc', 'docx', 'ppt', 'pptx', 'pptm', 'xls', 'xlsx', 'rtf'].includes(e)) {
     return 'office';
   }
 

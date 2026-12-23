@@ -2,10 +2,10 @@
 // 管理操作与页面级弹窗。展示件在 ./Browse/ 下，数据请求在 ./Browse/use*.js 里。
 // 传给 ItemList 的处理器一律 useCallback（IMPROVE-52）：行组件 memo 依赖
 // 处理器身份稳定，每次渲染换新闭包会让列表行全部跟着重渲染。
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { CloudUpload, FolderPlus, Home, RotateCw } from 'lucide-react';
+import { Archive, CloudUpload, FolderPlus, Home, RotateCw, Sparkles } from 'lucide-react';
 import {
   createFolder,
   deleteFile,
@@ -31,6 +31,7 @@ import { FloatingPill, ToolbarIconButton } from './Browse/primitives.jsx';
 // 非首屏浮层按需加载，避免首屏解析全部预览器与上传弹窗代码。
 const Preview = lazy(() => import('../components/Preview/index.jsx'));
 const UploadDialog = lazy(() => import('../components/UploadDialog.jsx'));
+const ForkLearnModal = lazy(() => import('../components/ForkLearnModal.jsx'));
 
 export default function BrowsePage() {
   const { id: idParam } = useParams();
@@ -56,6 +57,10 @@ export default function BrowsePage() {
 
   const [previewing, setPreviewing] = useState(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [forkLearnTarget, setForkLearnTarget] = useState(null);
+  const [category, setCategory] = useState('all');
+  const [zipProgress, setZipProgress] = useState(null); // { done, total } | null
+  const zipAbortRef = useRef(null);
   const [renameTarget, setRenameTarget] = useState(null);
   const [renameValue, setRenameValue] = useState('');
   const [renaming, setRenaming] = useState(false);
@@ -68,13 +73,99 @@ export default function BrowsePage() {
   const [errorNotice, setErrorNotice] = useState(null);
   const showError = useCallback((message) => setErrorNotice({ id: Date.now(), message }), []);
 
-  // 深链预览：搜索/知识图谱跳转时带 previewFile，等列表数据到位后再打开预览。
+  const openPreview = useCallback(
+    (file) => {
+      setPreviewing(file);
+      const params = new URLSearchParams(location.search);
+      if (params.get('preview') !== String(file.id)) {
+        params.set('preview', String(file.id));
+        navigate(`${location.pathname}?${params.toString()}`, { replace: true });
+      }
+    },
+    [location.pathname, location.search, navigate]
+  );
+
+  const closePreview = useCallback(() => {
+    setPreviewing(null);
+    const params = new URLSearchParams(location.search);
+    if (params.has('preview')) {
+      params.delete('preview');
+      const qs = params.toString();
+      navigate(`${location.pathname}${qs ? `?${qs}` : ''}`, { replace: true });
+    }
+  }, [location.pathname, location.search, navigate]);
+
+  // 深链预览：支持搜索跳转的 state.previewFile 以及可分享的 URL ?preview=<fileId>
   useEffect(() => {
-    const previewFile = location.state?.previewFile;
-    if (!previewFile || loading || !data) return;
-    setPreviewing(previewFile);
-    navigate(location.pathname, { replace: true, state: null });
-  }, [data, loading, location.pathname, location.state, navigate]);
+    if (loading || !data) return;
+    const stateFile = location.state?.previewFile;
+    if (stateFile) {
+      openPreview(stateFile);
+      return;
+    }
+    const previewParam = new URLSearchParams(location.search).get('preview');
+    if (previewParam && !previewing) {
+      const targetId = Number(previewParam);
+      const matched = (data.files || []).find((f) => f.id === targetId);
+      if (matched) setPreviewing(matched);
+    }
+  }, [data, loading, location.search, location.state, openPreview, previewing]);
+
+  useEffect(() => () => zipAbortRef.current?.abort(), []);
+  useEffect(() => {
+    setCategory('all');
+  }, [folderId]);
+
+  const categoryKeys = useMemo(() => ['all', 'math', 'phychem', 'cs', 'mech', 'general', 'other'], []);
+  const categoryKeywords = useMemo(
+    () => t('browse.categoryKeywords', { returnObjects: true, defaultValue: {} }),
+    [t]
+  );
+
+  const showCategoryBar = folderId === 0 && !loading && (data?.folders?.length || 0) >= 8;
+
+  const displayData = useMemo(() => {
+    if (!data || !showCategoryBar || category === 'all') return data;
+    const kws = Array.isArray(categoryKeywords?.[category]) ? categoryKeywords[category] : [];
+    const matchName = (name) => kws.some((k) => String(name || '').includes(k));
+    const filteredFolders = (data.folders || []).filter((f) => matchName(f.name));
+    const filteredIds = new Set(filteredFolders.map((f) => f.id));
+    return {
+      ...data,
+      folders: filteredFolders,
+      ...(data.items
+        ? { items: data.items.filter((it) => it.type !== 'folder' || filteredIds.has(it.id)) }
+        : {}),
+    };
+  }, [category, categoryKeywords, data, showCategoryBar]);
+
+  const folderFiles = useMemo(() => data?.files || [], [data]);
+  const folderTotalSize = useMemo(
+    () => folderFiles.reduce((sum, f) => sum + (Number(f.size) || 0), 0),
+    [folderFiles]
+  );
+
+  const handleZipFolder = useCallback(async () => {
+    if (zipProgress || folderFiles.length === 0) return;
+    const controller = new AbortController();
+    zipAbortRef.current = controller;
+    setZipProgress({ done: 0, total: folderFiles.length });
+    try {
+      const { downloadFilesAsZip } = await import('../utils/zipDownload.js');
+      const folderName = data?.folder?.name || t('tree.home');
+      await downloadFilesAsZip(folderFiles, folderName, getFileUrl, {
+        signal: controller.signal,
+        onProgress: (p) => setZipProgress(p),
+      });
+    } catch (e) {
+      if (e?.name !== 'AbortError') {
+        showError(errMsg(e, t('browse.zipError')));
+      }
+    } finally {
+      zipAbortRef.current = null;
+      setZipProgress(null);
+    }
+  }, [data?.folder?.name, folderFiles, showError, t, zipProgress]);
 
   // 管理操作共享骨架：await 动作 → 通知目录树 + 刷新；失败用站内 Toast 提示。
   // notify=false 用于不影响目录树的操作（如删除文件）。
@@ -254,31 +345,91 @@ export default function BrowsePage() {
         />
       )}
 
-      {/* Body: breadcrumb trail + full-width file list (two-column layout). */}
+      {/* Body: breadcrumb trail + folder quick actions + full-width file list (two-column layout). */}
       <div className="space-y-2.5">
-        <Breadcrumb ariaLabel={t('browse.breadcrumbAria')}>
-          <BreadcrumbItem icon={Home} to={folderId === 0 ? undefined : '/'} current={folderId === 0}>
-            {t('tree.home')}
-          </BreadcrumbItem>
-          {trail.map((seg, idx) => {
-            const isLast = idx === trail.length - 1;
-            return (
-              <BreadcrumbItem
-                key={seg.id}
-                to={isLast ? undefined : `/folder/${seg.id}`}
-                current={isLast}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Breadcrumb ariaLabel={t('browse.breadcrumbAria')}>
+            <BreadcrumbItem icon={Home} to={folderId === 0 ? undefined : '/'} current={folderId === 0}>
+              {t('tree.home')}
+            </BreadcrumbItem>
+            {trail.map((seg, idx) => {
+              const isLast = idx === trail.length - 1;
+              return (
+                <BreadcrumbItem
+                  key={seg.id}
+                  to={isLast ? undefined : `/folder/${seg.id}`}
+                  current={isLast}
+                >
+                  {seg.name}
+                </BreadcrumbItem>
+              );
+            })}
+          </Breadcrumb>
+          {folderId !== 0 && !loading && data && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {folderFiles.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleZipFolder}
+                  disabled={Boolean(zipProgress)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-control bg-field px-2.5 text-meta font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-60 cursor-pointer"
+                >
+                  <Archive className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {zipProgress
+                      ? t('browse.zipping', { done: zipProgress.done, total: zipProgress.total })
+                      : t('browse.downloadFolderZip', { count: folderFiles.length })}
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  setForkLearnTarget({
+                    kind: 'folder',
+                    id: folderId,
+                    name: data.folder?.name || '',
+                    fileCount: folderFiles.length,
+                    totalSize: folderTotalSize,
+                  })
+                }
+                className="inline-flex h-8 items-center gap-1.5 rounded-control bg-green-soft px-2.5 text-meta font-medium text-green-text transition-opacity hover:opacity-85 cursor-pointer"
               >
-                {seg.name}
-              </BreadcrumbItem>
-            );
-          })}
-        </Breadcrumb>
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>{t('forklearn.studyFolder')}</span>
+              </button>
+            </div>
+          )}
+        </div>
+        {showCategoryBar && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5" role="tablist" aria-label={t('browse.categories.all')}>
+            {categoryKeys.map((key) => {
+              const active = category === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCategory(key)}
+                  className={`h-7 rounded-pill px-3 text-meta font-medium transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-ink text-page'
+                      : 'bg-field text-ink-2 hover:bg-hover hover:text-ink'
+                  }`}
+                >
+                  {t(`browse.categories.${key}`)}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="bg-surface rounded-panel overflow-hidden">
         {err ? (
           <div className="py-16 text-center text-red">{err}</div>
         ) : (
           <ItemList
-            data={data}
+            data={displayData}
             isLoading={loading}
             sort={sort}
             order={order}
@@ -287,7 +438,7 @@ export default function BrowsePage() {
             dragging={dragging}
             dropZone={dropZone}
             onEnterFolder={onEnterFolder}
-            onPreviewFile={setPreviewing}
+            onPreviewFile={openPreview}
             onDeleteFolder={requestDeleteFolder}
             onDeleteFile={requestDeleteFile}
             onRenameFolder={onRenameFolder}
@@ -363,7 +514,12 @@ export default function BrowsePage() {
       {/* 自带 Suspense，避免懒加载浮层时把外层 BrowsePage 整页换成 RouteSkeleton。 */}
       {previewing && (
         <Suspense fallback={null}>
-          <Preview file={previewing} onClose={() => setPreviewing(null)} />
+          <Preview file={previewing} onClose={closePreview} />
+        </Suspense>
+      )}
+      {forkLearnTarget && (
+        <Suspense fallback={null}>
+          <ForkLearnModal target={forkLearnTarget} onClose={() => setForkLearnTarget(null)} />
         </Suspense>
       )}
       {uploadOpen && (

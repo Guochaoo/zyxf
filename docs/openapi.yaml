@@ -547,8 +547,93 @@ paths:
                     type: string
                   size:
                     type: integer
+                  preview_url:
+                    type: string
+                    nullable: true
+                  preview_ext:
+                    type: string
+                    nullable: true
         '400':
           $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/files/{id}/preview:
+    put:
+      tags: [files]
+      summary: 上传或更新文件的影子 PDF 预览（管理员）
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: 预览 PDF 上传并关联成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  preview_key:
+                    type: string
+                  size:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '413':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/files/{id}/preview-raw:
+    get:
+      tags: [files]
+      summary: 同源流式读取文件影子 PDF 预览（支持 Range）
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+      responses:
+        '200':
+          description: PDF 内容流
+        '206':
+          description: Range 分片内容
+        '302':
+          description: 重定向至外部存储地址
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /api/files/{id}/preview-raw/{filename}:
+    get:
+      tags: [files]
+      summary: 带文件名后缀同源流式读取影子 PDF 预览
+      parameters:
+        - $ref: '#/components/parameters/NumericId'
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        '200':
+          description: PDF 内容流
+        '206':
+          description: Range 分片内容
+        '302':
+          description: 重定向至外部存储地址
         '404':
           $ref: '#/components/responses/ErrorResponse'
 

@@ -680,4 +680,161 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.equal(listCalled, 1);
     assert.ok(!sqls.some((s) => s.includes('download_logs')));
   });
+
+  test('GET /api/files/:id/url returns preview_url for Office files with shadow PDF', async () => {
+    const envWithPreview = {
+      ...mockEnv,
+      DB: {
+        ...mockEnv.DB,
+        prepare(sql) {
+          return {
+            bind() { return this; },
+            async first() {
+              if (sql.includes('FROM files')) {
+                return {
+                  id: 11,
+                  name: '第一章.ppt',
+                  oss_key: 'zyxf/线性代数/第一章.ppt',
+                  preview_key: 'zyxf/.preview/线性代数/第一章.ppt.pdf',
+                  ext: 'ppt',
+                  size: 4096,
+                };
+              }
+              return null;
+            },
+            async run() { return { meta: { changes: 1, last_row_id: 1 } }; },
+          };
+        },
+      },
+    };
+    const res = await app.request('/api/files/11/url', {}, envWithPreview);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.preview_ext, 'pdf');
+    assert.ok(body.preview_url.includes('/zyxf/.preview/'));
+  });
+
+  test('PATCH /api/folders/:id migrates descendant R2 objects and shadow previews', async () => {
+    const token = await signToken(
+      { sub: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', role: 'doc_admin', epoch: 0 },
+      mockEnv.JWT_SECRET
+    );
+    const copied = [];
+    const deleted = [];
+    const batched = [];
+    const env = {
+      ...mockEnv,
+      R2_KEY_PREFIX: 'zyxf/',
+      BUCKET: {
+        async get(key) {
+          return { body: new Uint8Array([1, 2, 3]), httpMetadata: {}, customMetadata: {}, key };
+        },
+        async put(key) { copied.push(key); },
+        async delete(key) { deleted.push(key); },
+      },
+      DB: {
+        prepare(sql) {
+          return {
+            bind(...params) { this._params = params; return this; },
+            async first() {
+              if (sql.includes('FROM users')) {
+                return { id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', role: 'doc_admin', display_name: 'Admin', token_epoch: 0 };
+              }
+              if (sql.includes('AND id != ?')) return null;
+              if (sql.includes('FROM folders WHERE id = ?')) {
+                return { id: 1, name: '旧目录', parent_id: null };
+              }
+              return null;
+            },
+            async all() {
+              if (sql.includes('FROM folders')) {
+                return { results: [{ id: 1, name: '新目录', parent_id: null }] };
+              }
+              if (sql.includes('FROM files WHERE folder_id IN')) {
+                return {
+                  results: [
+                    {
+                      id: 10,
+                      folder_id: 1,
+                      name: '讲义.ppt',
+                      oss_key: 'zyxf/旧目录/讲义.ppt',
+                      preview_key: 'zyxf/.preview/旧目录/讲义.ppt.pdf',
+                    },
+                  ],
+                };
+              }
+              return { results: [] };
+            },
+            async run() { return { meta: { changes: 1 } }; },
+          };
+        },
+        async batch(stmts) {
+          batched.push(...stmts);
+          return stmts.map(() => ({ results: [], meta: { changes: 1 } }));
+        },
+      },
+    };
+    const res = await app.request(
+      '/api/folders/1',
+      {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: '新目录' }),
+      },
+      env
+    );
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.migrated_files, 1);
+    assert.deepEqual(copied, ['zyxf/新目录/讲义.ppt', 'zyxf/.preview/新目录/讲义.ppt.pdf']);
+    assert.deepEqual(deleted, ['zyxf/旧目录/讲义.ppt', 'zyxf/.preview/旧目录/讲义.ppt.pdf']);
+    assert.equal(batched.length, 1);
+  });
+
+  test('DELETE /api/folders/:id removes descendant R2 files and shadow previews', async () => {
+    const token = await signToken(
+      { sub: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', role: 'doc_admin', epoch: 0 },
+      mockEnv.JWT_SECRET
+    );
+    const deleted = [];
+    const env = {
+      ...mockEnv,
+      BUCKET: {
+        async delete(key) { deleted.push(key); },
+      },
+      DB: {
+        prepare(sql) {
+          return {
+            bind() { return this; },
+            async first() {
+              if (sql.includes('FROM users')) {
+                return { id: 'usr_01JHR4V9X8M2N7P3Q5R6S8T9VW', role: 'doc_admin', display_name: 'Admin', token_epoch: 0 };
+              }
+              if (sql.includes('FROM folders WHERE id = ?')) return { id: 1, name: '待删目录' };
+              return null;
+            },
+            async all() {
+              if (sql.includes('FROM folders')) return { results: [{ id: 1, name: '待删目录', parent_id: null }] };
+              if (sql.includes('FROM files WHERE folder_id IN')) {
+                return {
+                  results: [
+                    { id: 10, oss_key: 'zyxf/待删目录/a.doc', preview_key: 'zyxf/.preview/待删目录/a.doc.pdf' },
+                  ],
+                };
+              }
+              return { results: [] };
+            },
+            async run() { return { meta: { changes: 1 } }; },
+          };
+        },
+      },
+    };
+    const res = await app.request(
+      '/api/folders/1',
+      { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } },
+      env
+    );
+    assert.equal(res.status, 200);
+    assert.deepEqual(deleted, ['zyxf/待删目录/a.doc', 'zyxf/.preview/待删目录/a.doc.pdf']);
+  });
 });
