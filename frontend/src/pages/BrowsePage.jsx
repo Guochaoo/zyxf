@@ -73,27 +73,31 @@ export default function BrowsePage() {
   const [errorNotice, setErrorNotice] = useState(null);
   const showError = useCallback((message) => setErrorNotice({ id: Date.now(), message }), []);
 
+  const closedPreviewIdRef = useRef(null);
+
   const openPreview = useCallback(
     (file) => {
+      closedPreviewIdRef.current = null;
       setPreviewing(file);
       const params = new URLSearchParams(location.search);
-      if (params.get('preview') !== String(file.id)) {
+      if (params.get('preview') !== String(file.id) || location.state?.previewFile) {
         params.set('preview', String(file.id));
-        navigate(`${location.pathname}?${params.toString()}`, { replace: true });
+        navigate(`${location.pathname}?${params.toString()}`, { replace: true, state: null });
       }
     },
-    [location.pathname, location.search, navigate]
+    [location.pathname, location.search, location.state, navigate]
   );
 
   const closePreview = useCallback(() => {
-    setPreviewing(null);
     const params = new URLSearchParams(location.search);
-    if (params.has('preview')) {
+    closedPreviewIdRef.current = params.get('preview');
+    setPreviewing(null);
+    if (params.has('preview') || location.state?.previewFile) {
       params.delete('preview');
       const qs = params.toString();
-      navigate(`${location.pathname}${qs ? `?${qs}` : ''}`, { replace: true });
+      navigate(`${location.pathname}${qs ? `?${qs}` : ''}`, { replace: true, state: null });
     }
-  }, [location.pathname, location.search, navigate]);
+  }, [location.pathname, location.search, location.state, navigate]);
 
   // 深链预览：支持搜索跳转的 state.previewFile 以及可分享的 URL ?preview=<fileId>
   useEffect(() => {
@@ -104,7 +108,12 @@ export default function BrowsePage() {
       return;
     }
     const previewParam = new URLSearchParams(location.search).get('preview');
-    if (previewParam && !previewing) {
+    if (!previewParam) {
+      closedPreviewIdRef.current = null;
+      return;
+    }
+    if (previewParam === closedPreviewIdRef.current) return;
+    if (!previewing || String(previewing.id) !== previewParam) {
       const targetId = Number(previewParam);
       const matched = (data.files || []).find((f) => f.id === targetId);
       if (matched) setPreviewing(matched);

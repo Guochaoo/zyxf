@@ -24,7 +24,7 @@ app.use('*', async (c, next) => {
   c.set('requestId', reqId);
   await next();
   c.res.headers.set('X-Request-Id', reqId);
-  if (c.req.path.includes('/raw')) {
+  if (c.req.path.includes('/raw') || c.req.path.includes('/preview-raw')) {
     c.res.headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
     c.res.headers.delete('X-Frame-Options');
     c.res.headers.delete('Cross-Origin-Opener-Policy');
