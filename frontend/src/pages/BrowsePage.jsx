@@ -136,7 +136,12 @@ export default function BrowsePage() {
   const displayData = useMemo(() => {
     if (!data || !showCategoryBar || category === 'all') return data;
     const kws = Array.isArray(categoryKeywords?.[category]) ? categoryKeywords[category] : [];
-    const matchName = (name) => kws.some((k) => String(name || '').includes(k));
+    const extraAscii = category === 'other' ? ['acm', 'latex'] : [];
+    const matchName = (name) => {
+      const s = String(name || '');
+      const low = s.toLowerCase();
+      return kws.some((k) => s.includes(k)) || extraAscii.some((k) => low.includes(k));
+    };
     const filteredFolders = (data.folders || []).filter((f) => matchName(f.name));
     const filteredIds = new Set(filteredFolders.map((f) => f.id));
     return {
