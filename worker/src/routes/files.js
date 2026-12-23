@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { dbGet, dbRun } from '../db.js';
+import { dbGet, dbRun, hasPreviewKeyColumn } from '../db.js';
 import { requireAdmin } from '../auth.js';
 import { BLOCKED_EXTS, normalizeExt } from '../extPolicy.js';
 import {
@@ -190,9 +190,12 @@ app.get('/:id/url', async (c) => {
   const id = parseInt(c.req.param('id'), 10);
   if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
 
+  const hasPreviewCol = await hasPreviewKeyColumn(c.env.DB);
   const file = await dbGet(
     c.env.DB,
-    'SELECT id, name, oss_key, preview_key, ext, size FROM files WHERE id = ?',
+    hasPreviewCol
+      ? 'SELECT id, name, oss_key, preview_key, ext, size FROM files WHERE id = ?'
+      : 'SELECT id, name, oss_key, ext, size FROM files WHERE id = ?',
     id
   );
   if (!file) return c.json({ error: '文件不存在' }, 404);
@@ -255,6 +258,10 @@ app.get('/:id/url', async (c) => {
 app.put('/:id/preview', requireAdmin, async (c) => {
   const id = parseInt(c.req.param('id'), 10);
   if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
+
+  if (!(await hasPreviewKeyColumn(c.env.DB))) {
+    return c.json({ error: '数据库尚未迁移 preview_key 列，请先执行 worker/migrations/003_preview_key.sql' }, 503);
+  }
 
   const file = await dbGet(c.env.DB, 'SELECT id, name, oss_key, preview_key FROM files WHERE id = ?', id);
   if (!file) return c.json({ error: '文件不存在' }, 404);
@@ -374,6 +381,10 @@ const handlePreviewRaw = async (c) => {
   const id = parseInt(c.req.param('id'), 10);
   if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
 
+  if (!(await hasPreviewKeyColumn(c.env.DB))) {
+    return c.json({ error: '预览文件不存在' }, 404);
+  }
+
   const file = await dbGet(c.env.DB, 'SELECT id, name, preview_key FROM files WHERE id = ?', id);
   if (!file || !file.preview_key) return c.json({ error: '预览文件不存在' }, 404);
 
@@ -416,9 +427,12 @@ app.patch('/:id', requireAdmin, async (c) => {
   const id = parseInt(c.req.param('id'), 10);
   if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
 
+  const hasPreviewCol = await hasPreviewKeyColumn(c.env.DB);
   const file = await dbGet(
     c.env.DB,
-    'SELECT id, folder_id, name, oss_key, preview_key, ext FROM files WHERE id = ?',
+    hasPreviewCol
+      ? 'SELECT id, folder_id, name, oss_key, preview_key, ext FROM files WHERE id = ?'
+      : 'SELECT id, folder_id, name, oss_key, ext FROM files WHERE id = ?',
     id
   );
   if (!file) return c.json({ error: '文件不存在' }, 404);
@@ -473,16 +487,28 @@ app.patch('/:id', requireAdmin, async (c) => {
   const extMatch = newName.match(/\.([a-zA-Z0-9]+)$/);
   const ext = extMatch ? extMatch[1].toLowerCase() : '';
 
-  await dbRun(
-    c.env.DB,
-    'UPDATE files SET name = ?, folder_id = ?, oss_key = ?, preview_key = ?, ext = ? WHERE id = ?',
-    newName,
-    newFolderId,
-    newKey,
-    newPreviewKey,
-    ext,
-    id
-  );
+  if (hasPreviewCol) {
+    await dbRun(
+      c.env.DB,
+      'UPDATE files SET name = ?, folder_id = ?, oss_key = ?, preview_key = ?, ext = ? WHERE id = ?',
+      newName,
+      newFolderId,
+      newKey,
+      newPreviewKey,
+      ext,
+      id
+    );
+  } else {
+    await dbRun(
+      c.env.DB,
+      'UPDATE files SET name = ?, folder_id = ?, oss_key = ?, ext = ? WHERE id = ?',
+      newName,
+      newFolderId,
+      newKey,
+      ext,
+      id
+    );
+  }
   await invalidateLibraryCaches(c);
 
   return c.json({ id, name: newName, folder_id: newFolderId, oss_key: newKey, preview_key: newPreviewKey, ext });
@@ -493,7 +519,14 @@ app.delete('/:id', requireAdmin, async (c) => {
   const id = parseInt(c.req.param('id'), 10);
   if (Number.isNaN(id)) return c.json({ error: '无效的文件 ID' }, 400);
 
-  const file = await dbGet(c.env.DB, 'SELECT id, oss_key, preview_key FROM files WHERE id = ?', id);
+  const hasPreviewCol = await hasPreviewKeyColumn(c.env.DB);
+  const file = await dbGet(
+    c.env.DB,
+    hasPreviewCol
+      ? 'SELECT id, oss_key, preview_key FROM files WHERE id = ?'
+      : 'SELECT id, oss_key FROM files WHERE id = ?',
+    id
+  );
   if (!file) return c.json({ error: '文件不存在' }, 404);
 
   // 从存储中删除原文件及影子 PDF

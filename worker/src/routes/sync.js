@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { requireAdmin } from '../auth.js';
-import { dbAll, dbGet, dbRun } from '../db.js';
+import { dbAll, dbGet, dbRun, hasPreviewKeyColumn } from '../db.js';
 import { listStorageAndPreviews } from '../storage.js';
 import { invalidateLibraryCaches } from '../cache.js';
 
@@ -10,7 +10,13 @@ export async function syncBucketToD1(env) {
   const prefix = env.R2_KEY_PREFIX || 'zyxf/';
   const { objects, previews: previewMap } = await listStorageAndPreviews(env, prefix);
 
-  const dbFiles = await dbAll(env.DB, 'SELECT id, folder_id, name, oss_key, preview_key FROM files');
+  const hasPreviewCol = await hasPreviewKeyColumn(env.DB);
+  const dbFiles = await dbAll(
+    env.DB,
+    hasPreviewCol
+      ? 'SELECT id, folder_id, name, oss_key, preview_key FROM files'
+      : 'SELECT id, folder_id, name, oss_key FROM files'
+  );
   const existingKeys = new Set(dbFiles.map((f) => f.oss_key));
   const storageKeys = new Set(objects.map((o) => o.key).filter((k) => !k.endsWith('/')));
 
@@ -62,19 +68,32 @@ export async function syncBucketToD1(env) {
     const now = Date.now();
     const previewKey = previewMap.get(obj.key) || null;
 
-    const res = await dbRun(
-      env.DB,
-      `INSERT INTO files (folder_id, name, oss_key, preview_key, size, mime_type, ext, uploader, created_at, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'sync', ?, 0)`,
-      parentId,
-      filename,
-      obj.key,
-      previewKey,
-      obj.size || 0,
-      ext ? `application/${ext}` : 'application/octet-stream',
-      ext,
-      now
-    );
+    const res = hasPreviewCol
+      ? await dbRun(
+          env.DB,
+          `INSERT INTO files (folder_id, name, oss_key, preview_key, size, mime_type, ext, uploader, created_at, sort_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'sync', ?, 0)`,
+          parentId,
+          filename,
+          obj.key,
+          previewKey,
+          obj.size || 0,
+          ext ? `application/${ext}` : 'application/octet-stream',
+          ext,
+          now
+        )
+      : await dbRun(
+          env.DB,
+          `INSERT INTO files (folder_id, name, oss_key, size, mime_type, ext, uploader, created_at, sort_order)
+           VALUES (?, ?, ?, ?, ?, ?, 'sync', ?, 0)`,
+          parentId,
+          filename,
+          obj.key,
+          obj.size || 0,
+          ext ? `application/${ext}` : 'application/octet-stream',
+          ext,
+          now
+        );
     await dbRun(env.DB, 'UPDATE files SET sort_order = ? WHERE id = ?', res.lastInsertRowid, res.lastInsertRowid);
     addedFiles += 1;
   }
@@ -86,11 +105,13 @@ export async function syncBucketToD1(env) {
       removedFiles += 1;
       continue;
     }
-    const desiredPreview = previewMap.get(f.oss_key) || null;
-    const currentPreview = f.preview_key || null;
-    if (desiredPreview !== currentPreview) {
-      await dbRun(env.DB, 'UPDATE files SET preview_key = ? WHERE id = ?', desiredPreview, f.id);
-      repairedFiles += 1;
+    if (hasPreviewCol) {
+      const desiredPreview = previewMap.get(f.oss_key) || null;
+      const currentPreview = f.preview_key || null;
+      if (desiredPreview !== currentPreview) {
+        await dbRun(env.DB, 'UPDATE files SET preview_key = ? WHERE id = ?', desiredPreview, f.id);
+        repairedFiles += 1;
+      }
     }
   }
 

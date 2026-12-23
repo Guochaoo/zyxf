@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { dbAll, dbGet, dbRun, dbBatch } from '../db.js';
+import { dbAll, dbGet, dbRun, dbBatch, hasPreviewKeyColumn } from '../db.js';
 import { requireAdmin } from '../auth.js';
 import { readEdgeCache, respondWithEdgeCache, invalidateLibraryCaches } from '../cache.js';
 import { FOLDER_BATCH_SIZE, TREE_CACHE_TTL_SEC } from '../constants.js';
@@ -48,14 +48,17 @@ function buildKeyFromFolderMap(folderById, folderId, filename, prefix = 'zyxf/')
   return parts.join('/');
 }
 
-async function listFilesInFolders(db, folderIds) {
+async function listFilesInFolders(db, folderIds, hasPreviewCol = true) {
   const out = [];
+  const selectCols = hasPreviewCol
+    ? 'id, folder_id, name, oss_key, preview_key'
+    : 'id, folder_id, name, oss_key';
   for (let i = 0; i < folderIds.length; i += FOLDER_BATCH_SIZE) {
     const chunk = folderIds.slice(i, i + FOLDER_BATCH_SIZE);
     const placeholders = chunk.map(() => '?').join(',');
     const rows = await dbAll(
       db,
-      `SELECT id, folder_id, name, oss_key, preview_key FROM files WHERE folder_id IN (${placeholders})`,
+      `SELECT ${selectCols} FROM files WHERE folder_id IN (${placeholders})`,
       ...chunk
     );
     out.push(...rows);
@@ -68,8 +71,14 @@ app.get('/tree', async (c) => {
   const cached = await readEdgeCache(c, '/api/folders/tree');
   if (cached) return cached;
 
+  const hasPreviewCol = await hasPreviewKeyColumn(c.env.DB);
   const folders = await dbAll(c.env.DB, 'SELECT id, name, parent_id, sort_order FROM folders');
-  const files = await dbAll(c.env.DB, 'SELECT id, name, ext, size, folder_id, sort_order, preview_key FROM files');
+  const files = await dbAll(
+    c.env.DB,
+    hasPreviewCol
+      ? 'SELECT id, name, ext, size, folder_id, sort_order, preview_key FROM files'
+      : 'SELECT id, name, ext, size, folder_id, sort_order FROM files'
+  );
 
   const cellCompare = (a, b) => {
     const soA = typeof a.sort_order === 'number' ? a.sort_order : 0;
@@ -220,9 +229,13 @@ app.get('/:id/contents', async (c) => {
     });
   }
 
+  const hasPreviewCol = await hasPreviewKeyColumn(c.env.DB);
+  const fileSelectCols = hasPreviewCol
+    ? 'id, folder_id, name, oss_key, preview_key, size, mime_type, ext, uploader, created_at, sort_order'
+    : 'id, folder_id, name, oss_key, size, mime_type, ext, uploader, created_at, sort_order';
   const files = (await dbAll(
     c.env.DB,
-    `SELECT id, folder_id, name, oss_key, preview_key, size, mime_type, ext, uploader, created_at, sort_order FROM files WHERE ${fileClause} ORDER BY ${fileOrderSql}`,
+    `SELECT ${fileSelectCols} FROM files WHERE ${fileClause} ORDER BY ${fileOrderSql}`,
     ...queryArgs
   )).map((f) => ({ ...f, has_preview: Boolean(f.preview_key), type: 'file' }));
 
@@ -330,7 +343,8 @@ app.patch('/:id', requireAdmin, async (c) => {
     const folderById = new Map(allFolders.map((f) => [f.id, f]));
     folderById.set(id, { id, name: newName, parent_id: newParentId });
     const subtreeIds = collectSubtreeIds([...folderById.values()], id);
-    const affectedFiles = await listFilesInFolders(c.env.DB, subtreeIds);
+    const hasPreviewCol = await hasPreviewKeyColumn(c.env.DB);
+    const affectedFiles = await listFilesInFolders(c.env.DB, subtreeIds, hasPreviewCol);
     const prefix = c.env.R2_KEY_PREFIX || 'zyxf/';
     const updates = [];
 
@@ -359,10 +373,17 @@ app.patch('/:id', requireAdmin, async (c) => {
           }
         }
       }
-      updates.push({
-        sql: 'UPDATE files SET oss_key = ?, preview_key = ? WHERE id = ?',
-        params: [newKey, newPreviewKey, f.id],
-      });
+      updates.push(
+        hasPreviewCol
+          ? {
+              sql: 'UPDATE files SET oss_key = ?, preview_key = ? WHERE id = ?',
+              params: [newKey, newPreviewKey, f.id],
+            }
+          : {
+              sql: 'UPDATE files SET oss_key = ? WHERE id = ?',
+              params: [newKey, f.id],
+            }
+      );
       migratedFiles += 1;
     }
 
@@ -411,7 +432,8 @@ app.delete('/:id', requireAdmin, async (c) => {
   // 递归收集所有子目录与文件，同步清理 R2 原对象及 .preview/ 影子 PDF，防止定时 sync 复活已删目录
   const allFolders = await dbAll(c.env.DB, 'SELECT id, name, parent_id FROM folders');
   const subtreeIds = collectSubtreeIds(allFolders.length ? allFolders : [{ id, parent_id: null }], id);
-  const affectedFiles = await listFilesInFolders(c.env.DB, subtreeIds);
+  const hasPreviewCol = await hasPreviewKeyColumn(c.env.DB);
+  const affectedFiles = await listFilesInFolders(c.env.DB, subtreeIds, hasPreviewCol);
   for (const f of affectedFiles) {
     if (f.oss_key) {
       await deleteStorageObject(f.oss_key, c.env).catch((delErr) => {

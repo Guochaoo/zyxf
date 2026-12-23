@@ -29,3 +29,39 @@ export async function dbBatch(d1, statements) {
   );
   return await d1.batch(stmts);
 }
+
+const previewKeySchemaCache = new WeakMap();
+const MISSING_COLUMN_RECHECK_MS = 60_000;
+
+/**
+ * 检测 D1 `files` 表是否已迁移 `preview_key` 列（migrations/003_preview_key.sql）。
+ * 命中列存在时在当前 Isolate 生命周期内永久缓存；未命中时缓存 60s，迁移执行后无需重新部署即可自动生效。
+ * 兼容仅实现部分方法的单测 mock DB（PRAGMA 无结果或未实现 all() 时默认视为已迁移）。
+ */
+export async function hasPreviewKeyColumn(d1) {
+  if (!d1 || typeof d1.prepare !== 'function') return false;
+  const now = Date.now();
+  const cached = previewKeySchemaCache.get(d1);
+  if (cached && (cached.has || now - cached.checkedAt < MISSING_COLUMN_RECHECK_MS)) {
+    return cached.has;
+  }
+  try {
+    const stmt = d1.prepare('PRAGMA table_info("files")');
+    if (!stmt || typeof stmt.all !== 'function') {
+      previewKeySchemaCache.set(d1, { has: true, checkedAt: now });
+      return true;
+    }
+    const res = await stmt.all();
+    const rows = Array.isArray(res?.results) ? res.results : [];
+    if (rows.length === 0) {
+      previewKeySchemaCache.set(d1, { has: true, checkedAt: now });
+      return true;
+    }
+    const has = rows.some((r) => String(r?.name || '').toLowerCase() === 'preview_key');
+    previewKeySchemaCache.set(d1, { has, checkedAt: now });
+    return has;
+  } catch {
+    previewKeySchemaCache.set(d1, { has: false, checkedAt: now });
+    return false;
+  }
+}
