@@ -21,7 +21,12 @@ export default function ForkLearnModal({ target, onClose }) {
   const params = new URLSearchParams({
     source: 'zyxf',
     origin,
-    ...(isFolder ? { folderId: String(target.id || 0) } : { fileId: String(target.id || 0) }),
+    ...(isFolder
+      ? { folderId: String(target.id || 0) }
+      : {
+          fileId: String(target.id || 0),
+          ...(target.folderId ? { folderId: String(target.folderId) } : {}),
+        }),
     ...(target?.name ? { title: target.name } : {}),
   });
   const deepLink = `forklearn://import?${params.toString()}`;
