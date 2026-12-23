@@ -606,6 +606,8 @@ const zh = {
     studyFile: '在 ForkLearn 中学习此资料',
     studyShort: 'AI 精讲',
     folderSummary: '当前目录共 {{count}} 份资料 · {{size}}',
+    folderSubSummary: '当前目录含 {{folders}} 个子目录 · 共 {{size}}（导入时可逐层浏览勾选）',
+    folderMixedSummary: '当前目录含 {{folders}} 个子目录、{{count}} 份资料 · 共 {{size}}',
     fileSummary: '文件大小 {{size}}',
     features: '支持一键导入整门课的课件与真题，自动生成大纲、逐页同步精讲、划词分支追问与错题复盘，数据完全留在本地。',
     openDesktop: '打开 ForkLearn 桌面端导入',

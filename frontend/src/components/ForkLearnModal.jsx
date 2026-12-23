@@ -89,10 +89,21 @@ export default function ForkLearnModal({ target, onClose }) {
           <div className="text-ui font-medium text-ink break-words">{target.name}</div>
           <div className="text-meta text-ink-3">
             {isFolder
-              ? t('forklearn.folderSummary', {
-                  count: target.fileCount ?? 0,
-                  size: formatSize(target.totalSize ?? 0),
-                })
+              ? (target.folderCount ?? 0) > 0 && (target.fileCount ?? 0) > 0
+                ? t('forklearn.folderMixedSummary', {
+                    folders: target.folderCount,
+                    count: target.fileCount,
+                    size: formatSize(target.totalSize ?? 0),
+                  })
+                : (target.folderCount ?? 0) > 0
+                  ? t('forklearn.folderSubSummary', {
+                      folders: target.folderCount,
+                      size: formatSize(target.totalSize ?? 0),
+                    })
+                  : t('forklearn.folderSummary', {
+                      count: target.fileCount ?? 0,
+                      size: formatSize(target.totalSize ?? 0),
+                    })
               : t('forklearn.fileSummary', { size: formatSize(target.size ?? 0) })}
           </div>
           <p className="pt-1 text-meta text-ink-2 leading-relaxed">

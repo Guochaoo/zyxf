@@ -149,9 +149,12 @@ export default function BrowsePage() {
   }, [category, categoryKeywords, data, showCategoryBar]);
 
   const folderFiles = useMemo(() => data?.files || [], [data]);
+  const folderSubfolders = useMemo(() => data?.folders || [], [data]);
   const folderTotalSize = useMemo(
-    () => folderFiles.reduce((sum, f) => sum + (Number(f.size) || 0), 0),
-    [folderFiles]
+    () =>
+      folderFiles.reduce((sum, f) => sum + (Number(f.size) || 0), 0) +
+      folderSubfolders.reduce((sum, f) => sum + (Number(f.size) || 0), 0),
+    [folderFiles, folderSubfolders]
   );
 
   const handleZipFolder = useCallback(async () => {
@@ -398,6 +401,7 @@ export default function BrowsePage() {
                     kind: 'folder',
                     id: folderId,
                     name: data.folder?.name || '',
+                    folderCount: folderSubfolders.length,
                     fileCount: folderFiles.length,
                     totalSize: folderTotalSize,
                   })

@@ -614,6 +614,8 @@ const en = {
     studyFile: 'Study this file in ForkLearn',
     studyShort: 'AI Study',
     folderSummary: '{{count}} files in this folder · {{size}}',
+    folderSubSummary: '{{folders}} subfolders · {{size}} total (browse and select inside ForkLearn)',
+    folderMixedSummary: '{{folders}} subfolders, {{count}} files · {{size}} total',
     fileSummary: 'File size {{size}}',
     features: 'Import an entire course folder in one click for AI outlines, slide-synced lectures, branching Q&A, and exam drills — all stored locally.',
     openDesktop: 'Open in ForkLearn Desktop',
