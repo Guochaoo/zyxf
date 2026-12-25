@@ -409,7 +409,7 @@ export default function BrowsePage() {
             rel="noopener noreferrer"
             className="hover:text-ink-2"
           >
-            陕ICP备2026017448号
+            陕ICP备2026017448号-1
           </a>
         </footer>
       )}

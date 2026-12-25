@@ -590,18 +590,6 @@ const en = {
     copyLink: 'Copy link',
     linkCopied: 'Link copied',
   },
-  forklearn: {
-    modalTitle: 'Study in ForkLearn',
-    modalSub: 'Local AI lectures · Region Q&A · Exam practice',
-    studyFile: 'Open in ForkLearn',
-    fileSummary: 'File size {{size}}',
-    features: 'Import an entire course folder in one click for AI outlines, slide-synced lectures, branching Q&A, and exam drills — all stored locally.',
-    openDesktop: 'Open in ForkLearn Desktop',
-    copyLink: 'Copy link for manual import',
-    linkCopied: 'Link copied',
-    notInstalled: 'New to ForkLearn?',
-    downloadApp: 'Download free desktop app',
-  },
   common: {
     cancel: 'Cancel',
     confirm: 'Confirm',

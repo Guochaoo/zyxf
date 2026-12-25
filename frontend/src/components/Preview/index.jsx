@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
-import { Check, Download, Link2, Loader2, Sparkles, X } from 'lucide-react';
+import { Check, Download, Link2, Loader2, X } from 'lucide-react';
 import { getFileUrl } from '../../api.js';
 import {
   downloadFileById,
@@ -22,12 +22,10 @@ import MediaViewer from './MediaViewer.jsx';
 import OfficeViewer from './OfficeViewer.jsx';
 import PreviewUnavailable from './PreviewUnavailable.jsx';
 
-const ForkLearnModal = lazy(() => import('../ForkLearnModal.jsx'));
-
 /**
  * Preview — full-screen overlay for a file.
  *
- * - 顶栏支持复制文件直达分享链接、使用 ForkLearn 打开以及下载原文件。
+ * - 顶栏支持复制文件直达分享链接以及下载原文件。
  * - 预览请求不带 `download=1`，不会记入下载日志；点下载按钮时才带上 `?download=1` 记账。
  */
 export default function Preview({ file, onClose }) {
@@ -35,7 +33,6 @@ export default function Preview({ file, onClose }) {
   const [downloadErr, setDownloadErr] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [forkLearnOpen, setForkLearnOpen] = useState(false);
   const isMobile = useMediaQuery(MEDIA_QUERIES.SM_DOWN);
 
   const mode = useMemo(() => getPreviewMode(file.ext), [file.ext]);
@@ -133,16 +130,6 @@ export default function Preview({ file, onClose }) {
             </button>
             <button
               type="button"
-              onClick={() => setForkLearnOpen(true)}
-              title={t('forklearn.studyFile')}
-              aria-label={t('forklearn.studyFile')}
-              className="inline-flex h-8 items-center justify-center gap-1 rounded-control bg-green-soft px-2.5 text-ui font-medium text-green-text transition-opacity hover:opacity-85 cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden md:inline">{t('forklearn.studyFile')}</span>
-            </button>
-            <button
-              type="button"
               onClick={() => {
                 if (!downloading) download();
               }}
@@ -173,7 +160,7 @@ export default function Preview({ file, onClose }) {
         </div>
 
         {/* Content area */}
-        <div className={`min-h-0 flex-1 bg-inset overflow-auto${forkLearnOpen ? ' invisible' : ''}`}>
+        <div className="min-h-0 flex-1 bg-inset overflow-auto">
           {largeFileWarn && (
             <div className="mx-3 mt-2 sm:mx-4 sm:mt-3 px-3 py-2 rounded-control bg-orange-soft text-meta text-orange-text">
               {t('preview.largeFileHint', { size: formatSize(LARGE_FILE_THRESHOLD) })}
@@ -220,20 +207,6 @@ export default function Preview({ file, onClose }) {
           )}
         </div>
       </div>
-
-      {forkLearnOpen && (
-        <Suspense fallback={null}>
-          <ForkLearnModal
-            target={{
-              id: file.id,
-              folderId: file.folder_id || 0,
-              name: file.name,
-              size: file.size || 0,
-            }}
-            onClose={() => setForkLearnOpen(false)}
-          />
-        </Suspense>
-      )}
     </div>
   );
 

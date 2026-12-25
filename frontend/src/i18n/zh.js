@@ -582,18 +582,6 @@ const zh = {
     copyLink: '复制链接',
     linkCopied: '已复制链接',
   },
-  forklearn: {
-    modalTitle: '在 ForkLearn 中学习',
-    modalSub: '本地 AI 课件精讲 · 框选提问 · 真题刷题',
-    studyFile: '使用ForkLearn打开',
-    fileSummary: '文件大小 {{size}}',
-    features: '支持一键导入整门课的课件与真题，自动生成大纲、逐页同步精讲、划词分支追问与错题复盘，数据完全留在本地。',
-    openDesktop: '打开 ForkLearn 桌面端导入',
-    copyLink: '复制资料链接（供客户端粘贴导入）',
-    linkCopied: '已复制链接',
-    notInstalled: '还没有安装 ForkLearn？',
-    downloadApp: '免费下载桌面端',
-  },
   common: {
     cancel: '取消',
     save: '保存',
