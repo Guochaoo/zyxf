@@ -16,6 +16,8 @@ export default function OAuthCallbackPage() {
     handledRef.current = true;
 
     const authCode = searchParams.get('auth_code');
+    const bindProvider = searchParams.get('bind_provider');
+    const bindStatus = searchParams.get('bind_status');
     if (!authCode) {
       navigate('/login?oauth_error=oauth_state_invalid', { replace: true });
       return;
@@ -23,7 +25,15 @@ export default function OAuthCallbackPage() {
 
     completeOAuthLogin(authCode)
       .then(() => {
-        navigate('/', { replace: true });
+        if (bindProvider && bindStatus) {
+          const qs = new URLSearchParams({
+            bind_provider: bindProvider,
+            bind_status: bindStatus,
+          });
+          navigate(`/?${qs.toString()}`, { replace: true });
+        } else {
+          navigate('/', { replace: true });
+        }
       })
       .catch(() => {
         navigate('/login?oauth_error=oauth_exchange_failed', { replace: true });

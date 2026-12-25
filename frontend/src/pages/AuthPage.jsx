@@ -1,88 +1,26 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useAuth } from '../auth.jsx';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { SocialButton } from '../components/SocialButton.jsx';
 import { API_BASE, getAuthProviders } from '../api.js';
-import { errMsg } from '../utils.js';
 import Toast from '../components/Toast.jsx';
 import useMediaQuery from '../hooks/useMediaQuery.js';
 import { MEDIA_QUERIES } from '../constants/layout.js';
 
 // 原生 WebGL Silk 背景懒加载，并只在品牌面板真正可见时挂载。
-// 面板是 `hidden sm:flex`，但 CSS 隐藏不会阻止 React 挂载——不判断断点的话，手机用户
-// 照样要下载 521 KB 并创建一个 WebGL 上下文，去渲染一块看不见的区域。
 const Silk = lazy(() => import('../components/Silk.jsx'));
 
-/* ─────────────────────────────────────────────────────────
- * AUTH — 登录页。左侧 Silk 品牌面板常驻，右侧登录表单走 fade-up 过渡。
- * ───────────────────────────────────────────────────────── */
-
 const FORM_ANIM = 'fade-up 400ms cubic-bezier(0.23,1,0.32,1) both';
-const INPUT_CLS =
-  'rb-auth-input w-full !rounded-panel border-0 bg-neutral-100 px-3.5 py-2.5 sm:py-3 text-sm text-neutral-900 transition-colors focus:outline-hidden';
-const LABEL_CLS = 'mb-2 block text-xs font-medium text-neutral-700';
-const SUBMIT_CLS =
-  'mt-2 inline-flex w-full items-center justify-center gap-2 rounded-panel bg-neutral-900 px-4 py-2.5 sm:py-3 text-sm font-semibold text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60';
-
-const SubmitButton = ({ loading, idleText, loadingText }) => (
-  <button type="submit" disabled={loading} className={SUBMIT_CLS}>
-    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-    {loading ? loadingText : idleText}
-  </button>
-);
-
-function PasswordInput({ id, value, onChange, autoComplete }) {
-  const { t } = useTranslation();
-  const [showPwd, setShowPwd] = useState(false);
-  return (
-    <div className="relative">
-      <input
-        id={id}
-        type={showPwd ? 'text' : 'password'}
-        className={`${INPUT_CLS} pr-11`}
-        value={value}
-        onChange={onChange}
-        autoComplete={autoComplete}
-      />
-      <button
-        type="button"
-        onClick={() => setShowPwd((v) => !v)}
-        aria-label={showPwd ? t('auth.pwdHide') : t('auth.pwdShow')}
-        className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex w-8 h-8 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-900"
-      >
-        {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-      </button>
-    </div>
-  );
-}
 
 const AuthHeading = ({ title, sub }) => (
-  <div className="mb-5">
+  <div className="mb-6">
     <h1 className="text-[20px] sm:text-[22px] font-semibold leading-tight tracking-tight text-neutral-900">
       {title}
     </h1>
     <p className="mt-1.5 sm:mt-2.5 text-ui sm:text-sm text-neutral-500">{sub}</p>
   </div>
 );
-
-function useSubmit(setErr) {
-  const [busy, setBusy] = useState(false);
-  const run = async (action, fallbackMsg, onSuccess) => {
-    setErr('');
-    setBusy(true);
-    try {
-      await action();
-      onSuccess?.();
-    } catch (error) {
-      setErr(errMsg(error, fallbackMsg));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, run };
-}
 
 const QQ_BRAND_CONFIG = {
   label: 'QQ',
@@ -104,18 +42,14 @@ const OAUTH_ERROR_KEYS = new Set([
   'oauth_exchange_failed',
   'oauth_profile_failed',
   'oauth_team_check_failed',
+  'oauth_identity_taken',
 ]);
 
-function LoginForm() {
-  const { login } = useAuth();
+function OAuthLoginPanel() {
   const { t } = useTranslation();
-  const nav = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
   const [err, setErr] = useState('');
   const [providers, setProviders] = useState([]);
-  const { busy: loading, run } = useSubmit(setErr);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -135,94 +69,57 @@ function LoginForm() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, t]);
 
-  const onSubmit = (e) => {
-    e.preventDefault();
-    run(() => login(username, password), t('auth.loginFail'), () => nav('/'));
-  };
-
   const hasQq = providers.includes('qq');
 
   return (
     <div style={{ animation: FORM_ANIM }}>
       <AuthHeading title={t('auth.welcome')} sub={t('auth.welcomeSub')} />
 
-      <form onSubmit={onSubmit} className="space-y-4">
-        <div>
-          <label className={LABEL_CLS} htmlFor="login-username">
-            {t('auth.usernameOrEmail')}
-          </label>
-          <input
-            id="login-username"
-            className={INPUT_CLS}
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            autoFocus
-            autoComplete="username"
-          />
+      {err && (
+        <div className="mb-4">
+          <Toast type="error" message={err} onClose={() => setErr('')} />
         </div>
+      )}
 
-        <div>
-          <label className={LABEL_CLS} htmlFor="login-password">
-            {t('auth.pwd')}
-          </label>
-          <PasswordInput
-            id="login-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-        </div>
-
-        {err && <Toast type="error" message={err} onClose={() => setErr('')} />}
-        <SubmitButton
-          loading={loading}
-          idleText={t('auth.login')}
-          loadingText={t('auth.loginLoading')}
-        />
-      </form>
-
-      <div className="mt-5">
-        <div className="mb-4 flex items-center gap-3">
-          <span className="h-px flex-1 bg-neutral-200" />
-          <span className="text-xs text-neutral-400">{t('auth.orContinueWith')}</span>
-          <span className="h-px flex-1 bg-neutral-200" />
-        </div>
-        <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
+        <SocialButton
+          brand="github"
+          appearance="black"
+          fullWidth
+          href={`${API_BASE}/auth/oauth/github/start`}
+          className="!h-auto !rounded-panel px-4 py-3"
+        >
+          {t('auth.githubLogin')}
+        </SocialButton>
+        {hasQq ? (
           <SocialButton
-            brand="github"
-            appearance="black"
+            brand="custom"
+            config={QQ_BRAND_CONFIG}
+            appearance="colorful"
             fullWidth
-            href={`${API_BASE}/auth/oauth/github/start`}
-            className="!h-auto !rounded-panel px-4 py-2.5 sm:py-3"
+            href={`${API_BASE}/auth/oauth/qq/start`}
+            className="!h-auto !rounded-panel px-4 py-3"
           >
-            {t('auth.githubLogin')}
+            {t('auth.qqLogin')}
           </SocialButton>
-          {hasQq ? (
-            <SocialButton
-              brand="custom"
-              config={QQ_BRAND_CONFIG}
-              appearance="colorful"
-              fullWidth
-              href={`${API_BASE}/auth/oauth/qq/start`}
-              className="!h-auto !rounded-panel px-4 py-2.5 sm:py-3"
-            >
-              {t('auth.qqLogin')}
-            </SocialButton>
-          ) : (
-            <SocialButton
-              brand="custom"
-              config={QQ_BRAND_CONFIG}
-              appearance="colorful"
-              fullWidth
-              disabled
-              title={t('auth.qqComingSoon')}
-              className="!h-auto !rounded-panel px-4 py-2.5 sm:py-3"
-            >
-              {t('auth.qqLoginSoon')}
-            </SocialButton>
-          )}
-        </div>
+        ) : (
+          <SocialButton
+            brand="custom"
+            config={QQ_BRAND_CONFIG}
+            appearance="colorful"
+            fullWidth
+            disabled
+            title={t('auth.qqComingSoon')}
+            className="!h-auto !rounded-panel px-4 py-3"
+          >
+            {t('auth.qqLoginSoon')}
+          </SocialButton>
+        )}
       </div>
+
+      <p className="mt-5 text-center text-xs leading-relaxed text-neutral-400">
+        {t('auth.bindHint')}
+      </p>
     </div>
   );
 }
@@ -280,14 +177,14 @@ export default function AuthPage() {
               {t('auth.back')}
             </Link>
 
-            <div className="mb-4 sm:mb-8 flex items-center justify-center gap-2.5">
+            <div className="mb-6 sm:mb-8 flex items-center justify-center gap-2.5">
               <img src="/favicon.png" alt={t('auth.brandAlt')} className="h-9 w-9 rounded-full object-cover" />
               <span className="text-[22px] sm:text-[26px] font-bold tracking-tight text-neutral-900">
                 {t('auth.brandAlt')}
               </span>
             </div>
 
-            <LoginForm />
+            <OAuthLoginPanel />
 
             <p className="absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs text-neutral-400 sm:bottom-6">
               {t('auth.providedBy')}

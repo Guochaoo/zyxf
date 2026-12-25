@@ -1,8 +1,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const login = vi.fn();
 const getAuthProviders = vi.fn();
 
 vi.mock('../api.js', () => {
@@ -11,7 +10,6 @@ vi.mock('../api.js', () => {
     default: api,
     API_BASE: '/api',
     TOKEN_KEY: 'zyxf_token',
-    login: (...args) => login(...args),
     getAuthProviders: (...args) => getAuthProviders(...args),
     exchangeOAuthCode: vi.fn(),
   };
@@ -33,20 +31,19 @@ function renderPage(initialEntries = ['/login']) {
   );
 }
 
-describe('AuthPage', () => {
+describe('AuthPage (pure OAuth)', () => {
   beforeEach(() => {
     localStorage.clear();
-    login.mockReset();
     getAuthProviders.mockReset();
     getAuthProviders.mockResolvedValue([]);
   });
 
-  test('renders the login form on /login without register link', () => {
+  test('renders OAuth-only login buttons without password inputs', () => {
     renderPage(['/login']);
     expect(screen.getByText('欢迎回来')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '登录' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('用户名或邮箱')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('密码')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '注册账号' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('邮箱验证码')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: '使用 GitHub 登录' })).toHaveAttribute(
       'href',
       '/api/auth/oauth/github/start'
@@ -74,25 +71,9 @@ describe('AuthPage', () => {
   });
 
   test('shows mapped error toast from oauth_error query parameter', async () => {
-    renderPage(['/login?oauth_error=oauth_denied']);
-    expect(await screen.findByText('已取消授权登录')).toBeInTheDocument();
-  });
-
-  test('submits login credentials', async () => {
-    login.mockResolvedValue({ token: 'tok', user: { id: 1, username: 'admin', role: 'admin' } });
-    renderPage();
-    fireEvent.change(screen.getByLabelText('用户名或邮箱'), { target: { value: 'admin' } });
-    fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'secret123' } });
-    fireEvent.click(screen.getByRole('button', { name: '登录' }));
-    await waitFor(() => expect(login).toHaveBeenCalledWith('admin', 'secret123'));
-  });
-
-  test('shows the backend error message on failed login', async () => {
-    login.mockRejectedValue({ response: { data: { error: '用户名或密码错误' } } });
-    renderPage();
-    fireEvent.change(screen.getByLabelText('用户名或邮箱'), { target: { value: 'admin' } });
-    fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'wrong' } });
-    fireEvent.click(screen.getByRole('button', { name: '登录' }));
-    expect(await screen.findByText('用户名或密码错误')).toBeInTheDocument();
+    renderPage(['/login?oauth_error=oauth_identity_taken']);
+    expect(
+      await screen.findByText('该第三方账号已绑定其他账户，请先在原账户解绑后再试')
+    ).toBeInTheDocument();
   });
 });

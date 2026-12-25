@@ -151,7 +151,7 @@ describe('i18n 字典一致性', () => {
   });
 
   test('中文文案不含未翻译的英文句子', () => {
-    const allow = new Set(['menu.langOptions.en', 'menu.langShort.en']);
+    const allow = new Set(['menu.langOptions.en', 'menu.langShort.en', 'menu.forklearn']);
     const offenders = [];
     const walk = (obj, prefix = '') => {
       for (const [k, v] of Object.entries(obj)) {
@@ -176,10 +176,11 @@ describe('i18n 字典一致性', () => {
     expect(offenders).toEqual([]);
   });
 
-  test('英文提交按钮加载态不再是「前两字 + ing…」拼出的坏词', () => {
-    expect(en.auth.loginLoading).toBe('Signing in…');
-    // 旧实现会产出 Siing…
-    expect(en.auth.loginLoading).not.toMatch(/Siing/);
+  test('纯 OAuth 登录态文案完整（已移除旧密码登录 loginLoading）', () => {
+    expect(en.auth.loginLoading).toBeUndefined();
+    expect(en.auth.oauthCompleting).toBe('Completing sign-in…');
+    expect(en.auth.oauthErrors.oauth_identity_taken).toBeTruthy();
+    expect(zh.auth.oauthErrors.oauth_identity_taken).toBeTruthy();
   });
 
   // 英文界面不该出现中文：源码里的中文只能来自字典或注释。

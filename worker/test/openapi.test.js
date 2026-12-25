@@ -32,6 +32,8 @@ function extractWorkerRoutes() {
     ['search', '/api/search'],
     ['chat', '/api/chat'],
     ['sync', '/api/sync'],
+    ['org', '/api/org'],
+    ['admin', '/api/admin'],
   ];
   const found = new Set(['/health', '/api/health']);
   for (const [name, prefix] of mounts) {

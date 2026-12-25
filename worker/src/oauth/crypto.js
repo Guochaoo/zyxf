@@ -63,12 +63,21 @@ export async function generatePkcePair() {
   return { verifier, challenge };
 }
 
-export async function createOAuthStateCookie({ secret, provider, verifier, isSecure }) {
+export async function createOAuthStateCookie({
+  secret,
+  provider,
+  verifier = null,
+  intent = 'login',
+  bindUserId = null,
+  isSecure,
+}) {
   const state = randomBase64Url(32);
   const payload = {
     provider,
     state,
-    verifier,
+    intent: intent === 'bind' ? 'bind' : 'login',
+    bindUserId: intent === 'bind' ? bindUserId : null,
+    verifier: verifier || null,
     exp: Math.floor(Date.now() / 1000) + OAUTH_STATE_TTL_SEC,
   };
   const encoded = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
@@ -135,10 +144,17 @@ export async function verifyOAuthStateCookie({ cookieHeader, secret, provider, r
     if (!payload || payload.provider !== provider || !payload.exp || payload.exp < now) {
       return null;
     }
+    if (payload.intent === 'bind' && !payload.bindUserId) {
+      return null;
+    }
     if (!safeEqualString(payload.state, returnedState)) {
       return null;
     }
-    return payload;
+    return {
+      ...payload,
+      intent: payload.intent === 'bind' ? 'bind' : 'login',
+      bindUserId: payload.intent === 'bind' ? payload.bindUserId : null,
+    };
   } catch {
     return null;
   }

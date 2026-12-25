@@ -93,7 +93,7 @@ describe('AboutPage 渲染', () => {
 
   test('管理员显示「+」标记（每张卡 + 右下一个）', async () => {
     localStorage.setItem(TOKEN_KEY, 'test-token');
-    apiGetMock.mockResolvedValue({ data: { user: { id: 1, username: 'admin', role: 'admin' } } });
+    apiGetMock.mockResolvedValue({ data: { user: { id: 1, username: 'admin', role: 'doc_admin' } } });
 
     renderAbout();
 

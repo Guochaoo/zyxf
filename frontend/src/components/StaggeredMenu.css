@@ -728,6 +728,18 @@ button.sm-account-action {
   color: var(--ink);
 }
 
+/* 设置按钮（登录/退出左侧）：中性次要色，hover 提亮至主墨色。 */
+.sm-account-action--settings,
+.sm-account-action--settings * {
+  color: var(--ink-2);
+}
+
+.sm-account-action--settings:hover,
+.sm-account-action--settings:hover * {
+  color: var(--ink);
+  background: var(--hover);
+}
+
 /* 登录（游客时右侧按钮）：语义绿。
    面板内全局 `#root .staggered-menu-panel *` 强制黑字，此处用带 ID 的
    更高特异性 + important 覆盖，保证登录/退出图标显示语义色。 */

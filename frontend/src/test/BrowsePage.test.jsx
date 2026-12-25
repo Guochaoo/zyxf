@@ -70,7 +70,7 @@ function renderPage() {
 // 管理员身份：写入 token 并让 /auth/me 返回 admin，等管理入口渲染出来再操作。
 async function renderPageAsAdmin() {
   setToken('test-token');
-  apiGetMock.mockResolvedValue({ data: { user: { id: 1, username: 'admin', role: 'admin' } } });
+  apiGetMock.mockResolvedValue({ data: { user: { id: 1, username: 'admin', role: 'doc_admin' } } });
   const view = renderPage();
   await screen.findByText('新建文件夹');
   return view;

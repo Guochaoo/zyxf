@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "test": "node --test test/worker.test.js test/oauth.test.js test/searchMatch.test.js test/extPolicy.test.js test/openapi.test.js",
+    "test": "node --test test/worker.test.js test/oauth.test.js test/rolesOrg.test.js test/searchMatch.test.js test/extPolicy.test.js test/openapi.test.js",
     "lint": "eslint .",
     "deploy": "wrangler deploy",
     "tail": "wrangler tail",
@@ -13,7 +13,6 @@
     "migrate:remote": "wrangler d1 execute DB --remote --file=schema.sql"
   },
   "dependencies": {
-    "bcryptjs": "^3.0.3",
     "hono": "^4.6.14",
     "pinyin-pro": "^3.29.4"
   },

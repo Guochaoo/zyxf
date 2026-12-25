@@ -42,7 +42,7 @@ describe('OAuthCallbackPage', () => {
   test('exchanges auth_code, saves token, and navigates home', async () => {
     exchangeOAuthCode.mockResolvedValue({
       token: 'jwt_oauth_tok',
-      user: { id: 2, username: 'gh_alice', role: 'admin', display_name: 'Alice' },
+      user: { id: 2, username: 'gh_alice', role: 'doc_admin', display_name: 'Alice' },
     });
     renderCallback('/auth/callback?auth_code=code123');
     await waitFor(() => expect(exchangeOAuthCode).toHaveBeenCalledWith('code123'));

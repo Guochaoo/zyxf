@@ -2,7 +2,7 @@
 // 管理操作与页面级弹窗。展示件在 ./Browse/ 下，数据请求在 ./Browse/use*.js 里。
 // 传给 ItemList 的处理器一律 useCallback（IMPROVE-52）：行组件 memo 依赖
 // 处理器身份稳定，每次渲染换新闭包会让列表行全部跟着重渲染。
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CloudUpload, FolderPlus, Home, RotateCw } from 'lucide-react';
@@ -56,6 +56,7 @@ export default function BrowsePage() {
 
   const [previewing, setPreviewing] = useState(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [category, setCategory] = useState('all');
   const [renameTarget, setRenameTarget] = useState(null);
   const [renameValue, setRenameValue] = useState('');
   const [renaming, setRenaming] = useState(false);
@@ -68,13 +69,84 @@ export default function BrowsePage() {
   const [errorNotice, setErrorNotice] = useState(null);
   const showError = useCallback((message) => setErrorNotice({ id: Date.now(), message }), []);
 
-  // 深链预览：搜索/知识图谱跳转时带 previewFile，等列表数据到位后再打开预览。
+  const closedPreviewIdRef = useRef(null);
+
+  const openPreview = useCallback(
+    (file) => {
+      closedPreviewIdRef.current = null;
+      setPreviewing(file);
+      const params = new URLSearchParams(location.search);
+      if (params.get('preview') !== String(file.id) || location.state?.previewFile) {
+        params.set('preview', String(file.id));
+        navigate(`${location.pathname}?${params.toString()}`, { replace: true, state: null });
+      }
+    },
+    [location.pathname, location.search, location.state, navigate]
+  );
+
+  const closePreview = useCallback(() => {
+    const params = new URLSearchParams(location.search);
+    closedPreviewIdRef.current = params.get('preview');
+    setPreviewing(null);
+    if (params.has('preview') || location.state?.previewFile) {
+      params.delete('preview');
+      const qs = params.toString();
+      navigate(`${location.pathname}${qs ? `?${qs}` : ''}`, { replace: true, state: null });
+    }
+  }, [location.pathname, location.search, location.state, navigate]);
+
+  // 深链预览：支持搜索跳转的 state.previewFile 以及可分享的 URL ?preview=<fileId>
   useEffect(() => {
-    const previewFile = location.state?.previewFile;
-    if (!previewFile || loading || !data) return;
-    setPreviewing(previewFile);
-    navigate(location.pathname, { replace: true, state: null });
-  }, [data, loading, location.pathname, location.state, navigate]);
+    if (loading || !data) return;
+    const stateFile = location.state?.previewFile;
+    if (stateFile) {
+      openPreview(stateFile);
+      return;
+    }
+    const previewParam = new URLSearchParams(location.search).get('preview');
+    if (!previewParam) {
+      closedPreviewIdRef.current = null;
+      return;
+    }
+    if (previewParam === closedPreviewIdRef.current) return;
+    if (!previewing || String(previewing.id) !== previewParam) {
+      const targetId = Number(previewParam);
+      const matched = (data.files || []).find((f) => f.id === targetId);
+      if (matched) setPreviewing(matched);
+    }
+  }, [data, loading, location.search, location.state, openPreview, previewing]);
+
+  useEffect(() => {
+    setCategory('all');
+  }, [folderId]);
+
+  const categoryKeys = useMemo(() => ['all', 'math', 'phychem', 'cs', 'mech', 'general', 'other'], []);
+  const categoryKeywords = useMemo(
+    () => t('browse.categoryKeywords', { returnObjects: true, defaultValue: {} }),
+    [t]
+  );
+
+  const showCategoryBar = folderId === 0 && !loading && (data?.folders?.length || 0) >= 8;
+
+  const displayData = useMemo(() => {
+    if (!data || !showCategoryBar || category === 'all') return data;
+    const kws = Array.isArray(categoryKeywords?.[category]) ? categoryKeywords[category] : [];
+    const extraAscii = category === 'cs' ? ['dsp'] : category === 'other' ? ['acm', 'latex'] : [];
+    const matchName = (name) => {
+      const s = String(name || '');
+      const low = s.toLowerCase();
+      return kws.some((k) => low.includes(String(k).toLowerCase())) || extraAscii.some((k) => low.includes(k));
+    };
+    const filteredFolders = (data.folders || []).filter((f) => matchName(f.name));
+    const filteredIds = new Set(filteredFolders.map((f) => f.id));
+    return {
+      ...data,
+      folders: filteredFolders,
+      ...(data.items
+        ? { items: data.items.filter((it) => it.type !== 'folder' || filteredIds.has(it.id)) }
+        : {}),
+    };
+  }, [category, categoryKeywords, data, showCategoryBar]);
 
   // 管理操作共享骨架：await 动作 → 通知目录树 + 刷新；失败用站内 Toast 提示。
   // notify=false 用于不影响目录树的操作（如删除文件）。
@@ -273,12 +345,35 @@ export default function BrowsePage() {
             );
           })}
         </Breadcrumb>
+        {showCategoryBar && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5" role="tablist" aria-label={t('browse.categories.all')}>
+            {categoryKeys.map((key) => {
+              const active = category === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCategory(key)}
+                  className={`h-7 rounded-pill px-3 text-meta font-medium transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-ink text-page'
+                      : 'bg-field text-ink-2 hover:bg-hover hover:text-ink'
+                  }`}
+                >
+                  {t(`browse.categories.${key}`)}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="bg-surface rounded-panel overflow-hidden">
         {err ? (
           <div className="py-16 text-center text-red">{err}</div>
         ) : (
           <ItemList
-            data={data}
+            data={displayData}
             isLoading={loading}
             sort={sort}
             order={order}
@@ -287,7 +382,7 @@ export default function BrowsePage() {
             dragging={dragging}
             dropZone={dropZone}
             onEnterFolder={onEnterFolder}
-            onPreviewFile={setPreviewing}
+            onPreviewFile={openPreview}
             onDeleteFolder={requestDeleteFolder}
             onDeleteFile={requestDeleteFile}
             onRenameFolder={onRenameFolder}
@@ -314,7 +409,7 @@ export default function BrowsePage() {
             rel="noopener noreferrer"
             className="hover:text-ink-2"
           >
-            陕ICP备2026017448号
+            陕ICP备2026017448号-1
           </a>
         </footer>
       )}
@@ -363,7 +458,7 @@ export default function BrowsePage() {
       {/* 自带 Suspense，避免懒加载浮层时把外层 BrowsePage 整页换成 RouteSkeleton。 */}
       {previewing && (
         <Suspense fallback={null}>
-          <Preview file={previewing} onClose={() => setPreviewing(null)} />
+          <Preview file={previewing} onClose={closePreview} />
         </Suspense>
       )}
       {uploadOpen && (

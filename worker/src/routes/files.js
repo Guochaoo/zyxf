@@ -139,7 +139,7 @@ app.put('/upload', requireAdmin, async (c) => {
   const putResult = await putStorageObject(key, c.req.raw.body, c.env, { contentType });
   const storedSize = typeof putResult?.size === 'number' ? putResult.size : declaredSize;
 
-  const uploader = c.get('user')?.username || 'admin';
+  const uploader = c.get('user')?.display_name || c.get('user')?.id || 'admin';
   const now = Date.now();
 
   let newId;

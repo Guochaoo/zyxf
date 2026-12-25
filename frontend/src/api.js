@@ -166,11 +166,6 @@ export async function chatStream(messages, { onDelta, onFiles, signal } = {}) {
   }
 }
 
-export async function login(username, password) {
-  const { data } = await api.post('/auth/login', { username, password });
-  return data;
-}
-
 export async function getAuthProviders({ signal } = {}) {
   const { data } = await api.get('/auth/providers', { signal });
   return Array.isArray(data?.providers) ? data.providers : [];
@@ -179,6 +174,66 @@ export async function getAuthProviders({ signal } = {}) {
 export async function exchangeOAuthCode(authCode) {
   const { data } = await api.post('/auth/oauth/exchange', { auth_code: authCode });
   return data;
+}
+
+export async function startOAuthBind(provider) {
+  const { data } = await api.post(`/auth/oauth/${encodeURIComponent(provider)}/bind-start`);
+  return data;
+}
+
+export async function getAuthIdentities({ signal } = {}) {
+  const { data } = await api.get('/auth/identities', { signal });
+  return Array.isArray(data?.identities) ? data.identities : [];
+}
+
+export async function unbindAuthIdentity(provider) {
+  const { data } = await api.delete(`/auth/identities/${encodeURIComponent(provider)}`);
+  return data;
+}
+
+export async function getOrgStructure({ signal } = {}) {
+  const { data } = await api.get('/org/structure', { signal });
+  return data;
+}
+
+export async function getAdminUsers(params = {}, { signal } = {}) {
+  const { data } = await api.get('/admin/users', { params, signal });
+  return data;
+}
+
+export async function updateAdminUserRole(userId, role) {
+  const { data } = await api.patch(`/admin/users/${encodeURIComponent(userId)}/role`, { role });
+  return data;
+}
+
+export async function revokeAdminUserSessions(userId) {
+  const { data } = await api.post(`/admin/users/${encodeURIComponent(userId)}/revoke`);
+  return data;
+}
+
+export async function getAdminDepartments({ signal } = {}) {
+  const { data } = await api.get('/admin/departments', { signal });
+  return data;
+}
+
+export async function assignAdminOrgRole(payload) {
+  const { data } = await api.post('/admin/org-roles', payload);
+  return data;
+}
+
+export async function updateAdminOrgRole(roleId, payload) {
+  const { data } = await api.patch(`/admin/org-roles/${roleId}`, payload);
+  return data;
+}
+
+export async function removeAdminOrgRole(roleId) {
+  const { data } = await api.delete(`/admin/org-roles/${roleId}`);
+  return data;
+}
+
+export async function getAdminAuditLogs({ limit = 30, signal } = {}) {
+  const { data } = await api.get('/admin/audit-logs', { params: { limit }, signal });
+  return Array.isArray(data?.logs) ? data.logs : [];
 }
 
 export async function listFolder(id = 0, sort = 'name', order = 'asc', { signal } = {}) {

@@ -13,6 +13,8 @@ import statsRoutes from './routes/stats.js';
 import searchRoutes from './routes/search.js';
 import chatRoutes from './routes/chat.js';
 import syncRoutes, { syncBucketToD1 } from './routes/sync.js';
+import orgRoutes from './routes/org.js';
+import adminRoutes from './routes/admin.js';
 
 const app = new Hono();
 
@@ -68,6 +70,8 @@ api.route('/stats', statsRoutes);
 api.route('/search', searchRoutes);
 api.route('/chat', chatRoutes);
 api.route('/sync', syncRoutes);
+api.route('/org', orgRoutes);
+api.route('/admin', adminRoutes);
 
 app.route('/api', api);
 

@@ -1,89 +1,164 @@
-import { dbGet, dbRun } from '../db.js';
+import { dbAll, dbGet, dbRun } from '../db.js';
 import { randomBase64Url, sha256Hex } from './crypto.js';
+import { generateUserId } from './id.js';
 import { OAUTH_EXCHANGE_CODE_TTL_MS } from '../constants.js';
+import { listUserOrgRoles } from '../org.js';
 
-function buildOAuthUsername(identity) {
-  const base = `gh_${identity.login}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
-  return base || `gh_${identity.providerUid}`;
+function formatIdentityRow(row) {
+  return {
+    provider: row.provider,
+    login: row.login || null,
+    display_name: row.display_name || null,
+    avatar_url: row.avatar_url || null,
+    email: row.email || null,
+    last_login_at: row.last_login_at ?? row.updated_at ?? null,
+    created_at: row.created_at ?? null,
+    updated_at: row.updated_at ?? null,
+  };
 }
 
-export async function upsertGithubUser(db, identity) {
-  const now = Date.now();
-  const targetRole = identity.isTeamAdmin ? 'admin' : 'user';
-
-  const existingIdentity = await dbGet(
+async function findExistingIdentity(db, identity) {
+  if (identity.unionId) {
+    const byUnion = await dbGet(
+      db,
+      'SELECT id, user_id, union_id FROM user_identities WHERE provider = ? AND union_id = ?',
+      identity.provider,
+      identity.unionId
+    );
+    if (byUnion) return byUnion;
+  }
+  return await dbGet(
     db,
-    'SELECT id, user_id FROM user_identities WHERE provider = ? AND provider_uid = ?',
+    'SELECT id, user_id, union_id FROM user_identities WHERE provider = ? AND provider_uid = ?',
     identity.provider,
     identity.providerUid
   );
+}
+
+export async function listUserIdentities(db, userId) {
+  const rows = await dbAll(
+    db,
+    `SELECT provider, login, display_name, avatar_url, email, last_login_at, created_at, updated_at
+     FROM user_identities
+     WHERE user_id = ?
+     ORDER BY created_at ASC, id ASC`,
+    userId
+  );
+  return rows.map(formatIdentityRow);
+}
+
+export async function getUserPublicProfile(db, userId) {
+  const user = await dbGet(
+    db,
+    'SELECT id, role, display_name, avatar_url, email, token_epoch, created_at, updated_at FROM users WHERE id = ?',
+    userId
+  );
+  if (!user) return null;
+
+  const identities = await listUserIdentities(db, userId);
+  const orgRoles = await listUserOrgRoles(db, userId);
+  const primary = identities[0] || null;
+
+  return {
+    id: user.id,
+    role: user.role,
+    display_name: user.display_name || primary?.display_name || primary?.login || null,
+    avatar_url: user.avatar_url || primary?.avatar_url || null,
+    email: user.email || identities.find((i) => i.email)?.email || null,
+    token_epoch: user.token_epoch || 0,
+    created_at: user.created_at ?? null,
+    updated_at: user.updated_at ?? null,
+    identities,
+    org_roles: orgRoles,
+  };
+}
+
+async function backfillUserProfile(db, user, identity, now) {
+  const nextDisplayName = user.display_name || identity.displayName || null;
+  const nextAvatarUrl = user.avatar_url || identity.avatarUrl || null;
+  const nextEmail = user.email || identity.email || null;
+  if (
+    nextDisplayName !== user.display_name ||
+    nextAvatarUrl !== user.avatar_url ||
+    nextEmail !== user.email
+  ) {
+    await dbRun(
+      db,
+      'UPDATE users SET display_name = ?, avatar_url = ?, email = ?, updated_at = ? WHERE id = ?',
+      nextDisplayName,
+      nextAvatarUrl,
+      nextEmail,
+      now,
+      user.id
+    );
+  }
+}
+
+export async function upsertOAuthUser(db, identity) {
+  const now = Date.now();
+  const existingIdentity = await findExistingIdentity(db, identity);
 
   if (existingIdentity) {
     await dbRun(
       db,
       `UPDATE user_identities
-       SET display_name = ?, avatar_url = ?, email = ?, updated_at = ?
+       SET provider_uid = ?, union_id = COALESCE(?, union_id), login = ?, display_name = ?, avatar_url = ?, email = ?, last_login_at = ?, updated_at = ?
        WHERE id = ?`,
-      identity.displayName,
-      identity.avatarUrl,
-      identity.email,
+      identity.providerUid,
+      identity.unionId || null,
+      identity.login || null,
+      identity.displayName || null,
+      identity.avatarUrl || null,
+      identity.email || null,
+      now,
       now,
       existingIdentity.id
     );
 
     const user = await dbGet(
       db,
-      'SELECT id, username, role, email, token_epoch FROM users WHERE id = ?',
+      'SELECT id, role, display_name, avatar_url, email, token_epoch FROM users WHERE id = ?',
       existingIdentity.user_id
     );
 
     if (user) {
-      let nextEpoch = user.token_epoch || 0;
+      // GitHub super_admin 自动提权；已有 super_admin 绝不被常规团队校验降级。
+      let targetRole = user.role;
+      if (identity.isSuperAdmin === true) {
+        targetRole = 'super_admin';
+      } else if (user.role !== 'super_admin' && identity.isTeamAdmin !== null) {
+        targetRole = identity.isTeamAdmin ? 'doc_admin' : 'user';
+      }
       if (user.role !== targetRole) {
-        // 成员被移出 web-admin 或重新加入时同步权限，并递增 token_epoch 让旧角色 JWT 失效。
-        nextEpoch += 1;
         await dbRun(
           db,
-          'UPDATE users SET role = ?, token_epoch = ? WHERE id = ?',
+          'UPDATE users SET role = ?, token_epoch = ?, updated_at = ? WHERE id = ?',
           targetRole,
-          nextEpoch,
+          (user.token_epoch || 0) + 1,
+          now,
           user.id
         );
       }
-      return {
-        id: user.id,
-        username: user.username,
-        role: targetRole,
-        email: identity.email || user.email || null,
-        token_epoch: nextEpoch,
-        display_name: identity.displayName,
-        avatar_url: identity.avatarUrl,
-        provider: identity.provider,
-      };
+      await backfillUserProfile(db, user, identity, now);
+      return await getUserPublicProfile(db, user.id);
     }
   }
 
-  let username = buildOAuthUsername(identity);
-  const collision = await dbGet(db, 'SELECT id FROM users WHERE username = ?', username);
-  if (collision) {
-    username = `gh_${identity.providerUid}`;
-    const idCollision = await dbGet(db, 'SELECT id FROM users WHERE username = ?', username);
-    if (idCollision) {
-      username = `gh_${identity.providerUid}_${randomBase64Url(4)}`;
-    }
-  }
-
-  // password_hash 写入不可匹配的哨兵值，保证纯 OAuth 账号无法走密码登录；
-  // users.email 留空，避免与存量账号的 UNIQUE(email) 冲突或触发隐式合并。
-  const insertUser = await dbRun(
+  const userId = generateUserId(now);
+  const initialRole =
+    identity.isSuperAdmin === true ? 'super_admin' : identity.isTeamAdmin === true ? 'doc_admin' : 'user';
+  await dbRun(
     db,
-    `INSERT INTO users (username, password_hash, role, created_at, email, token_epoch)
-     VALUES (?, '!oauth', ?, ?, NULL, 0)`,
-    username,
-    targetRole,
+    `INSERT INTO users (id, role, display_name, avatar_url, email, token_epoch, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
+    userId,
+    initialRole,
+    identity.displayName || null,
+    identity.avatarUrl || null,
+    identity.email || null,
+    now,
     now
   );
-  const userId = insertUser.lastInsertRowid;
 
   if (existingIdentity) {
     await dbRun(
@@ -96,29 +171,117 @@ export async function upsertGithubUser(db, identity) {
   } else {
     await dbRun(
       db,
-      `INSERT INTO user_identities (user_id, provider, provider_uid, union_id, display_name, avatar_url, email, created_at, updated_at)
-       VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+      `INSERT INTO user_identities (user_id, provider, provider_uid, union_id, login, display_name, avatar_url, email, last_login_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       userId,
       identity.provider,
       identity.providerUid,
-      identity.displayName,
-      identity.avatarUrl,
-      identity.email,
+      identity.unionId || null,
+      identity.login || null,
+      identity.displayName || null,
+      identity.avatarUrl || null,
+      identity.email || null,
+      now,
       now,
       now
     );
   }
 
+  return await getUserPublicProfile(db, userId);
+}
+
+export async function bindIdentityToUser(db, userId, identity) {
+  const now = Date.now();
+  const user = await dbGet(
+    db,
+    'SELECT id, role, display_name, avatar_url, email, token_epoch FROM users WHERE id = ?',
+    userId
+  );
+  if (!user) {
+    const err = new Error('User not found');
+    err.code = 'oauth_user_not_found';
+    throw err;
+  }
+
+  const existing = await findExistingIdentity(db, identity);
+  if (existing && existing.user_id !== userId) {
+    const err = new Error('Identity already bound to another account');
+    err.code = 'oauth_identity_taken';
+    throw err;
+  }
+
+  if (existing) {
+    await dbRun(
+      db,
+      `UPDATE user_identities
+       SET provider_uid = ?, union_id = COALESCE(?, union_id), login = ?, display_name = ?, avatar_url = ?, email = ?, last_login_at = ?, updated_at = ?
+       WHERE id = ?`,
+      identity.providerUid,
+      identity.unionId || null,
+      identity.login || null,
+      identity.displayName || null,
+      identity.avatarUrl || null,
+      identity.email || null,
+      now,
+      now,
+      existing.id
+    );
+  } else {
+    await dbRun(
+      db,
+      `INSERT INTO user_identities (user_id, provider, provider_uid, union_id, login, display_name, avatar_url, email, last_login_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      userId,
+      identity.provider,
+      identity.providerUid,
+      identity.unionId || null,
+      identity.login || null,
+      identity.displayName || null,
+      identity.avatarUrl || null,
+      identity.email || null,
+      now,
+      now,
+      now
+    );
+  }
+
+  // 绑定 GitHub 时按最高匹配权限提权，绝不把 super_admin 降级为 doc_admin。
+  let nextBindRole = user.role;
+  if (identity.isSuperAdmin === true) {
+    nextBindRole = 'super_admin';
+  } else if (identity.isTeamAdmin === true && user.role === 'user') {
+    nextBindRole = 'doc_admin';
+  }
+  if (nextBindRole !== user.role) {
+    await dbRun(
+      db,
+      'UPDATE users SET role = ?, token_epoch = ?, updated_at = ? WHERE id = ?',
+      nextBindRole,
+      (user.token_epoch || 0) + 1,
+      now,
+      userId
+    );
+  }
+  await backfillUserProfile(db, user, identity, now);
+
   return {
-    id: userId,
-    username,
-    role: targetRole,
-    email: identity.email || null,
-    token_epoch: 0,
-    display_name: identity.displayName,
-    avatar_url: identity.avatarUrl,
-    provider: identity.provider,
+    status: existing ? 'already_bound' : 'bound',
+    user: await getUserPublicProfile(db, userId),
   };
+}
+
+export async function unbindIdentity(db, userId, provider) {
+  const target = String(provider || '').toLowerCase();
+  const identities = await listUserIdentities(db, userId);
+  if (!identities.some((i) => i.provider === target)) {
+    return { ok: false, status: 404, error: '未绑定该登录方式' };
+  }
+  // 纯 OAuth 模式下必须至少保留 1 种登录方式，防止用户锁死账号。
+  if (identities.length <= 1) {
+    return { ok: false, status: 400, error: '至少保留一种登录方式，无法解绑' };
+  }
+  await dbRun(db, 'DELETE FROM user_identities WHERE user_id = ? AND provider = ?', userId, target);
+  return { ok: true, user: await getUserPublicProfile(db, userId) };
 }
 
 export async function createExchangeCode(db, userId) {
@@ -149,32 +312,4 @@ export async function consumeExchangeCode(db, rawCode) {
   return row?.user_id ?? null;
 }
 
-export async function getUserPublicProfile(db, userId) {
-  const user = await dbGet(
-    db,
-    'SELECT id, username, role, email, token_epoch FROM users WHERE id = ?',
-    userId
-  );
-  if (!user) return null;
-
-  const identity = await dbGet(
-    db,
-    `SELECT provider, display_name, avatar_url, email
-     FROM user_identities
-     WHERE user_id = ?
-     ORDER BY updated_at DESC
-     LIMIT 1`,
-    userId
-  );
-
-  return {
-    id: user.id,
-    username: user.username,
-    role: user.role,
-    email: user.email || identity?.email || null,
-    token_epoch: user.token_epoch || 0,
-    display_name: identity?.display_name || null,
-    avatar_url: identity?.avatar_url || null,
-    provider: identity?.provider || null,
-  };
-}
+export { upsertOAuthUser as upsertGithubUser };

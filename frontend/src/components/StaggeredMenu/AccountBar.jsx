@@ -1,4 +1,4 @@
-import { CircleUserRound, LogIn, LogOut } from 'lucide-react';
+import { CircleUserRound, LogIn, LogOut, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 // 菜单面板通栏贴底账户条（保持 .sm-account-card 等类名以兼容 GSAP 入场动画）。
@@ -27,7 +27,13 @@ export default function AccountBar({ account, avatarFailed, setAvatarFailed, onA
           </span>
         </button>
       ) : (
-        <>
+        <button
+          type="button"
+          className="sm-account-go"
+          aria-label={t('account.manageAria')}
+          title={t('account.manageAria')}
+          onClick={() => onAction(account.onManage)}
+        >
           <span className="sm-account-avatar" aria-hidden="true">
             {account.avatarUrl && !avatarFailed ? (
               <img
@@ -47,9 +53,20 @@ export default function AccountBar({ account, avatarFailed, setAvatarFailed, onA
               <span className="sm-account-sub">{account.subtitle}</span>
             )}
           </span>
-        </>
+        </button>
       )}
       <span className="sm-account-actions">
+        {account.onSettings && (
+          <button
+            type="button"
+            className="sm-account-action sm-account-action--settings"
+            aria-label={t('settings.openAria')}
+            title={t('settings.openAria')}
+            onClick={() => onAction(account.onSettings)}
+          >
+            <Settings size={17} strokeWidth={1.7} aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           className={`sm-account-action ${account.guest ? 'sm-account-action--login' : 'sm-account-action--logout'}`}

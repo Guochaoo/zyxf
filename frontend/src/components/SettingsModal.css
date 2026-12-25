@@ -1,0 +1,44 @@
+.settings-modal-backdrop {
+  background: rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: settingsFadeIn 180ms var(--ease-out);
+}
+
+[data-theme='dark'] .settings-modal-backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.settings-modal-panel {
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 24px 64px -20px rgba(0, 0, 0, 0.28);
+  animation: settingsPopIn 220ms var(--ease-out);
+}
+
+@keyframes settingsFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes settingsPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-modal-backdrop,
+  .settings-modal-panel {
+    animation: none;
+  }
+}
