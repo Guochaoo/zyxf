@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { requireAdmin } from '../auth.js';
 import { dbAll, dbGet, dbRun } from '../db.js';
+import { getContentType } from '../extPolicy.js';
 import { listStorageObjects } from '../storage.js';
 import { invalidateLibraryCaches } from '../cache.js';
 
@@ -68,7 +69,7 @@ export async function syncBucketToD1(env) {
       filename,
       obj.key,
       obj.size || 0,
-      ext ? `application/${ext}` : 'application/octet-stream',
+      getContentType(ext),
       ext,
       now
     );

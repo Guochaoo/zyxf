@@ -55,6 +55,60 @@ export function normalizeExt(ext) {
   return String(ext || '').toLowerCase().replace(/^\./, '');
 }
 
+const MIME_MAP = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  svg: 'image/svg+xml',
+  bmp: 'image/bmp',
+  ico: 'image/x-icon',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  ogv: 'video/ogg',
+  mov: 'video/quicktime',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  m4a: 'audio/mp4',
+  flac: 'audio/flac',
+  aac: 'audio/aac',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  csv: 'text/csv; charset=utf-8',
+  rtf: 'application/rtf',
+  zip: 'application/zip',
+  rar: 'application/vnd.rar',
+  '7z': 'application/x-7z-compressed',
+  tar: 'application/x-tar',
+  gz: 'application/gzip',
+  tgz: 'application/gzip',
+  bz2: 'application/x-bzip2',
+  json: 'application/json; charset=utf-8',
+  md: 'text/markdown; charset=utf-8',
+  markdown: 'text/markdown; charset=utf-8',
+};
+
+const TEXT_EXTS = new Set([
+  'txt', 'c', 'cpp', 'cc', 'cxx', 'h', 'hpp',
+  'py', 'java', 'js', 'jsx', 'ts', 'tsx', 'html', 'css', 'scss', 'less',
+  'sql', 'sh', 'bash', 'bat', 'cmd', 'tex', 'log', 'ini', 'conf', 'env', 'toml', 'yaml', 'yml', 'xml',
+]);
+
+// Single source of truth for extension -> MIME type (used by upload, /raw, and R2 sync).
+export function getContentType(ext) {
+  const e = normalizeExt(ext);
+  if (MIME_MAP[e]) return MIME_MAP[e];
+  if (TEXT_EXTS.has(e)) return 'text/plain; charset=utf-8';
+  return 'application/octet-stream';
+}
+
 export function isExtAllowed(ext) {
   const e = normalizeExt(ext);
   if (!e) return false;

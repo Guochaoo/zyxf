@@ -518,6 +518,40 @@ paths:
         '413':
           $ref: '#/components/responses/ErrorResponse'
 
+  /api/files/preview-events:
+    post:
+      tags: [files]
+      summary: 上报客户端预览失败/超时/回退事件（仅写结构化日志）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event, viewer]
+              properties:
+                file_id:
+                  type: integer
+                  nullable: true
+                ext:
+                  type: string
+                viewer:
+                  type: string
+                  enum: [pdf, pdfjs, text, markdown, code, image, audio, video, office, docx, spreadsheet, zip]
+                event:
+                  type: string
+                  enum: [error, timeout, fallback]
+                size:
+                  type: integer
+                  nullable: true
+                detail:
+                  type: string
+      responses:
+        '204':
+          description: 已记录
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+
   /api/files/{id}/url:
     get:
       tags: [files]
@@ -568,13 +602,15 @@ paths:
         '200':
           description: 文件内容流
         '206':
-          description: Range 分片内容
+          description: Range 分片内容（含 Content-Range 与 Content-Length）
         '302':
           description: 重定向至外部存储地址
         '400':
           $ref: '#/components/responses/ErrorResponse'
         '404':
           $ref: '#/components/responses/ErrorResponse'
+        '416':
+          description: Range 越界或格式无效
     head:
       tags: [files]
       summary: 获取文件内容元信息头
@@ -617,13 +653,15 @@ paths:
         '200':
           description: 文件内容流
         '206':
-          description: Range 分片内容
+          description: Range 分片内容（含 Content-Range 与 Content-Length）
         '302':
           description: 重定向至外部存储地址
         '400':
           $ref: '#/components/responses/ErrorResponse'
         '404':
           $ref: '#/components/responses/ErrorResponse'
+        '416':
+          description: Range 越界或格式无效
     head:
       tags: [files]
       summary: 带文件名后缀获取文件内容元信息头

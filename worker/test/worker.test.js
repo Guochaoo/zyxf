@@ -680,4 +680,198 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.equal(listCalled, 1);
     assert.ok(!sqls.some((s) => s.includes('download_logs')));
   });
+
+  test('GET /api/files/:id/raw enforces shouldForceDownload and valid HTTP Range headers', async () => {
+    const payload = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    let currentFile = { id: 10, name: '高数讲义.pdf', oss_key: 'zyxf/高数讲义.pdf', ext: 'pdf', size: 10 };
+
+    const rawEnv = {
+      ...mockEnv,
+      DB: {
+        prepare() {
+          return {
+            bind() { return this; },
+            async first() { return currentFile; },
+          };
+        },
+      },
+      BUCKET: {
+        async get(_key, opts) {
+          const r = opts?.range;
+          if (r) {
+            if (typeof r.suffix === 'number') {
+              const len = Math.min(r.suffix, payload.length);
+              const slice = payload.slice(payload.length - len);
+              return {
+                body: slice,
+                size: payload.length,
+                range: { suffix: len },
+                httpEtag: '"etag-1"',
+                writeHttpMetadata() {},
+              };
+            }
+            const start = r.offset || 0;
+            if (start >= payload.length) {
+              return {
+                body: undefined,
+                size: payload.length,
+                range: { offset: start, length: 0 },
+                httpEtag: '"etag-1"',
+                writeHttpMetadata() {},
+              };
+            }
+            const len = Math.min(r.length ?? (payload.length - start), payload.length - start);
+            const slice = payload.slice(start, start + len);
+            return {
+              body: slice,
+              size: payload.length,
+              range: { offset: start, length: len },
+              httpEtag: '"etag-1"',
+              writeHttpMetadata() {},
+            };
+          }
+          return {
+            body: payload,
+            size: payload.length,
+            httpEtag: '"etag-1"',
+            writeHttpMetadata() {},
+          };
+        },
+      },
+    };
+
+    // 1. 合法 Range 返回 206 + Content-Range + Content-Length
+    const partialRes = await app.request(
+      '/api/files/10/raw',
+      { headers: { Range: 'bytes=2-5' } },
+      rawEnv
+    );
+    assert.equal(partialRes.status, 206);
+    assert.equal(partialRes.headers.get('content-range'), 'bytes 2-5/10');
+    assert.equal(partialRes.headers.get('content-length'), '4');
+    assert.equal(partialRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.ok(partialRes.headers.get('content-disposition').startsWith('inline;'));
+    assert.deepEqual(new Uint8Array(await partialRes.arrayBuffer()), new Uint8Array([2, 3, 4, 5]));
+
+    // 2. suffix Range 返回末尾字节
+    const suffixRes = await app.request(
+      '/api/files/10/raw',
+      { headers: { Range: 'bytes=-3' } },
+      rawEnv
+    );
+    assert.equal(suffixRes.status, 206);
+    assert.equal(suffixRes.headers.get('content-range'), 'bytes 7-9/10');
+    assert.equal(suffixRes.headers.get('content-length'), '3');
+
+    // 3. 越界与语法错误 Range 返回 416 + Content-Range: bytes */total
+    const oobRes = await app.request(
+      '/api/files/10/raw',
+      { headers: { Range: 'bytes=50-60' } },
+      rawEnv
+    );
+    assert.equal(oobRes.status, 416);
+    assert.equal(oobRes.headers.get('content-range'), 'bytes */10');
+
+    const badRes = await app.request(
+      '/api/files/10/raw',
+      { headers: { Range: 'bytes=5-2' } },
+      rawEnv
+    );
+    assert.equal(badRes.status, 416);
+
+    // 4. SVG 强制走 attachment（防同源 XSS），PDF 与 PNG 保持 inline
+    currentFile = { id: 11, name: 'xss.svg', oss_key: 'zyxf/xss.svg', ext: 'svg', size: 10 };
+    const svgRes = await app.request('/api/files/11/raw', {}, rawEnv);
+    assert.equal(svgRes.status, 200);
+    assert.ok(svgRes.headers.get('content-disposition').startsWith('attachment;'));
+    assert.equal(svgRes.headers.get('content-type'), 'image/svg+xml');
+  });
+
+  test('PUT /api/files/upload enforces isExtAllowed (rejects unlisted extensions)', async () => {
+    const token = await signToken(
+      { id: 1, username: 'admin', role: 'doc_admin', epoch: 0 },
+      mockEnv.JWT_SECRET
+    );
+    const res = await app.request(
+      '/api/files/upload?filename=icon.svg&folder_id=1&size=4',
+      { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: new Uint8Array(4) },
+      mockEnv
+    );
+    assert.equal(res.status, 400);
+  });
+
+  test('POST /api/sync stores accurate MIME type from getContentType', async () => {
+    const token = await signToken(
+      { id: 1, username: 'admin', role: 'doc_admin', epoch: 0 },
+      mockEnv.JWT_SECRET
+    );
+    const insertedMimes = [];
+    const env = {
+      ...mockEnv,
+      R2_KEY_PREFIX: 'zyxf/',
+      BUCKET: {
+        async list() {
+          return {
+            objects: [
+              { key: 'zyxf/notes.txt', size: 12, uploaded: new Date() },
+              { key: 'zyxf/chart.png', size: 34, uploaded: new Date() },
+            ],
+            truncated: false,
+          };
+        },
+      },
+      DB: {
+        prepare(sql) {
+          let bound = [];
+          return {
+            bind(...args) { bound = args; return this; },
+            async all() { return { results: [] }; },
+            async first() {
+              if (sql.includes('FROM users')) {
+                return { id: 1, username: 'admin', role: 'doc_admin', token_epoch: 0 };
+              }
+              return null;
+            },
+            async run() {
+              if (sql.includes('INSERT INTO files')) {
+                insertedMimes.push(bound[4]);
+              }
+              return { meta: { changes: 1, last_row_id: 7 } };
+            },
+          };
+        },
+      },
+    };
+    const res = await app.request(
+      '/api/sync',
+      { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
+      env
+    );
+    assert.equal(res.status, 200);
+    assert.deepEqual(insertedMimes, ['text/plain; charset=utf-8', 'image/png']);
+  });
+
+  test('POST /api/files/preview-events validates payload and returns 204', async () => {
+    const okRes = await app.request(
+      '/api/files/preview-events',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file_id: 10, ext: 'docx', viewer: 'office', event: 'timeout', size: 1024 }),
+      },
+      mockEnv
+    );
+    assert.equal(okRes.status, 204);
+
+    const badRes = await app.request(
+      '/api/files/preview-events',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: 'invalid', viewer: 'office' }),
+      },
+      mockEnv
+    );
+    assert.equal(badRes.status, 400);
+  });
 });

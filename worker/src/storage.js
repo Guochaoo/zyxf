@@ -65,7 +65,7 @@ export async function copyStorageObject(fromKey, toKey, env) {
 }
 
 /**
- * 列出所有对象（支持 cursor 分页，排除 .preview/ 影子目录）
+ * 列出所有对象（支持 cursor 分页；跳过 `.preview/` 预留前缀，供后续按需转码缓存使用）
  */
 export async function listStorageObjects(env, prefix = '') {
   if (!env.BUCKET) return [];

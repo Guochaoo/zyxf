@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { dbGet, dbRun } from '../db.js';
 import { requireAdmin } from '../auth.js';
-import { BLOCKED_EXTS, normalizeExt } from '../extPolicy.js';
+import { getContentType, isExtAllowed, normalizeExt, shouldForceDownload } from '../extPolicy.js';
 import {
   buildFileDownloadUrl,
   copyStorageObject,
@@ -15,42 +15,71 @@ import { logWarn } from '../logger.js';
 
 const app = new Hono();
 
-const MIME_MAP = {
-  pdf: 'application/pdf',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  svg: 'image/svg+xml',
-  bmp: 'image/bmp',
-  ico: 'image/x-icon',
-  mp4: 'video/mp4',
-  webm: 'video/webm',
-  mp3: 'audio/mpeg',
-  wav: 'audio/wav',
-  ogg: 'audio/ogg',
-  m4a: 'audio/mp4',
-  doc: 'application/msword',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ppt: 'application/vnd.ms-powerpoint',
-  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  xls: 'application/vnd.ms-excel',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  json: 'application/json; charset=utf-8',
-};
+const ALLOWED_PREVIEW_EVENTS = new Set(['error', 'timeout', 'fallback']);
+const ALLOWED_VIEWERS = new Set(['pdf', 'pdfjs', 'text', 'markdown', 'code', 'image', 'audio', 'video', 'office', 'docx', 'spreadsheet', 'zip']);
 
-const TEXT_EXTS = new Set([
-  'txt', 'md', 'markdown', 'c', 'cpp', 'cc', 'cxx', 'h', 'hpp',
-  'py', 'java', 'js', 'jsx', 'ts', 'tsx', 'html', 'css', 'scss',
-  'sql', 'sh', 'bash', 'bat', 'cmd', 'tex', 'log', 'ini', 'conf', 'env', 'toml', 'yaml', 'yml', 'xml'
-]);
+// 解析单段 HTTP Range 头（RFC 9110）：返回 { kind: 'valid', start?, end?, suffix? } / { kind: 'multi' } / { kind: 'invalid' }
+function parseByteRangeHeader(rangeHeader) {
+  const raw = String(rangeHeader || '').trim();
+  if (!raw.toLowerCase().startsWith('bytes=')) return { kind: 'invalid' };
+  const spec = raw.slice(6).trim();
+  if (!spec) return { kind: 'invalid' };
+  if (spec.includes(',')) return { kind: 'multi' };
 
-function getContentType(ext) {
-  const e = (ext || '').toLowerCase();
-  if (MIME_MAP[e]) return MIME_MAP[e];
-  if (TEXT_EXTS.has(e)) return 'text/plain; charset=utf-8';
-  return 'application/octet-stream';
+  const match = spec.match(/^(\d*)-(\d*)$/);
+  if (!match) return { kind: 'invalid' };
+  const [, startStr, endStr] = match;
+  if (!startStr && !endStr) return { kind: 'invalid' };
+
+  if (!startStr) {
+    const suffix = Number(endStr);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return { kind: 'invalid' };
+    return { kind: 'valid', suffix };
+  }
+
+  const start = Number(startStr);
+  if (!Number.isSafeInteger(start) || start < 0) return { kind: 'invalid' };
+  if (!endStr) {
+    return { kind: 'valid', start };
+  }
+
+  const end = Number(endStr);
+  if (!Number.isSafeInteger(end) || end < start) return { kind: 'invalid' };
+  return { kind: 'valid', start, end };
+}
+
+// 基于对象总大小与 R2 返回的 obj.range 计算最终字节区间；不合法或越界返回 null
+function resolveResponseRange(parsed, objRange, totalSize) {
+  if (!Number.isFinite(totalSize) || totalSize <= 0) return null;
+
+  if (objRange && typeof objRange === 'object') {
+    if (typeof objRange.suffix === 'number') {
+      const len = Math.min(objRange.suffix, totalSize);
+      if (len <= 0) return null;
+      return { start: totalSize - len, end: totalSize - 1 };
+    }
+    if (typeof objRange.offset === 'number') {
+      const start = objRange.offset;
+      if (start < 0 || start >= totalSize) return null;
+      const len = typeof objRange.length === 'number' ? objRange.length : totalSize - start;
+      if (len <= 0) return null;
+      const end = Math.min(start + len - 1, totalSize - 1);
+      if (end < start) return null;
+      return { start, end };
+    }
+  }
+
+  if (parsed?.kind === 'valid') {
+    if (parsed.suffix !== undefined) {
+      const len = Math.min(parsed.suffix, totalSize);
+      return len > 0 ? { start: totalSize - len, end: totalSize - 1 } : null;
+    }
+    if (parsed.start >= totalSize) return null;
+    const end = parsed.end !== undefined ? Math.min(parsed.end, totalSize - 1) : totalSize - 1;
+    return end >= parsed.start ? { start: parsed.start, end } : null;
+  }
+
+  return null;
 }
 
 // 辅助：获取对象存储 Key
@@ -99,7 +128,7 @@ app.put('/upload', requireAdmin, async (c) => {
 
   const extMatch = filename.match(/\.([a-zA-Z0-9]+)$/);
   const ext = extMatch ? normalizeExt(extMatch[1]) : '';
-  if (ext && BLOCKED_EXTS.has(ext)) {
+  if (!isExtAllowed(ext)) {
     return c.json({ error: '不支持上传该文件类型' }, 400);
   }
 
@@ -184,6 +213,34 @@ app.put('/upload', requireAdmin, async (c) => {
   );
 });
 
+// 2. 轻量客户端预览异常/超时事件埋点（仅记录结构化日志，用于评估是否需要服务端转码）
+app.post('/preview-events', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== 'object') {
+    return c.json({ error: '无效的事件负载' }, 400);
+  }
+  const event = String(body.event || '');
+  const viewer = String(body.viewer || '');
+  if (!ALLOWED_PREVIEW_EVENTS.has(event) || !ALLOWED_VIEWERS.has(viewer)) {
+    return c.json({ error: '不支持的事件或预览器类型' }, 400);
+  }
+  const fileId = Number.isInteger(Number(body.file_id)) && Number(body.file_id) > 0 ? Number(body.file_id) : null;
+  const ext = normalizeExt(body.ext).slice(0, 16);
+  const detail = typeof body.detail === 'string' ? body.detail.slice(0, 160) : '';
+  const size = Number.isFinite(Number(body.size)) && Number(body.size) >= 0 ? Number(body.size) : null;
+
+  logWarn('preview.client_event', c, null, {
+    file_id: fileId,
+    ext,
+    viewer,
+    event,
+    size,
+    detail,
+  });
+
+  return c.body(null, 204);
+});
+
 // 3. 获取文件下载/预览 URL（仅 download=1 时记入下载日志）
 app.get('/:id/url', async (c) => {
   const id = parseInt(c.req.param('id'), 10);
@@ -258,15 +315,60 @@ const handleRaw = async (c) => {
 
   if (c.env.BUCKET) {
     const rangeHeader = c.req.header('range');
-    const obj = await c.env.BUCKET.get(file.oss_key, {
-      range: rangeHeader ? c.req.raw.headers : undefined,
-    });
+    const parsedRange = rangeHeader ? parseByteRangeHeader(rangeHeader) : null;
+
+    if (parsedRange?.kind === 'invalid') {
+      const total = Number.isFinite(file.size) ? file.size : '*';
+      return new Response(null, {
+        status: 416,
+        headers: {
+          'Content-Range': `bytes */${total}`,
+          'Accept-Ranges': 'bytes',
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
+        },
+      });
+    }
+
+    const r2RangeOption =
+      parsedRange?.kind === 'valid'
+        ? parsedRange.suffix !== undefined
+          ? { suffix: parsedRange.suffix }
+          : parsedRange.end !== undefined
+            ? { offset: parsedRange.start, length: parsedRange.end - parsedRange.start + 1 }
+            : { offset: parsedRange.start }
+        : undefined;
+
+    const obj = await c.env.BUCKET.get(
+      file.oss_key,
+      r2RangeOption ? { range: r2RangeOption } : undefined
+    );
     if (!obj) return c.json({ error: '对象在存储中不存在' }, 404);
 
+    const totalSize = typeof obj.size === 'number' ? obj.size : Number(file.size || 0);
+    let resolvedRange = null;
+
+    if (r2RangeOption) {
+      resolvedRange = resolveResponseRange(parsedRange, obj.range, totalSize);
+      if (!resolvedRange || !obj.body) {
+        await obj.body?.cancel?.().catch(() => {});
+        return new Response(null, {
+          status: 416,
+          headers: {
+            'Content-Range': `bytes */${totalSize}`,
+            'Accept-Ranges': 'bytes',
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges',
+          },
+        });
+      }
+    }
+
     const headers = new Headers();
-    obj.writeHttpMetadata(headers);
-    headers.set('etag', obj.httpEtag);
+    obj.writeHttpMetadata?.(headers);
+    if (obj.httpEtag) headers.set('etag', obj.httpEtag);
     headers.set('cache-control', 'public, max-age=31536000, immutable');
+    headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('Access-Control-Allow-Origin', '*');
     headers.set('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
     headers.set('Access-Control-Allow-Headers', 'Range, Content-Type');
@@ -276,8 +378,7 @@ const handleRaw = async (c) => {
     headers.delete('X-Frame-Options');
     headers.delete('Cross-Origin-Opener-Policy');
 
-    // 确保 content-type 正确
-    const ext = (file.ext || '').toLowerCase();
+    const ext = normalizeExt(file.ext);
     if (!headers.get('content-type') || headers.get('content-type') === 'application/octet-stream') {
       const detected = getContentType(ext);
       if (detected !== 'application/octet-stream') {
@@ -285,17 +386,23 @@ const handleRaw = async (c) => {
       }
     }
 
-    if (!rangeHeader && obj.size) {
-      headers.set('content-length', String(obj.size));
-    }
-
-    const isDownload = c.req.query('download') === '1' || ['zip', 'rar', '7z', 'tar', 'gz', 'exe'].includes(ext);
+    const isDownload = c.req.query('download') === '1' || shouldForceDownload(ext);
     const disposition = isDownload ? 'attachment' : 'inline';
     headers.set('content-disposition', `${disposition}; filename*=UTF-8''${encodeURIComponent(file.name)}`);
 
-    const status = rangeHeader ? 206 : 200;
+    if (r2RangeOption && obj.range && resolvedRange) {
+      const chunkLength = resolvedRange.end - resolvedRange.start + 1;
+      headers.set('content-range', `bytes ${resolvedRange.start}-${resolvedRange.end}/${totalSize}`);
+      headers.set('content-length', String(chunkLength));
+      return new Response(obj.body, { status: 206, headers });
+    }
+
+    if (Number.isFinite(totalSize) && totalSize >= 0) {
+      headers.set('content-length', String(totalSize));
+    }
+
     return new Response(obj.body, {
-      status,
+      status: 200,
       headers,
     });
   }

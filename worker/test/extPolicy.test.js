@@ -7,6 +7,7 @@ import {
   isExtAllowed,
   shouldForceDownload,
   INLINE_SAFE_EXTS,
+  getContentType,
 } from '../src/extPolicy.js';
 
 describe('extPolicy', () => {
@@ -70,5 +71,26 @@ describe('extPolicy', () => {
     for (const ext of ['zip', 'rar', '7z']) {
       assert.ok(!INLINE_SAFE_EXTS.has(ext));
     }
+  });
+
+  test('shouldForceDownload: svg/html/unknown forced to attachment; raster images allowed inline', () => {
+    assert.ok(shouldForceDownload('svg'));
+    assert.ok(shouldForceDownload('html'));
+    assert.ok(shouldForceDownload('xhtml'));
+    assert.ok(shouldForceDownload('js'));
+    assert.ok(!shouldForceDownload('png'));
+    assert.ok(!shouldForceDownload('jpg'));
+    assert.ok(!shouldForceDownload('webp'));
+  });
+
+  test('getContentType maps documents, images, text and archives accurately', () => {
+    assert.equal(getContentType('pdf'), 'application/pdf');
+    assert.equal(getContentType('.PNG'), 'image/png');
+    assert.equal(getContentType('txt'), 'text/plain; charset=utf-8');
+    assert.equal(getContentType('md'), 'text/markdown; charset=utf-8');
+    assert.equal(getContentType('mp4'), 'video/mp4');
+    assert.equal(getContentType('zip'), 'application/zip');
+    assert.equal(getContentType('docx'), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    assert.equal(getContentType('unknownxyz'), 'application/octet-stream');
   });
 });
