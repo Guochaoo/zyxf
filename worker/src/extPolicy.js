@@ -18,9 +18,9 @@ export const BLOCKED_EXTS = new Set([
   'dll', 'so', 'dylib',
 ]);
 
-// Archives (and ForkLearn course packages) are download-only; unknown types are also forced to download at
+// Archives are download-only; unknown types are also forced to download at
 // serve time.
-export const ARCHIVE_EXTS = new Set(['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'forklearn']);
+export const ARCHIVE_EXTS = new Set(['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2']);
 
 // Only these file types are allowed for upload.
 // Archives are download-only. Macro-enabled Office formats (docm/dotm/xlsm/xltm/

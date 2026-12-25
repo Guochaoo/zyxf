@@ -27,8 +27,7 @@ const ForkLearnModal = lazy(() => import('../ForkLearnModal.jsx'));
 /**
  * Preview — full-screen overlay for a file.
  *
- * - Office 文档优先使用后端 .preview/ 影子 PDF 走 PdfViewer 秒开预览，无影子 PDF 时回落 OfficeViewer；
- * - 顶栏支持复制文件直达分享链接、在 ForkLearn 中学习以及下载原文件。
+ * - 顶栏支持复制文件直达分享链接、使用 ForkLearn 打开以及下载原文件。
  * - 预览请求不带 `download=1`，不会记入下载日志；点下载按钮时才带上 `?download=1` 记账。
  */
 export default function Preview({ file, onClose }) {
@@ -36,37 +35,30 @@ export default function Preview({ file, onClose }) {
   const [downloadErr, setDownloadErr] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [forceOffice, setForceOffice] = useState(false);
   const [forkLearnOpen, setForkLearnOpen] = useState(false);
   const isMobile = useMediaQuery(MEDIA_QUERIES.SM_DOWN);
 
   const mode = useMemo(() => getPreviewMode(file.ext), [file.ext]);
-  const [link, setLink] = useState({ url: null, previewUrl: null, loading: mode !== 'none', error: null });
+  const [link, setLink] = useState({ url: null, loading: mode !== 'none', error: null });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    setForceOffice(false);
     if (mode === 'none') {
-      setLink({ url: null, previewUrl: null, loading: false, error: null });
+      setLink({ url: null, loading: false, error: null });
       return undefined;
     }
     const controller = new AbortController();
     let cancelled = false;
-    setLink({ url: null, previewUrl: null, loading: true, error: null });
+    setLink({ url: null, loading: true, error: null });
 
     getFileUrl(file.id, { signal: controller.signal })
       .then((meta) => {
         if (!cancelled) {
-          setLink({
-            url: meta.url,
-            previewUrl: meta.preview_url || null,
-            loading: false,
-            error: null,
-          });
+          setLink({ url: meta.url, loading: false, error: null });
         }
       })
       .catch((error) => {
-        if (!cancelled) setLink({ url: null, previewUrl: null, loading: false, error });
+        if (!cancelled) setLink({ url: null, loading: false, error });
       });
 
     return () => {
@@ -104,8 +96,6 @@ export default function Preview({ file, onClose }) {
   const largeFileWarn = isMobile && mode === 'none' && isLargeFile(file.size);
   const panelRef = useModalDialog({ onClose });
   const linkError = link.error ? errMsg(link.error, t('preview.urlFailed')) : '';
-
-  const useShadowPdf = mode === 'office' && Boolean(link.previewUrl) && !forceOffice;
 
   const overlay = (
     <div
@@ -149,7 +139,7 @@ export default function Preview({ file, onClose }) {
               className="inline-flex h-8 items-center justify-center gap-1 rounded-control bg-green-soft px-2.5 text-ui font-medium text-green-text transition-opacity hover:opacity-85 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden md:inline">{t('forklearn.studyShort')}</span>
+              <span className="hidden md:inline">{t('forklearn.studyFile')}</span>
             </button>
             <button
               type="button"
@@ -190,7 +180,7 @@ export default function Preview({ file, onClose }) {
             </div>
           )}
 
-          {mode === 'none' && <PreviewUnavailable ext={file.ext} onDownload={download} />}
+          {mode === 'none' && <PreviewUnavailable onDownload={download} />}
 
           {mode !== 'none' && link.loading && (
             <div className="h-full flex flex-col items-center justify-center text-ink-2 gap-2">
@@ -213,16 +203,7 @@ export default function Preview({ file, onClose }) {
 
           {mode !== 'none' && !link.loading && !linkError && link.url && (
             mode === 'pdf' ? (
-              <PdfViewer url={link.url} name={file.name} size={file.size} onDownload={download} />
-            ) : useShadowPdf ? (
-              <PdfViewer
-                url={link.previewUrl}
-                name={file.name}
-                size={file.size}
-                onDownload={download}
-                isShadowPdf
-                onSwitchOffice={() => setForceOffice(true)}
-              />
+              <PdfViewer url={link.url} name={file.name} onDownload={download} />
             ) : mode === 'text' ? (
               <TextViewer url={link.url} onDownload={download} />
             ) : mode === 'image' ? (
@@ -234,7 +215,7 @@ export default function Preview({ file, onClose }) {
             ) : mode === 'office' ? (
               <OfficeViewer url={link.url} name={file.name} onDownload={download} />
             ) : (
-              <PreviewUnavailable ext={file.ext} onDownload={download} />
+              <PreviewUnavailable onDownload={download} />
             )
           )}
         </div>
@@ -244,7 +225,6 @@ export default function Preview({ file, onClose }) {
         <Suspense fallback={null}>
           <ForkLearnModal
             target={{
-              kind: 'file',
               id: file.id,
               folderId: file.folder_id || 0,
               name: file.name,

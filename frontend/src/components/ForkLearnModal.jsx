@@ -17,22 +17,15 @@ export default function ForkLearnModal({ target, onClose }) {
   const panelRef = useModalDialog({ onClose });
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://zyxf.top';
-  const isFolder = target?.kind === 'folder';
   const params = new URLSearchParams({
     source: 'zyxf',
     origin,
-    ...(isFolder
-      ? { folderId: String(target.id || 0) }
-      : {
-          fileId: String(target.id || 0),
-          ...(target.folderId ? { folderId: String(target.folderId) } : {}),
-        }),
+    fileId: String(target?.id || 0),
+    ...(target?.folderId ? { folderId: String(target.folderId) } : {}),
     ...(target?.name ? { title: target.name } : {}),
   });
   const deepLink = `forklearn://import?${params.toString()}`;
-  const shareUrl = isFolder
-    ? `${origin}${target.id ? `/folder/${target.id}` : '/'}`
-    : `${origin}${target.folderId ? `/folder/${target.folderId}` : '/'}?preview=${target.id}`;
+  const shareUrl = `${origin}${target?.folderId ? `/folder/${target.folderId}` : '/'}?preview=${target?.id}`;
 
   const handleOpenApp = useCallback(() => {
     window.location.href = deepLink;
@@ -88,23 +81,7 @@ export default function ForkLearnModal({ target, onClose }) {
         <div className="mt-4 rounded-card bg-inset p-3.5 space-y-1.5">
           <div className="text-ui font-medium text-ink break-words">{target.name}</div>
           <div className="text-meta text-ink-3">
-            {isFolder
-              ? (target.folderCount ?? 0) > 0 && (target.fileCount ?? 0) > 0
-                ? t('forklearn.folderMixedSummary', {
-                    folders: target.folderCount,
-                    count: target.fileCount,
-                    size: formatSize(target.totalSize ?? 0),
-                  })
-                : (target.folderCount ?? 0) > 0
-                  ? t('forklearn.folderSubSummary', {
-                      folders: target.folderCount,
-                      size: formatSize(target.totalSize ?? 0),
-                    })
-                  : t('forklearn.folderSummary', {
-                      count: target.fileCount ?? 0,
-                      size: formatSize(target.totalSize ?? 0),
-                    })
-              : t('forklearn.fileSummary', { size: formatSize(target.size ?? 0) })}
+            {t('forklearn.fileSummary', { size: formatSize(target.size ?? 0) })}
           </div>
           <p className="pt-1 text-meta text-ink-2 leading-relaxed">
             {t('forklearn.features')}

@@ -1,9 +1,7 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, ExternalLink, Folder, Loader2, RotateCw, Sparkles } from 'lucide-react';
+import { ChevronRight, Folder, Loader2, RotateCw } from 'lucide-react';
 import FileIcon from './FileIcon.jsx';
-
-const FORKLEARN_SEARCH_URL = 'https://forklearn.ythqwq.xyz/?from=zyxf-ai';
 
 /* ─────────────────────────────────────────────────────────
  * AI 搜索卡（搜索候选框顶部，DESIGN.md §4）
@@ -120,20 +118,6 @@ export default function AiSearchCard({ query, ai, onOpenItem }) {
               {hits.map((item) => (
                 <ItemRow key={`${item.type}-${item.id}`} item={item} onOpen={onOpenItem} />
               ))}
-            </div>
-            <div className="border-t border-line px-3 py-2">
-              <a
-                href={FORKLEARN_SEARCH_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-2 text-caption text-ink-3 transition-colors hover:text-ink"
-              >
-                <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-green-text" />
-                  <span className="truncate">{t('aiSearch.forklearnTip')}</span>
-                </span>
-                <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
-              </a>
             </div>
           </>
         )}

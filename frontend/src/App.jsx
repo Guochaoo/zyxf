@@ -82,16 +82,16 @@ export default function App() {
         ? [{ label: t('menu.admin'), ariaLabel: t('menu.adminAria'), link: '/admin' }]
         : []),
       {
-        label: t('menu.forklearn'),
-        ariaLabel: t('menu.forklearnAria'),
-        link: FORKLEARN_URL,
+        label: t('menu.dzhz'),
+        ariaLabel: t('menu.dzhzAria'),
+        link: DZHZ_URL,
         external: true,
         externalIcon: true,
       },
       {
-        label: t('menu.dzhz'),
-        ariaLabel: t('menu.dzhzAria'),
-        link: DZHZ_URL,
+        label: t('menu.forklearn'),
+        ariaLabel: t('menu.forklearnAria'),
+        link: FORKLEARN_URL,
         external: true,
         externalIcon: true,
       },

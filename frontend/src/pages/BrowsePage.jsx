@@ -5,7 +5,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, CloudUpload, FolderPlus, Home, RotateCw, Sparkles } from 'lucide-react';
+import { CloudUpload, FolderPlus, Home, RotateCw } from 'lucide-react';
 import {
   createFolder,
   deleteFile,
@@ -31,7 +31,6 @@ import { FloatingPill, ToolbarIconButton } from './Browse/primitives.jsx';
 // 非首屏浮层按需加载，避免首屏解析全部预览器与上传弹窗代码。
 const Preview = lazy(() => import('../components/Preview/index.jsx'));
 const UploadDialog = lazy(() => import('../components/UploadDialog.jsx'));
-const ForkLearnModal = lazy(() => import('../components/ForkLearnModal.jsx'));
 
 export default function BrowsePage() {
   const { id: idParam } = useParams();
@@ -57,10 +56,7 @@ export default function BrowsePage() {
 
   const [previewing, setPreviewing] = useState(null);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [forkLearnTarget, setForkLearnTarget] = useState(null);
   const [category, setCategory] = useState('all');
-  const [zipProgress, setZipProgress] = useState(null); // { done, total } | null
-  const zipAbortRef = useRef(null);
   const [renameTarget, setRenameTarget] = useState(null);
   const [renameValue, setRenameValue] = useState('');
   const [renaming, setRenaming] = useState(false);
@@ -120,7 +116,6 @@ export default function BrowsePage() {
     }
   }, [data, loading, location.search, location.state, openPreview, previewing]);
 
-  useEffect(() => () => zipAbortRef.current?.abort(), []);
   useEffect(() => {
     setCategory('all');
   }, [folderId]);
@@ -152,37 +147,6 @@ export default function BrowsePage() {
         : {}),
     };
   }, [category, categoryKeywords, data, showCategoryBar]);
-
-  const folderFiles = useMemo(() => data?.files || [], [data]);
-  const folderSubfolders = useMemo(() => data?.folders || [], [data]);
-  const folderTotalSize = useMemo(
-    () =>
-      folderFiles.reduce((sum, f) => sum + (Number(f.size) || 0), 0) +
-      folderSubfolders.reduce((sum, f) => sum + (Number(f.size) || 0), 0),
-    [folderFiles, folderSubfolders]
-  );
-
-  const handleZipFolder = useCallback(async () => {
-    if (zipProgress || folderFiles.length === 0) return;
-    const controller = new AbortController();
-    zipAbortRef.current = controller;
-    setZipProgress({ done: 0, total: folderFiles.length });
-    try {
-      const { downloadFilesAsZip } = await import('../utils/zipDownload.js');
-      const folderName = data?.folder?.name || t('tree.home');
-      await downloadFilesAsZip(folderFiles, folderName, getFileUrl, {
-        signal: controller.signal,
-        onProgress: (p) => setZipProgress(p),
-      });
-    } catch (e) {
-      if (e?.name !== 'AbortError') {
-        showError(errMsg(e, t('browse.zipError')));
-      }
-    } finally {
-      zipAbortRef.current = null;
-      setZipProgress(null);
-    }
-  }, [data?.folder?.name, folderFiles, showError, t, zipProgress]);
 
   // 管理操作共享骨架：await 动作 → 通知目录树 + 刷新；失败用站内 Toast 提示。
   // notify=false 用于不影响目录树的操作（如删除文件）。
@@ -362,63 +326,25 @@ export default function BrowsePage() {
         />
       )}
 
-      {/* Body: breadcrumb trail + folder quick actions + full-width file list (two-column layout). */}
+      {/* Body: breadcrumb trail + full-width file list (two-column layout). */}
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Breadcrumb ariaLabel={t('browse.breadcrumbAria')}>
-            <BreadcrumbItem icon={Home} to={folderId === 0 ? undefined : '/'} current={folderId === 0}>
-              {t('tree.home')}
-            </BreadcrumbItem>
-            {trail.map((seg, idx) => {
-              const isLast = idx === trail.length - 1;
-              return (
-                <BreadcrumbItem
-                  key={seg.id}
-                  to={isLast ? undefined : `/folder/${seg.id}`}
-                  current={isLast}
-                >
-                  {seg.name}
-                </BreadcrumbItem>
-              );
-            })}
-          </Breadcrumb>
-          {folderId !== 0 && !loading && data && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {folderFiles.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleZipFolder}
-                  disabled={Boolean(zipProgress)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-control bg-field px-2.5 text-meta font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink disabled:opacity-60 cursor-pointer"
-                >
-                  <Archive className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {zipProgress
-                      ? t('browse.zipping', { done: zipProgress.done, total: zipProgress.total })
-                      : t('browse.downloadFolderZip', { count: folderFiles.length })}
-                  </span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() =>
-                  setForkLearnTarget({
-                    kind: 'folder',
-                    id: folderId,
-                    name: data.folder?.name || '',
-                    folderCount: folderSubfolders.length,
-                    fileCount: folderFiles.length,
-                    totalSize: folderTotalSize,
-                  })
-                }
-                className="inline-flex h-8 items-center gap-1.5 rounded-control bg-green-soft px-2.5 text-meta font-medium text-green-text transition-opacity hover:opacity-85 cursor-pointer"
+        <Breadcrumb ariaLabel={t('browse.breadcrumbAria')}>
+          <BreadcrumbItem icon={Home} to={folderId === 0 ? undefined : '/'} current={folderId === 0}>
+            {t('tree.home')}
+          </BreadcrumbItem>
+          {trail.map((seg, idx) => {
+            const isLast = idx === trail.length - 1;
+            return (
+              <BreadcrumbItem
+                key={seg.id}
+                to={isLast ? undefined : `/folder/${seg.id}`}
+                current={isLast}
               >
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('forklearn.studyFolder')}</span>
-              </button>
-            </div>
-          )}
-        </div>
+                {seg.name}
+              </BreadcrumbItem>
+            );
+          })}
+        </Breadcrumb>
         {showCategoryBar && (
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5" role="tablist" aria-label={t('browse.categories.all')}>
             {categoryKeys.map((key) => {
@@ -533,11 +459,6 @@ export default function BrowsePage() {
       {previewing && (
         <Suspense fallback={null}>
           <Preview file={previewing} onClose={closePreview} />
-        </Suspense>
-      )}
-      {forkLearnTarget && (
-        <Suspense fallback={null}>
-          <ForkLearnModal target={forkLearnTarget} onClose={() => setForkLearnTarget(null)} />
         </Suspense>
       )}
       {uploadOpen && (

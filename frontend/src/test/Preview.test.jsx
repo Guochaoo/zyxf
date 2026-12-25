@@ -173,30 +173,12 @@ describe('Preview：图片类渲染', () => {
   });
 });
 
-describe('Preview：Office 类走影子 PDF 优先预览，无影子 PDF 时回退微软在线预览', () => {
-  test('无 preview_url 时渲染微软 Office Web Viewer iframe', async () => {
+describe('Preview：Office 类走微软在线预览', () => {
+  test('渲染微软 Office Web Viewer iframe', async () => {
     getFileUrlMock.mockResolvedValue({ url: 'https://oss.test/syllabus.docx' });
     render(<Preview file={docFile} onClose={() => {}} />);
     const frame = await screen.findByTitle('syllabus.docx', {}, FIND);
     expect(frame.tagName).toBe('IFRAME');
     expect(frame.getAttribute('src')).toContain('view.officeapps.live.com');
-  });
-
-  test('有 preview_url 时默认走 PdfViewer 渲染，并可切回微软在线预览', async () => {
-    getFileUrlMock.mockResolvedValue({
-      url: 'https://oss.test/syllabus.docx',
-      preview_url: 'https://oss.test/.preview/syllabus.docx.pdf',
-      preview_ext: 'pdf',
-    });
-    fetch.mockResolvedValue({ ok: true, blob: async () => ({ type: 'application/pdf' }) });
-
-    render(<Preview file={docFile} onClose={() => {}} />);
-    const pdfFrame = await screen.findByTitle('syllabus.docx', {}, FIND);
-    expect(pdfFrame.getAttribute('src')).toBe('blob:mock-pdf');
-    expect(fetch).toHaveBeenCalledWith('https://oss.test/.preview/syllabus.docx.pdf');
-
-    fireEvent.click(screen.getByRole('button', { name: '切换微软在线预览' }));
-    const officeFrame = await screen.findByTitle('syllabus.docx', {}, FIND);
-    expect(officeFrame.getAttribute('src')).toContain('view.officeapps.live.com');
   });
 });

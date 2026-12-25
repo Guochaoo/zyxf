@@ -29,7 +29,6 @@ CREATE TABLE IF NOT EXISTS files (
   folder_id INTEGER,
   name TEXT NOT NULL,
   oss_key TEXT NOT NULL UNIQUE,
-  preview_key TEXT,
   size INTEGER NOT NULL,
   mime_type TEXT,
   ext TEXT,
