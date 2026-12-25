@@ -74,13 +74,15 @@ export function isLargeFile(size) {
 }
 
 // 能在浏览器里直接看、不必下载的类型。
-//   pdf    → 浏览器自带 PDF 阅读器
-//   text   → 纯文本 / 代码 / Markdown 渲染
-//   image  → 图片自适应缩放查看
-//   audio  → 原生音频播放器
-//   video  → 原生视频播放器
-//   office → 微软官方 Office Web Viewer
-//   none   → 压缩包或二进制可执行文件，提示下载
+//   pdf         → 桌面端原生 PDF 阅读器 / 移动端按需 PDF.js
+//   text        → 纯文本 / 代码高亮 / Markdown 渲染
+//   image       → 图片自适应缩放、旋转与手势查看
+//   audio       → 原生音频播放器
+//   video       → 原生视频播放器
+//   office      → 微软 Office Web Viewer + 按需本地回退（DOCX / XLSX）
+//   spreadsheet → 纯前端表格预览（CSV）
+//   zip         → Range 读取 Central Directory 的压缩包目录树预览
+//   none        → 其他压缩包或二进制可执行文件，提示下载
 export function getPreviewMode(ext) {
   const e = normalizeExt(ext);
   if (!e) return 'none';
@@ -115,6 +117,16 @@ export function getPreviewMode(ext) {
   // 微软 Office 类
   if (['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'].includes(e)) {
     return 'office';
+  }
+
+  // CSV 直接走纯前端表格预览
+  if (e === 'csv') {
+    return 'spreadsheet';
+  }
+
+  // ZIP 压缩包支持 Range 目录清单预览
+  if (e === 'zip') {
+    return 'zip';
   }
 
   return 'none';

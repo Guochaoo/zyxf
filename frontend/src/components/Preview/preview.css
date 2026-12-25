@@ -1,0 +1,179 @@
+/* 仅由懒加载的 MarkdownRenderer / CodeHighlighter / DocxLocalViewer 按需引入，绝不进入首屏 CSS */
+
+.preview-prose {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.75;
+  word-break: break-word;
+}
+
+.preview-prose h1,
+.preview-prose h2,
+.preview-prose h3,
+.preview-prose h4 {
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 1.4em;
+  margin-bottom: 0.6em;
+}
+
+.preview-prose h1 {
+  font-size: 1.55em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--line);
+}
+
+.preview-prose h2 {
+  font-size: 1.3em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--line);
+}
+
+.preview-prose h3 {
+  font-size: 1.12em;
+}
+
+.preview-prose p {
+  margin: 0.75em 0;
+}
+
+.preview-prose a {
+  color: var(--brand-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.preview-prose ul,
+.preview-prose ol {
+  margin: 0.75em 0;
+  padding-left: 1.6em;
+}
+
+.preview-prose ul {
+  list-style: disc;
+}
+
+.preview-prose ol {
+  list-style: decimal;
+}
+
+.preview-prose li {
+  margin: 0.25em 0;
+}
+
+.preview-prose blockquote {
+  margin: 0.9em 0;
+  padding: 0.25em 1em;
+  border-left: 3px solid var(--line-strong);
+  color: var(--ink-2);
+  background: var(--field);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.preview-prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--field);
+  padding: 0.15em 0.35em;
+  border-radius: var(--radius-xs);
+}
+
+.preview-prose pre {
+  margin: 0.9em 0;
+  padding: 0.9em 1em;
+  background: var(--field);
+  border-radius: var(--radius-control);
+  overflow-x: auto;
+  line-height: 1.55;
+}
+
+.preview-prose pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.preview-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+  font-size: 13px;
+}
+
+.preview-prose th,
+.preview-prose td {
+  border: 1px solid var(--line);
+  padding: 0.45em 0.7em;
+  text-align: left;
+  vertical-align: top;
+}
+
+.preview-prose th {
+  background: var(--field);
+  font-weight: 600;
+}
+
+.preview-prose hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 1.4em 0;
+}
+
+.preview-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
+
+/* 轻量代码高亮语义配色（复用 tokens.css 变量，亮暗主题自动适配） */
+.preview-code .hljs-comment,
+.preview-code .hljs-quote {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.preview-code .hljs-keyword,
+.preview-code .hljs-selector-tag,
+.preview-code .hljs-subst,
+.preview-code .hljs-meta-keyword {
+  color: var(--chart-5);
+  font-weight: 500;
+}
+
+.preview-code .hljs-string,
+.preview-code .hljs-doctag,
+.preview-code .hljs-regexp {
+  color: var(--green-text);
+}
+
+.preview-code .hljs-number,
+.preview-code .hljs-literal,
+.preview-code .hljs-variable,
+.preview-code .hljs-template-variable,
+.preview-code .hljs-attr {
+  color: var(--orange-text);
+}
+
+.preview-code .hljs-title,
+.preview-code .hljs-section,
+.preview-code .hljs-selector-id,
+.preview-code .hljs-function {
+  color: var(--brand-text);
+}
+
+.preview-code .hljs-type,
+.preview-code .hljs-built_in,
+.preview-code .hljs-builtin-name,
+.preview-code .hljs-class .hljs-title {
+  color: var(--accent-text);
+}
+
+.preview-code .hljs-tag,
+.preview-code .hljs-name,
+.preview-code .hljs-deletion {
+  color: var(--red-text);
+}
+
+.preview-code .hljs-addition {
+  color: var(--green-text);
+}

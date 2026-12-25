@@ -458,7 +458,12 @@ export default function BrowsePage() {
       {/* 自带 Suspense，避免懒加载浮层时把外层 BrowsePage 整页换成 RouteSkeleton。 */}
       {previewing && (
         <Suspense fallback={null}>
-          <Preview file={previewing} onClose={closePreview} />
+          <Preview
+            file={previewing}
+            files={displayData?.files}
+            onSelectFile={openPreview}
+            onClose={closePreview}
+          />
         </Suspense>
       )}
       {uploadOpen && (

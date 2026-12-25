@@ -63,10 +63,12 @@ describe('getPreviewMode', () => {
     expect(getPreviewMode('docx')).toBe('office');
     expect(getPreviewMode('pptx')).toBe('office');
     expect(getPreviewMode('xlsx')).toBe('office');
+    expect(getPreviewMode('csv')).toBe('spreadsheet');
+    expect(getPreviewMode('zip')).toBe('zip');
   });
 
-  test('压缩包与可执行程序只能下载', () => {
-    for (const ext of ['zip', 'rar', '7z', 'tar', 'gz', 'exe']) {
+  test('非 ZIP 压缩包与可执行程序只能下载', () => {
+    for (const ext of ['rar', '7z', 'tar', 'gz', 'exe']) {
       expect(getPreviewMode(ext)).toBe('none');
     }
   });

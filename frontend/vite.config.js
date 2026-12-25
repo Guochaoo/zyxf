@@ -1,12 +1,49 @@
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 const workerSrc = fileURLToPath(new URL('../worker/src/', import.meta.url));
+const pdfjsCmapsDir = fileURLToPath(new URL('./node_modules/pdfjs-dist/cmaps/', import.meta.url));
+
+// 按需为 PDF.js 提供中文/CJK 字体映射表（.bcmap），不向 git 提交二进制副本，也不引入任何 web 字体文件。
+function pdfjsCmapsPlugin() {
+  return {
+    name: 'pdfjs-cmaps',
+    configureServer(server) {
+      server.middlewares.use('/pdfjs/cmaps', (req, res, next) => {
+        const clean = String(req.url || '').split('?')[0].replace(/^\/+/, '');
+        if (!clean || clean.includes('..') || !clean.endsWith('.bcmap')) {
+          next();
+          return;
+        }
+        const filePath = join(pdfjsCmapsDir, clean);
+        if (!existsSync(filePath)) {
+          next();
+          return;
+        }
+        res.setHeader('Content-Type', 'application/octet-stream');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.end(readFileSync(filePath));
+      });
+    },
+    closeBundle() {
+      if (!existsSync(pdfjsCmapsDir)) return;
+      const outDir = fileURLToPath(new URL('./dist/pdfjs/cmaps/', import.meta.url));
+      mkdirSync(outDir, { recursive: true });
+      for (const name of readdirSync(pdfjsCmapsDir)) {
+        if (name.endsWith('.bcmap')) {
+          copyFileSync(join(pdfjsCmapsDir, name), join(outDir, name));
+        }
+      }
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [tailwindcss(), react()],
+  plugins: [tailwindcss(), react(), pdfjsCmapsPlugin()],
   resolve: {
     // 扩展名分类表以 Worker 端 extPolicy.js 为唯一来源（纯数据模块，无 Node 依赖），
     // 前端直接复用，不再手抄副本；改名后构建期即报错，不会静默漂移。
