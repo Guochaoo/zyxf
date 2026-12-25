@@ -116,14 +116,13 @@ const en = {
   },
   auth: {
     welcome: 'Welcome back',
-    welcomeSub: 'Sign in with a linked account — no password needed',
+    welcomeSub: 'Third-party sign-in only',
     back: 'Back',
     backHome: 'Back to home',
     githubLogin: 'Continue with GitHub',
     qqLogin: 'Continue with QQ',
     qqLoginSoon: 'Continue with QQ (Coming soon)',
     qqComingSoon: 'QQ sign-in is not yet enabled (pending QQ Connect review)',
-    bindHint: 'After signing in, you can link other sign-in methods to share one account ID.',
     oauthCompleting: 'Completing sign-in…',
     oauthErrors: {
       oauth_denied: 'Authorization was cancelled',

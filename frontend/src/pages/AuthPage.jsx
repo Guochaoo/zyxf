@@ -116,10 +116,6 @@ function OAuthLoginPanel() {
           </SocialButton>
         )}
       </div>
-
-      <p className="mt-5 text-center text-xs leading-relaxed text-neutral-400">
-        {t('auth.bindHint')}
-      </p>
     </div>
   );
 }
