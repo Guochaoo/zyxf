@@ -122,14 +122,13 @@ const zh = {
   },
   auth: {
     welcome: '欢迎回来',
-    welcomeSub: '使用第三方账号一键登录，无需密码',
+    welcomeSub: '仅支持使用第三方账号登录',
     back: '返回',
     backHome: '返回首页',
     githubLogin: '使用 GitHub 登录',
     qqLogin: '使用 QQ 登录',
     qqLoginSoon: '使用 QQ 登录（暂未开放）',
     qqComingSoon: 'QQ 登录暂未开放，需完成 QQ 互联审核后启用',
-    bindHint: '登录后可在账号面板中绑定其他登录方式，统一使用同一账号 ID',
     oauthCompleting: '正在完成登录…',
     oauthErrors: {
       oauth_denied: '已取消授权登录',
