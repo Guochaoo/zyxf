@@ -908,4 +908,35 @@ describe('Cloudflare Worker API Integration Tests', () => {
     );
     assert.equal(badRes.status, 400);
   });
+
+  test('GET / and GET /folder/:id inject SSR #boot-list and #boot-contents into index.html (#162)', async () => {
+    const baseHtml = '<!doctype html><html><body><div id="root"></div><script type="module" src="/assets/index.js"></script></body></html>';
+    const ssrEnv = {
+      ...mockEnv,
+      ASSETS: {
+        async fetch() {
+          return new Response(baseHtml, {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          });
+        },
+      },
+    };
+
+    const res = await app.request('/', { headers: { Accept: 'text/html' } }, ssrEnv);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-ssr-boot'), '1');
+    assert.equal(res.headers.get('cache-control'), 'no-cache');
+    const html = await res.text();
+    assert.ok(html.includes('id="boot-list"'), html);
+    assert.ok(html.includes('records-tag'), html);
+    assert.ok(html.includes('高数讲义.pdf'), html);
+    assert.ok(html.includes('id="boot-contents"'), html);
+    assert.ok(html.includes('contents:0:manual:asc'), html);
+
+    const subRes = await app.request('/folder/1', { headers: { Accept: 'text/html' } }, ssrEnv);
+    assert.equal(subRes.status, 200);
+    const subHtml = await subRes.text();
+    assert.ok(subHtml.includes('contents:1:manual:asc'), subHtml);
+  });
 });

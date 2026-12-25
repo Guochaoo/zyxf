@@ -22,12 +22,12 @@ custom_domain = true
 enabled = false
 previews_enabled = true
 
-# Workers Static Assets 前端一体化托管
+# Workers Static Assets 前端一体化托管（/ 与 /folder/* 经 Worker 注入首屏目录 SSR，静态资源仍直出）
 [assets]
 directory = "../frontend/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = [ "/api/*", "/health" ]
+run_worker_first = [ "/api/*", "/health", "/", "/folder/*" ]
 
 # D1 数据库绑定（已创建在 APAC 亚太区域）
 [[d1_databases]]

@@ -7,8 +7,10 @@
 import { logWarn } from './logger.js';
 
 const TREE_CACHE_PATH = '/api/folders/tree';
+const ROOT_CONTENTS_CACHE_PATH = '/api/folders/0/contents?sort=manual&order=asc';
 const STATS_INVALIDATION_PATHS = [
   TREE_CACHE_PATH,
+  ROOT_CONTENTS_CACHE_PATH,
   '/api/stats?range=7',
   '/api/stats?range=30',
   '/api/stats?range=90',
@@ -69,6 +71,40 @@ export async function respondWithEdgeCache(c, cachePath, payload, ttlSec) {
   c.header('Cache-Control', 'no-cache');
   c.header('X-Cache', 'MISS');
   return c.json(payload);
+}
+
+export async function readEdgeJson(c, cachePath) {
+  const cache = getDefaultCache();
+  if (!cache || c.req.method !== 'GET') return null;
+
+  const key = buildCacheUrl(c.req.url, cachePath);
+  const hit = await cache.match(key);
+  if (!hit) return null;
+  try {
+    return await hit.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function writeEdgeJson(c, cachePath, payload, ttlSec) {
+  const cache = getDefaultCache();
+  if (!cache || c.req.method !== 'GET') return;
+
+  const key = buildCacheUrl(c.req.url, cachePath);
+  const edgeRes = new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': `public, max-age=${ttlSec}`,
+    },
+  });
+  const putPromise = cache.put(key, edgeRes).catch((err) => {
+    logWarn('cache.put_failed', c, err, { cachePath });
+  });
+  if (!runWaitUntil(c, putPromise)) {
+    await putPromise;
+  }
 }
 
 export async function invalidateLibraryCaches(c) {

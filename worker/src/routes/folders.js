@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { dbAll, dbGet, dbRun, dbBatch } from '../db.js';
 import { requireAdmin } from '../auth.js';
 import { readEdgeCache, respondWithEdgeCache, invalidateLibraryCaches } from '../cache.js';
+import { FOLDER_BATCH_SIZE, TREE_CACHE_TTL_SEC } from '../constants.js';
 
 const app = new Hono();
 
@@ -60,8 +61,6 @@ app.get('/tree', async (c) => {
   return respondWithEdgeCache(c, '/api/folders/tree', { tree: build(null), files: rootFiles }, TREE_CACHE_TTL_SEC);
 });
 
-import { FOLDER_BATCH_SIZE, TREE_CACHE_TTL_SEC } from '../constants.js';
-
 // 辅助函数：通过递归 CTE 计算一组文件夹的后代文件累计总大小
 async function computeFolderSizes(db, folderIds) {
   if (!folderIds || !folderIds.length) return {};
@@ -89,20 +88,14 @@ async function computeFolderSizes(db, folderIds) {
   return map;
 }
 
-// 获取指定目录下的内容（子目录、文件、面包屑）
-app.get('/:id/contents', async (c) => {
-  const rawId = c.req.param('id');
-  const folderId = rawId === '0' || rawId === 'null' ? null : parseInt(rawId, 10);
-  if (folderId !== null && Number.isNaN(folderId)) {
-    return c.json({ error: '无效的文件夹 ID' }, 400);
-  }
-
+// 加载指定目录内容（供 GET /api/folders/:id/contents 与 Worker 首屏 SSR 共用，保证排序与 items 契约一致）
+export async function loadFolderContents(db, folderId, sort = 'manual', orderRaw = 'asc') {
   let folder = null;
   const breadcrumbs = [];
 
   if (folderId !== null) {
-    folder = await dbGet(c.env.DB, 'SELECT id, name, parent_id, sort_order FROM folders WHERE id = ?', folderId);
-    if (!folder) return c.json({ error: '文件夹不存在' }, 404);
+    folder = await dbGet(db, 'SELECT id, name, parent_id, sort_order FROM folders WHERE id = ?', folderId);
+    if (!folder) return null;
 
     // 向上追溯面包屑
     let curr = folder;
@@ -111,15 +104,14 @@ app.get('/:id/contents', async (c) => {
       visited.add(curr.id);
       breadcrumbs.unshift({ id: curr.id, name: curr.name });
       if (curr.parent_id) {
-        curr = await dbGet(c.env.DB, 'SELECT id, name, parent_id FROM folders WHERE id = ?', curr.parent_id);
+        curr = await dbGet(db, 'SELECT id, name, parent_id FROM folders WHERE id = ?', curr.parent_id);
       } else {
         break;
       }
     }
   }
 
-  const sort = c.req.query('sort') || 'manual';
-  const order = (c.req.query('order') || 'asc').toLowerCase() === 'desc' ? 'DESC' : 'ASC';
+  const order = String(orderRaw || 'asc').toLowerCase() === 'desc' ? 'DESC' : 'ASC';
 
   const isSizeSort = sort === 'size';
   const isNameSort = sort === 'name';
@@ -144,13 +136,13 @@ app.get('/:id/contents', async (c) => {
   const queryArgs = folderId === null ? [] : [folderId];
 
   const folders = (await dbAll(
-    c.env.DB,
+    db,
     `SELECT id, name, parent_id, sort_order, created_at FROM folders WHERE ${parentClause} ORDER BY ${folderOrderSql}`,
     ...queryArgs
   )).map((f) => ({ ...f, type: 'folder' }));
 
   // 计算每个文件夹的后代文件总大小（递归累加）
-  const sizeMap = await computeFolderSizes(c.env.DB, folders.map((f) => f.id));
+  const sizeMap = await computeFolderSizes(db, folders.map((f) => f.id));
   for (const f of folders) {
     f.size = sizeMap[f.id] || 0;
   }
@@ -164,12 +156,12 @@ app.get('/:id/contents', async (c) => {
   }
 
   const files = (await dbAll(
-    c.env.DB,
+    db,
     `SELECT id, folder_id, name, oss_key, size, mime_type, ext, uploader, created_at, sort_order FROM files WHERE ${fileClause} ORDER BY ${fileOrderSql}`,
     ...queryArgs
   )).map((f) => ({ ...f, type: 'file' }));
 
-  return c.json({
+  return {
     folder: folder
       ? { id: folder.id, name: folder.name, parent_id: folder.parent_id ?? null }
       : { id: 0, name: '根目录', parent_id: null },
@@ -185,7 +177,22 @@ app.get('/:id/contents', async (c) => {
         }
       : {}),
     total: folders.length + files.length,
-  });
+  };
+}
+
+// 获取指定目录下的内容（子目录、文件、面包屑）
+app.get('/:id/contents', async (c) => {
+  const rawId = c.req.param('id');
+  const folderId = rawId === '0' || rawId === 'null' ? null : parseInt(rawId, 10);
+  if (folderId !== null && Number.isNaN(folderId)) {
+    return c.json({ error: '无效的文件夹 ID' }, 400);
+  }
+
+  const sort = c.req.query('sort') || 'manual';
+  const order = c.req.query('order') || 'asc';
+  const payload = await loadFolderContents(c.env.DB, folderId, sort, order);
+  if (!payload) return c.json({ error: '文件夹不存在' }, 404);
+  return c.json(payload);
 });
 
 // 创建文件夹

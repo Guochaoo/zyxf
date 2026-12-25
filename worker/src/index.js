@@ -3,11 +3,13 @@ import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { authMiddleware } from './auth.js';
 import { dbGet, dbRun } from './db.js';
-import { CORS_MAX_AGE_SEC, DAY_MS, DEFAULT_LOG_RETENTION_DAYS, SYNC_CRON } from './constants.js';
+import { CORS_MAX_AGE_SEC, DAY_MS, DEFAULT_LOG_RETENTION_DAYS, SYNC_CRON, TREE_CACHE_TTL_SEC } from './constants.js';
+import { readEdgeJson, writeEdgeJson } from './cache.js';
 import { logError } from './logger.js';
+import { injectFolderBootIntoHtml } from './ssr.js';
 
 import authRoutes from './routes/auth.js';
-import folderRoutes from './routes/folders.js';
+import folderRoutes, { loadFolderContents } from './routes/folders.js';
 import fileRoutes from './routes/files.js';
 import statsRoutes from './routes/stats.js';
 import searchRoutes from './routes/search.js';
@@ -74,6 +76,62 @@ api.route('/org', orgRoutes);
 api.route('/admin', adminRoutes);
 
 app.route('/api', api);
+
+// 4.5 首屏目录 SSR 与数据预注入（/ 与 /folder/:id，issue #162）
+// 仅对 HTML 导航请求生效，失败或目录不存在时静默回退到原静态资源，绝不产生 500。
+async function handleSsrFolderPage(c, rawFolderId) {
+  if (!c.env?.ASSETS) return c.json({ error: 'not found' }, 404);
+
+  const accept = c.req.header('accept') || '';
+  const wantsHtml = !accept || accept.includes('text/html') || accept.includes('*/*');
+  if (!wantsHtml || !c.env?.DB) {
+    return c.env.ASSETS.fetch(c.req.raw);
+  }
+
+  const folderId = rawFolderId === 0 ? 0 : Number(rawFolderId);
+  if (!Number.isInteger(folderId) || folderId < 0) {
+    return c.env.ASSETS.fetch(c.req.raw);
+  }
+
+  const indexReq = new Request(new URL('/index.html', c.req.url), { method: 'GET' });
+  const rootCachePath = '/api/folders/0/contents?sort=manual&order=asc';
+
+  const loadData = async () => {
+    if (folderId === 0) {
+      const cached = await readEdgeJson(c, rootCachePath);
+      if (cached) return cached;
+      const fresh = await loadFolderContents(c.env.DB, null, 'manual', 'asc');
+      if (fresh) await writeEdgeJson(c, rootCachePath, fresh, TREE_CACHE_TTL_SEC);
+      return fresh;
+    }
+    return loadFolderContents(c.env.DB, folderId, 'manual', 'asc');
+  };
+
+  try {
+    const [assetRes, payload] = await Promise.all([
+      c.env.ASSETS.fetch(indexReq),
+      loadData().catch(() => null),
+    ]);
+
+    if (!assetRes.ok || !payload) {
+      return assetRes;
+    }
+
+    const html = await assetRes.text();
+    const injected = injectFolderBootIntoHtml(html, folderId, payload);
+    const headers = new Headers(assetRes.headers);
+    headers.set('content-type', 'text/html; charset=utf-8');
+    headers.set('cache-control', 'no-cache');
+    headers.set('x-ssr-boot', '1');
+    headers.delete('content-length');
+    return new Response(injected, { status: 200, headers });
+  } catch {
+    return c.env.ASSETS.fetch(c.req.raw);
+  }
+}
+
+app.get('/', (c) => handleSsrFolderPage(c, 0));
+app.get('/folder/:id', (c) => handleSsrFolderPage(c, c.req.param('id')));
 
 // 5. 静态资源兜底与统一错误处理
 app.notFound(async (c) => {

@@ -4,7 +4,13 @@
 // revalidateOnMount:false、cache:false、invalidateResource、错误与恢复、enabled:false。
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { useResource, invalidateResource, __resetResourceStore } from '../data/resource.js';
+import {
+  useResource,
+  invalidateResource,
+  seedResource,
+  hydrateBootContents,
+  __resetResourceStore,
+} from '../data/resource.js';
 
 beforeEach(() => {
   __resetResourceStore();
@@ -163,5 +169,42 @@ describe('useResource：错误与恢复', () => {
     act(() => { result.current.reload(); });
     await waitFor(() => expect(result.current.data).toBe('ok'));
     expect(result.current.error).toBeNull();
+  });
+});
+
+describe('useResource：首屏 SSR 预热（#162）', () => {
+  test('hydrateBootContents 预填缓存后，首次渲染直接拿到数据且仅做静默 revalidate', async () => {
+    const el = document.createElement('script');
+    el.id = 'boot-contents';
+    el.type = 'application/json';
+    el.textContent = JSON.stringify({
+      key: 'contents:0:manual:asc',
+      data: { folder: { id: 0, name: '根目录' }, folders: [{ id: 1, name: '高数' }], files: [] },
+    });
+    document.body.appendChild(el);
+
+    expect(hydrateBootContents()).toBe(true);
+    expect(document.getElementById('boot-contents')).toBeNull();
+
+    let resolveRefresh;
+    const fetcher = vi.fn(() => new Promise((r) => { resolveRefresh = r; }));
+    const { result } = renderHook(() => useResource('contents:0:manual:asc', fetcher));
+
+    // 首帧零等待拿到预热数据，不闪 loading
+    expect(result.current.loading).toBe(false);
+    expect(result.current.data.folders[0].name).toBe('高数');
+
+    // 后台静默 revalidate 完成后平滑更新
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    resolveRefresh({ folder: { id: 0, name: '根目录' }, folders: [{ id: 1, name: '高数（新）' }], files: [] });
+    await waitFor(() => expect(result.current.data.folders[0].name).toBe('高数（新）'));
+  });
+
+  test('seedResource 不覆盖已有运行期数据', () => {
+    seedResource('contents:9:manual:asc', { total: 1 });
+    seedResource('contents:9:manual:asc', { total: 99 });
+    const fetcher = vi.fn(() => new Promise(() => {}));
+    const { result } = renderHook(() => useResource('contents:9:manual:asc', fetcher, { revalidateOnMount: false }));
+    expect(result.current.data).toEqual({ total: 1 });
   });
 });

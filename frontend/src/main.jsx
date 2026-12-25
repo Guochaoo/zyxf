@@ -4,11 +4,14 @@ import { I18nextProvider } from 'react-i18next';
 import App from './App.jsx';
 import { AuthProvider } from './auth.jsx';
 import i18n, { syncHtmlLang } from './i18n/index.js';
+import { hydrateBootContents } from './data/resource.js';
 import { showBootError } from './bootError.js';
 import './index.css';
 
 // 应用启动时同步 <html lang>（如英文则 en，否则 zh-CN）。
 syncHtmlLang(i18n.language);
+// 预填 Worker 首屏 SSR 内联的目录数据（issue #162），首帧直出列表不闪骨架屏。
+hydrateBootContents();
 
 // 启动失败要能被看见：白屏兜底界面（友好提示 + 刷新；堆栈只在开发环境展开）。见 bootError.js。
 window.addEventListener('error', (e) => showBootError(e.error || e.message));

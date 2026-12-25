@@ -88,6 +88,13 @@ function buildCriticalCss() {
     html[data-boot-lang='en'] #boot-shell #boot-modal-zh{display:none}
     html[data-boot-lang='en'] #boot-shell #boot-modal-en{display:flex}
     html.boot-notice body{overflow:hidden}
+    html:not(.boot-agreed) #boot-list{display:none}
+    #boot-list{max-width:1100px;margin:0 auto;padding:20px 16px}
+    .boot-list-head{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:12px}
+    .boot-list-card{background:var(--surface);border-radius:var(--radius-panel);list-style:none;margin:0;padding:4px 0;overflow:hidden}
+    .boot-list-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;font-size:14px;color:var(--ink)}
+    .boot-list-name{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .boot-list-meta{display:flex;align-items:center;gap:12px;flex-shrink:0;font-size:12px;color:var(--ink-3)}
     .rb-frost-backdrop{background:var(--frost-backdrop-bg);-webkit-backdrop-filter:blur(var(--blur-backdrop));backdrop-filter:blur(var(--blur-backdrop))}
   `;
 

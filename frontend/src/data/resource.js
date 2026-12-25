@@ -92,6 +92,50 @@ export function invalidateResource(prefix = '') {
   }
 }
 
+/**
+ * 写入一份预热数据（如 Worker 首屏 SSR 内联的 #boot-contents），避免首次渲染等待 API 往返。
+ * 已有数据时不覆盖，保持运行期最新状态。
+ */
+export function seedResource(key, data) {
+  if (!key || data === undefined) return;
+  const existing = entries.get(key);
+  if (existing && existing.data !== undefined) return;
+  entries.set(key, {
+    data,
+    error: null,
+    loading: false,
+    promise: null,
+    abort: null,
+  });
+}
+
+/**
+ * 从 Worker 注入的 <script type="application/json" id="boot-contents"> 预填首屏目录缓存。
+ */
+export function hydrateBootContents() {
+  if (typeof document === 'undefined') return false;
+  const el = document.getElementById('boot-contents');
+  if (!el) return false;
+  try {
+    const parsed = JSON.parse(el.textContent || '');
+    if (
+      parsed &&
+      typeof parsed.key === 'string' &&
+      parsed.key.startsWith('contents:') &&
+      parsed.data &&
+      typeof parsed.data === 'object'
+    ) {
+      seedResource(parsed.key, parsed.data);
+      return true;
+    }
+  } catch {
+    /* ignore malformed boot payload */
+  } finally {
+    el.remove();
+  }
+  return false;
+}
+
 /** 测试用：清空整个 store（含在途请求），避免用例间互相污染。 */
 export function __resetResourceStore() {
   for (const entry of entries.values()) entry?.abort?.abort?.();
