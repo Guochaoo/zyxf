@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { dbAll } from '../db.js';
+import { logError } from '../logger.js';
 import { matchScore } from '../searchMatch.js';
 import {
   DEFAULT_WORKERS_AI_MODEL,
@@ -291,6 +292,9 @@ app.post('/', async (c) => {
       }
       await stream.writeSSE({ data: JSON.stringify({ type: 'done' }) });
     } catch (err) {
+      logError('chat.ai_failed', c, err, {
+        model: c.env.WORKERS_AI_MODEL || DEFAULT_WORKERS_AI_MODEL,
+      });
       await stream.writeSSE({
         data: JSON.stringify({ type: 'error', message: classifyLlmError(err) }),
       });

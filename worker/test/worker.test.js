@@ -339,6 +339,40 @@ describe('Cloudflare Worker API Integration Tests', () => {
     assert.ok(sseText.includes('"type":"files"'), sseText);
     assert.ok(sseText.includes('"name":"高数"'), sseText);
     assert.ok(sseText.includes('"type":"done"'), sseText);
+
+    // 上游失败时应落结构化错误日志，并对客户端返回细分错误提示（#89）
+    const origConsoleError = console.error;
+    const errorLogs = [];
+    console.error = (line) => errorLogs.push(String(line));
+    try {
+      const failAiEnv = {
+        ...mockEnv,
+        WORKERS_AI_MODEL: '@cf/test/no-tools',
+        AI: {
+          async run() {
+            throw new Error('400 Function call is not supported for this model');
+          },
+        },
+      };
+      const failRes = await app.request(
+        '/api/chat',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: [{ role: 'user', content: '找高数资料' }] }),
+        },
+        failAiEnv
+      );
+      assert.equal(failRes.status, 200);
+      const failSse = await failRes.text();
+      assert.ok(failSse.includes('当前模型不支持工具调用'), failSse);
+      assert.ok(
+        errorLogs.some((l) => l.includes('"tag":"chat.ai_failed"') && l.includes('@cf/test/no-tools')),
+        `expected chat.ai_failed log, got: ${errorLogs.join('\n')}`
+      );
+    } finally {
+      console.error = origConsoleError;
+    }
   });
 
   test('Edge Cache caches tree/stats reads and invalidates on write', async () => {
