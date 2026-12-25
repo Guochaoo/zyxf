@@ -39,11 +39,10 @@ app.get('/oauth/:provider/start', async (c) => {
   if (!provider) {
     return c.json({ error: '不支持的登录方式' }, 404);
   }
-  if (!provider.isEnabled(c.env)) {
-    return c.json({ error: '当前未启用该登录方式' }, 503);
-  }
-
   const origin = getOAuthPublicOrigin(c.env, c.req.url);
+  if (!provider.isEnabled(c.env)) {
+    return c.redirect(`${origin}/login?oauth_error=oauth_provider_unavailable`, 302);
+  }
   const isSecure = origin.startsWith('https://');
   const redirectUri = `${origin}/api/auth/oauth/${provider.id}/callback`;
   const pkce = provider.usesPkce ? await generatePkcePair() : null;

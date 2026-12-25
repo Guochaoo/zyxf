@@ -121,8 +121,6 @@ const en = {
     backHome: 'Back to home',
     githubLogin: 'Continue with GitHub',
     qqLogin: 'Continue with QQ',
-    qqLoginSoon: 'Continue with QQ (Coming soon)',
-    qqComingSoon: 'QQ sign-in is not yet enabled (pending QQ Connect review)',
     oauthCompleting: 'Completing sign-in…',
     oauthErrors: {
       oauth_denied: 'Authorization was cancelled',

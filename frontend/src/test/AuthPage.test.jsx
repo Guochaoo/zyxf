@@ -38,7 +38,7 @@ describe('AuthPage (pure OAuth)', () => {
     getAuthProviders.mockResolvedValue([]);
   });
 
-  test('renders OAuth-only login buttons without password inputs', () => {
+  test('renders active GitHub and QQ OAuth links without password inputs or coming-soon state', () => {
     renderPage(['/login']);
     expect(screen.getByText('欢迎回来')).toBeInTheDocument();
     expect(screen.queryByLabelText('用户名或邮箱')).not.toBeInTheDocument();
@@ -48,26 +48,11 @@ describe('AuthPage (pure OAuth)', () => {
       'href',
       '/api/auth/oauth/github/start'
     );
-  });
-
-  test('always shows GitHub login link even when providers request fails', async () => {
-    getAuthProviders.mockRejectedValue(new Error('network error'));
-    renderPage(['/login']);
-    const link = await screen.findByRole('link', { name: '使用 GitHub 登录' });
-    expect(link).toHaveAttribute('href', '/api/auth/oauth/github/start');
-  });
-
-  test('shows disabled QQ button when qq provider is not enabled yet', async () => {
-    renderPage(['/login']);
-    const btn = await screen.findByRole('button', { name: '使用 QQ 登录（暂未开放）' });
-    expect(btn).toBeDisabled();
-  });
-
-  test('shows active QQ login link when qq provider is enabled', async () => {
-    getAuthProviders.mockResolvedValue(['qq']);
-    renderPage(['/login']);
-    const link = await screen.findByRole('link', { name: '使用 QQ 登录' });
-    expect(link).toHaveAttribute('href', '/api/auth/oauth/qq/start');
+    expect(screen.getByRole('link', { name: '使用 QQ 登录' })).toHaveAttribute(
+      'href',
+      '/api/auth/oauth/qq/start'
+    );
+    expect(screen.queryByText(/暂未开放/)).not.toBeInTheDocument();
   });
 
   test('shows mapped error toast from oauth_error query parameter', async () => {

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft } from 'lucide-react';
 import { SocialButton } from '../components/SocialButton.jsx';
-import { API_BASE, getAuthProviders } from '../api.js';
+import { API_BASE } from '../api.js';
 import Toast from '../components/Toast.jsx';
 import useMediaQuery from '../hooks/useMediaQuery.js';
 import { MEDIA_QUERIES } from '../constants/layout.js';
@@ -49,15 +49,6 @@ function OAuthLoginPanel() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [err, setErr] = useState('');
-  const [providers, setProviders] = useState([]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getAuthProviders({ signal: controller.signal })
-      .then((list) => setProviders(list))
-      .catch(() => setProviders([]));
-    return () => controller.abort();
-  }, []);
 
   useEffect(() => {
     const oauthError = searchParams.get('oauth_error');
@@ -68,8 +59,6 @@ function OAuthLoginPanel() {
     next.delete('oauth_error');
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams, t]);
-
-  const hasQq = providers.includes('qq');
 
   return (
     <div style={{ animation: FORM_ANIM }}>
@@ -91,30 +80,16 @@ function OAuthLoginPanel() {
         >
           {t('auth.githubLogin')}
         </SocialButton>
-        {hasQq ? (
-          <SocialButton
-            brand="custom"
-            config={QQ_BRAND_CONFIG}
-            appearance="colorful"
-            fullWidth
-            href={`${API_BASE}/auth/oauth/qq/start`}
-            className="!h-auto !rounded-panel px-4 py-3"
-          >
-            {t('auth.qqLogin')}
-          </SocialButton>
-        ) : (
-          <SocialButton
-            brand="custom"
-            config={QQ_BRAND_CONFIG}
-            appearance="colorful"
-            fullWidth
-            disabled
-            title={t('auth.qqComingSoon')}
-            className="!h-auto !rounded-panel px-4 py-3"
-          >
-            {t('auth.qqLoginSoon')}
-          </SocialButton>
-        )}
+        <SocialButton
+          brand="custom"
+          config={QQ_BRAND_CONFIG}
+          appearance="colorful"
+          fullWidth
+          href={`${API_BASE}/auth/oauth/qq/start`}
+          className="!h-auto !rounded-panel px-4 py-3"
+        >
+          {t('auth.qqLogin')}
+        </SocialButton>
       </div>
     </div>
   );
