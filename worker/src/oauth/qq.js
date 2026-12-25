@@ -67,10 +67,12 @@ export async function fetchQqIdentity({ env, code, redirectUri }) {
     throw err;
   }
 
-  // 2) access_token -> openid (+ unionid if enabled on the QQ Connect app)
+  // 2) access_token -> openid（仅显式开启 QQ_ENABLE_UNIONID=1 时请求 unionid，否则未获批应用会报 100048）
   const meUrl = new URL(QQ_ME_URL);
   meUrl.searchParams.set('access_token', accessToken);
-  meUrl.searchParams.set('unionid', '1');
+  if (env?.QQ_ENABLE_UNIONID === '1') {
+    meUrl.searchParams.set('unionid', '1');
+  }
   meUrl.searchParams.set('fmt', 'json');
 
   const meData = await parseQqJson(

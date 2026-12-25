@@ -192,6 +192,7 @@ function mockOAuthFetch({
   qqUnionid = 'UNIONID_987654',
   qqNickname = 'QQ小明',
   qqAvatar = 'http://thirdqq.qlogo.cn/g?b=oidb&k=abc',
+  expectUnionId = false,
 } = {}) {
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
@@ -227,9 +228,9 @@ function mockOAuthFetch({
       });
     }
     if (u.startsWith('https://graph.qq.com/oauth2.0/me')) {
-      assert.ok(u.includes('unionid=1'));
+      assert.equal(u.includes('unionid=1'), expectUnionId);
       assert.ok(u.includes('fmt=json'));
-      return new Response(JSON.stringify({ openid: qqOpenid, unionid: qqUnionid }), {
+      return new Response(JSON.stringify(expectUnionId ? { openid: qqOpenid, unionid: qqUnionid } : { openid: qqOpenid }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -570,5 +571,34 @@ describe('Unified OAuth (GitHub + QQ) with usr_<ULID>', () => {
     await scheduled({}, env);
     assert.ok(sqls.some((s) => s.includes('DELETE FROM download_logs')));
     assert.ok(sqls.some((s) => s.includes('DELETE FROM oauth_exchange_codes')));
+  });
+
+  test('QQ oauth2.0/me sends unionid=1 only when QQ_ENABLE_UNIONID is 1', async () => {
+    const db = createMemoryDb();
+    const env = makeEnv(db, {
+      QQ_APP_ID: '101',
+      QQ_APP_KEY: 'qq_key',
+      QQ_ENABLE_UNIONID: '1',
+    });
+    const mock = mockOAuthFetch({
+      qqOpenid: 'QQ_OPEN_UID',
+      qqUnionid: 'QQ_UNION_UID',
+      expectUnionId: true,
+    });
+    try {
+      const startRes = await app.request('/api/auth/oauth/qq/start', {}, env);
+      const state = new URL(startRes.headers.get('location')).searchParams.get('state');
+      const cookie = extractCookiePair(startRes.headers.get('set-cookie'));
+      const cbRes = await app.request(
+        `/api/auth/oauth/qq/callback?code=qq_uid_code&state=${encodeURIComponent(state)}`,
+        { headers: { Cookie: cookie } },
+        env
+      );
+      assert.equal(cbRes.status, 302);
+      assert.ok(new URL(cbRes.headers.get('location')).searchParams.get('auth_code'));
+      assert.equal(db.identities[0].union_id, 'QQ_UNION_UID');
+    } finally {
+      mock.restore();
+    }
   });
 });

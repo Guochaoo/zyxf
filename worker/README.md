@@ -55,7 +55,7 @@ QQ_APP_KEY
 ### OAuth 授权、统一账号与团队权限说明
 - **统一账号模型**：`users.id` 为 `usr_<ULID>`（不暴露自增数字、不存密码、不存 OAuth `access_token`）；`user_identities` 保存 `1:N` 绑定关系，严禁按邮箱自动合并，仅允许已登录后通过 `POST /api/auth/oauth/:provider/bind-start` 显式绑定。
 - **GitHub OAuth**：仅申请只读 Scope `read:user user:email read:org`；校验 `GET /orgs/{GITHUB_ORG}/teams/{GITHUB_ADMIN_TEAM}/memberships/{username}`（默认 `xjtu-zyxf` / `web-admin`），仅 `state === "active"` 时赋予 `doc_admin`（资料管理员）。
-- **QQ OAuth**：3 步换取 `access_token` → `openid`（含可选 `unionid`）→ `get_user_info`；头像强转 `https://` 后过白名单校验；**QQ 登录传 `isTeamAdmin: null`，绝不覆盖已有管理员角色**。
+- **QQ OAuth**：3 步换取 `access_token` → `openid`（默认不传 `unionid=1` 以免未开通权限报错 `100048`，如需可在环境变量设 `QQ_ENABLE_UNIONID=1`）→ `get_user_info`；头像强转 `https://` 后过白名单校验；**QQ 登录传 `isTeamAdmin: null`，绝不覆盖已有管理员角色**。
 - **存量数据库迁移**：
   - `migrations/001_oauth_unified_ids.sql`（执行前务必备份 D1 并确认所有管理员 GitHub 已在 `web-admin` 团队内）；
   - `migrations/002_roles_and_org.sql`（将存量 `admin` 升级为 `doc_admin`，并新增部门树、用户组织任职与审计日志表，幂等可执行）。
