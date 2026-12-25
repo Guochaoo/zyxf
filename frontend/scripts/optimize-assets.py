@@ -7,12 +7,12 @@ resolution (up to 2134x1600, 1.17 MB combined) and the favicon was a
 cards and the favicon in a 16-32 px slot. Serving the originals cost
 bytes the layout never used.
 
-Run from the repo root:  python frontend/scripts/optimize-assets.py
-Requires: pillow  (pip install pillow)
+Generates responsive 600w / 900w / 1200w AVIF + WebP variants for /about
+case-study cards (issue #166) so mobile clients download ~600w AVIF
+instead of a single 1200w WebP.
 
-Only raster assets live here. The site no longer ships any web font:
-2026-12 起全站改用系统字体，OPPO Sans 与它的子集化脚本已删除，这个脚本
-不再需要绕开任何字体文件。
+Run from the repo root:  python frontend/scripts/optimize-assets.py
+Requires: pillow >= 12 (pip install pillow)
 """
 
 from pathlib import Path
@@ -20,69 +20,80 @@ from pathlib import Path
 from PIL import Image
 
 PUBLIC = Path(__file__).resolve().parent.parent / "public"
+IMAGES_DIR = PUBLIC / "images"
 
-# Rendered width of a case-study card is ~600 CSS px; 1200 px covers 2x DPR.
-PHOTO_WIDTH = 1200
-PHOTO_QUALITY = 80
-# 180x180 is the size iOS asks for.
-APPLE_TOUCH_SIZE = (180, 180)
-# 64x64 rather than the usual 32x32: the mark is a fine-line deer + "study"
-# wordmark, and at 32px the hairlines smear into a blob. 64px is still only
-# ~7 KB (down from 107 KB) and stays legible in the tab strip.
-FAVICON_SIZE = (64, 64)
+PHOTO_NAMES = ("final-lecture", "freshman-guide", "peer-support", "resource-sharing")
+PHOTO_WIDTHS = (600, 900, 1200)
+WEBP_QUALITY = 74
+AVIF_QUALITY = 58
 
 
 def report(path: Path) -> None:
-    print(f"  {path.name:28s} {path.stat().st_size:>9,} B")
+    print(f"  {path.name:30s} {path.stat().st_size:>9,} B")
 
 
-def write_photo(src: Path, dst: Path) -> None:
-    """Downscale a photo to PHOTO_WIDTH and re-encode as WebP."""
-    with Image.open(src) as im:
-        im = im.convert("RGB")
-        if im.width > PHOTO_WIDTH:
-            height = round(im.height * PHOTO_WIDTH / im.width)
-            im = im.resize((PHOTO_WIDTH, height), Image.LANCZOS)
-        im.save(dst, "WEBP", quality=PHOTO_QUALITY, method=6)
+def find_source(name: str) -> Path:
+    """Prefer higher-res original (.jpg/.jpeg/.png) if present, else existing 1200w .webp."""
+    for ext in (".jpg", ".jpeg", ".png"):
+        candidate = IMAGES_DIR / f"{name}{ext}"
+        if candidate.exists():
+            return candidate
+    return IMAGES_DIR / f"{name}.webp"
 
 
-def write_icon(src: Path, dst: Path, size: tuple[int, int]) -> None:
-    """Resize an icon to `size`, preserving transparency."""
-    with Image.open(src) as im:
-        im = im.convert("RGBA").resize(size, Image.LANCZOS)
-        im.save(dst, "PNG", optimize=True)
+def write_variants(name: str, src: Path) -> None:
+    with Image.open(src) as orig:
+        rgb = orig.convert("RGB")
+        for width in PHOTO_WIDTHS:
+            if rgb.width > width:
+                height = round(rgb.height * width / rgb.width)
+                resized = rgb.resize((width, height), Image.LANCZOS)
+            else:
+                resized = rgb
+
+            suffix = "" if width == 1200 else f"-{width}"
+            webp_dst = IMAGES_DIR / f"{name}{suffix}.webp"
+            avif_dst = IMAGES_DIR / f"{name}{suffix}.avif"
+
+            # Avoid re-encoding existing 1200w webp onto itself when source is already that webp
+            if src.resolve() != webp_dst.resolve():
+                resized.save(webp_dst, "WEBP", quality=WEBP_QUALITY, method=6)
+            elif width == 1200:
+                # Re-encode at target quality to a temp file and replace only if smaller
+                tmp = IMAGES_DIR / f".{name}.tmp.webp"
+                resized.save(tmp, "WEBP", quality=WEBP_QUALITY, method=6)
+                if tmp.stat().st_size < webp_dst.stat().st_size:
+                    tmp.replace(webp_dst)
+                else:
+                    tmp.unlink()
+
+            resized.save(avif_dst, "AVIF", quality=AVIF_QUALITY, speed=4)
+
+    if src.suffix.lower() in (".jpg", ".jpeg", ".png"):
+        src.unlink()
 
 
 def main() -> None:
-    print("== photos -> webp ==")
-    for name in ("final-lecture", "freshman-guide", "peer-support", "resource-sharing"):
-        # Sources may be .jpeg or .png depending on which one is present.
-        src = next(p for p in (PUBLIC / "images").glob(f"{name}.*") if p.suffix != ".webp")
-        dst = PUBLIC / "images" / f"{name}.webp"
-        before = src.stat().st_size
-        write_photo(src, dst)
-        print(f"  {src.name:28s} {before:>9,} B  ->  {dst.name} {dst.stat().st_size:>9,} B")
-        src.unlink()
+    print("== photos -> responsive AVIF + WebP (600w / 900w / 1200w) ==")
+    for name in PHOTO_NAMES:
+        src = find_source(name)
+        write_variants(name, src)
 
-    print("== icons ==")
-    favicon = PUBLIC / "favicon.png"
-    # Read the 512x512 original before overwriting it in place.
-    tmp = PUBLIC / ".favicon-original.png"
-    tmp.write_bytes(favicon.read_bytes())
-    write_icon(tmp, favicon, FAVICON_SIZE)
-    tmp.unlink()
+    print("\n== result ==")
+    totals = {"avif-600": 0, "avif-900": 0, "avif-1200": 0, "webp-600": 0, "webp-900": 0, "webp-1200": 0}
+    for p in sorted(IMAGES_DIR.glob("*")):
+        if not p.is_file():
+            continue
+        report(p)
+        ext = p.suffix.lstrip(".")
+        w = "600" if "-600" in p.stem else "900" if "-900" in p.stem else "1200"
+        key = f"{ext}-{w}"
+        if key in totals:
+            totals[key] += p.stat().st_size
 
-    apple = PUBLIC / "apple-touch-icon.png"
-    tmp = PUBLIC / ".apple-original.png"
-    tmp.write_bytes(apple.read_bytes())
-    write_icon(tmp, apple, APPLE_TOUCH_SIZE)
-    tmp.unlink()
-
-    print()
-    print("== result ==")
-    for p in sorted(PUBLIC.rglob("*")):
-        if p.is_file() and p.suffix != ".txt":
-            report(p)
+    print("\n== totals (4 photos combined) ==")
+    for k, v in totals.items():
+        print(f"  {k:12s}: {v / 1024:>6.1f} KB")
 
 
 if __name__ == "__main__":

@@ -69,11 +69,20 @@ describe('AboutPage 渲染', () => {
     expect(screen.getByText('资料库建设 · 知识沉淀')).toBeInTheDocument();
   });
 
-  test('首图 eager + fetchPriority=high，其余 lazy（LCP 约定）', () => {
+  test('首图 eager + fetchPriority=high，其余 lazy，且提供 AVIF/WebP 响应式 srcset（#166）', () => {
     renderAbout();
     const first = screen.getAllByAltText('期末讲座')[0];
     expect(first).toHaveAttribute('loading', 'eager');
     expect(first).toHaveAttribute('fetchpriority', 'high');
+
+    const picture = first.closest('picture');
+    expect(picture).toBeTruthy();
+    const avifSource = picture.querySelector('source[type="image/avif"]');
+    const webpSource = picture.querySelector('source[type="image/webp"]');
+    expect(avifSource?.getAttribute('srcset')).toContain('/images/final-lecture-600.avif 600w');
+    expect(avifSource?.getAttribute('srcset')).toContain('/images/final-lecture.avif 1200w');
+    expect(avifSource?.getAttribute('sizes')).toBe('(min-width: 768px) 45vw, 92vw');
+    expect(webpSource?.getAttribute('srcset')).toContain('/images/final-lecture-600.webp 600w');
 
     const rest = screen.getAllByAltText('新生导航')[0];
     expect(rest).toHaveAttribute('loading', 'lazy');

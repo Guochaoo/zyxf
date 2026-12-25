@@ -13,29 +13,23 @@ import PageTitle from '../components/PageTitle.jsx';
 
 const EASE = [0.22, 1, 0.36, 1];
 
-/* Non-translatable base per case study: (id, image).
+/* Non-translatable base per case study: (id, slug).
  * Title/category come from the about.caseStudies dictionary (language-reactive).
- * Images are pre-resized WebP (see frontend/scripts/optimize-assets.py): the
- * cards render ~600 CSS px wide, so shipping the 2134px camera originals cost
- * ~3x the bytes the layout could use. */
+ * Images are pre-generated responsive AVIF + WebP (600w / 900w / 1200w, see
+ * frontend/scripts/optimize-assets.py) so mobile and standard-DPR displays fetch
+ * appropriately sized assets instead of always pulling 1200w WebP. */
 const CASE_BASE = [
-  {
-    id: 'fina',
-    image: '/images/final-lecture.webp',
-  },
-  {
-    id: 'fresh',
-    image: '/images/freshman-guide.webp',
-  },
-  {
-    id: 'peer',
-    image: '/images/peer-support.webp',
-  },
-  {
-    id: 'lib',
-    image: '/images/resource-sharing.webp',
-  },
+  { id: 'fina', slug: 'final-lecture' },
+  { id: 'fresh', slug: 'freshman-guide' },
+  { id: 'peer', slug: 'peer-support' },
+  { id: 'lib', slug: 'resource-sharing' },
 ];
+
+const CASE_SIZES = '(min-width: 768px) 45vw, 92vw';
+
+function buildSrcSet(slug, ext) {
+  return `/images/${slug}-600.${ext} 600w, /images/${slug}-900.${ext} 900w, /images/${slug}.${ext} 1200w`;
+}
 
 /* Case study card — image + info plate */
 function CaseCard({ study, index, isAdmin }) {
@@ -47,16 +41,20 @@ function CaseCard({ study, index, isAdmin }) {
       className="relative aspect-[4/3] overflow-hidden bg-black"
     >
       {/* background image — first card is the LCP candidate, rest load lazily */}
-      <img
-        src={study.image}
-        alt={study.title}
-        width={1200}
-        height={900}
-        loading={index === 0 ? 'eager' : 'lazy'}
-        fetchPriority={index === 0 ? 'high' : 'auto'}
-        decoding="async"
-        className="absolute h-full w-full object-cover"
-      />
+      <picture>
+        <source type="image/avif" srcSet={buildSrcSet(study.slug, 'avif')} sizes={CASE_SIZES} />
+        <source type="image/webp" srcSet={buildSrcSet(study.slug, 'webp')} sizes={CASE_SIZES} />
+        <img
+          src={`/images/${study.slug}.webp`}
+          alt={study.title}
+          width={1200}
+          height={900}
+          loading={index === 0 ? 'eager' : 'lazy'}
+          fetchPriority={index === 0 ? 'high' : 'auto'}
+          decoding="async"
+          className="absolute h-full w-full object-cover"
+        />
+      </picture>
 
       {/* plus button — admin only */}
       {isAdmin && (
