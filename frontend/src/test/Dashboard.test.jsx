@@ -196,4 +196,30 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('button', { name: '刷新' })).toBeNull();
     expect(screen.getByRole('heading', { name: '统计面板' })).toBeInTheDocument();
   });
+
+  test('增长率零基数时不显示虚假百分比，正基数按实际比例计算（#149）', async () => {
+    const { pctChange } = await import('../pages/DashboardPage.jsx');
+    expect(pctChange(0, 0)).toBeNull();
+    expect(pctChange(1, 0)).toBeNull();
+    expect(pctChange(1000, 0)).toBeNull();
+    expect(pctChange(0, 1)).toBe(-100);
+    expect(pctChange(3, 2)).toBe(50);
+
+    renderApp();
+    expect(await screen.findByText('今日与昨日均为 0', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '上传' }));
+    expect(await screen.findByText('今日与昨日均为 0')).toBeInTheDocument();
+  });
+
+  test('昨日为 0 而今日新增下载时提示暂无可比基数，不再显示 +100.00%（#149）', async () => {
+    const { getStats } = await import('../api.js');
+    const base = await getStats();
+    getStats.mockResolvedValueOnce({ ...base, today_downloads: 42, yesterday_downloads: 0 });
+
+    renderApp();
+    expect(await screen.findByText('昨日为 0，暂无可比基数', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByText('+100.00%')).toBeNull();
+  });
 });

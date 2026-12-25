@@ -279,4 +279,32 @@ describe('StaggeredMenu 主题与语言分段切换控件（无设置弹窗）',
     expect(head.querySelector('.sm-seg--3')).not.toBeNull();
     expect(head.querySelector('.sm-seg--2')).not.toBeNull();
   });
+
+  test('GithubStarButton 挂载时不阻塞同步请求，而在页面空闲时于后台拉取星标数', async () => {
+    const idleCallbacks = [];
+    const origRIC = window.requestIdleCallback;
+    const origCIC = window.cancelIdleCallback;
+    window.requestIdleCallback = vi.fn((cb) => {
+      idleCallbacks.push(cb);
+      return idleCallbacks.length;
+    });
+    window.cancelIdleCallback = vi.fn();
+
+    try {
+      const { default: GithubStarButton } = await import('../components/GithubStarButton.jsx');
+      render(<GithubStarButton active={false} />);
+
+      // 挂载当下不直接阻塞发起网络请求
+      expect(globalThis.fetch).not.toHaveBeenCalled();
+      expect(window.requestIdleCallback).toHaveBeenCalledTimes(1);
+
+      // 空闲回调触发后在后台拉取并展示星标数
+      idleCallbacks[0]();
+      await waitFor(() => expect(screen.getByText('7')).toBeInTheDocument());
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      window.requestIdleCallback = origRIC;
+      window.cancelIdleCallback = origCIC;
+    }
+  });
 });

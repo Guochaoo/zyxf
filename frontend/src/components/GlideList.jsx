@@ -27,10 +27,13 @@ export default function GlideList({
     if (!bar || !box || !row) return;
     const boxRect = box.getBoundingClientRect();
     const rowRect = row.getBoundingClientRect();
-    bar.style.top = `${rowRect.top - boxRect.top + offsetY}px`;
-    bar.style.left = `${rowRect.left - boxRect.left}px`;
-    bar.style.width = `${rowRect.width}px`;
-    bar.style.height = `${rowRect.height}px`;
+    const x = rowRect.left - boxRect.left + box.scrollLeft - box.clientLeft;
+    const y = rowRect.top - boxRect.top + box.scrollTop - box.clientTop + offsetY;
+    bar.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    const width = `${rowRect.width}px`;
+    const height = `${rowRect.height}px`;
+    if (bar.style.width !== width) bar.style.width = width;
+    if (bar.style.height !== height) bar.style.height = height;
   };
 
   const hide = () => {
@@ -97,14 +100,13 @@ export default function GlideList({
       className={`relative isolate ${className}`}
       onMouseOver={onMouseOver}
       onMouseLeave={onMouseLeave}
-      onScroll={() => hoveredRef.current && place(hoveredRef.current)}
       {...rest}
     >
       <span
         ref={barRef}
         data-glide-bar
         aria-hidden
-        className={`pointer-events-none absolute -z-10 transition-[top,left,width,height,opacity] duration-[120ms] motion-reduce:transition-none ${barClassName} ${highlightClassName}`}
+        className={`pointer-events-none absolute -z-10 transition-[transform,opacity] duration-[120ms] motion-reduce:transition-none ${barClassName} ${highlightClassName}`}
         style={{
           top: 0,
           left: 0,

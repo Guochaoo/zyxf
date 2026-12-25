@@ -211,3 +211,52 @@ describe('SearchBar · AI 搜索卡', () => {
     expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
   });
 });
+
+describe('SearchBar · 键盘导航与候选框竞态（#144）', () => {
+  beforeEach(() => {
+    searchMock.mockReset();
+    __resetResourceStore();
+  });
+
+  test('支持 ArrowDown / ArrowUp 在结果间移动焦点，Escape 关闭并归还焦点', async () => {
+    searchMock.mockResolvedValueOnce({
+      folders: [{ id: 1, name: '高等数学' }],
+      files: [{ id: 2, name: '高数习题.pdf', ext: 'pdf' }],
+    });
+    renderBar();
+
+    fireEvent.change(input(), { target: { value: '高数' } });
+    const folderBtn = await screen.findByRole('button', { name: '高等数学' });
+    const fileBtn = screen.getByRole('button', { name: '高数习题.pdf' });
+
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(folderBtn);
+
+    fireEvent.keyDown(folderBtn, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(fileBtn);
+
+    fireEvent.keyDown(fileBtn, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(folderBtn);
+
+    fireEvent.keyDown(folderBtn, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: '高等数学' })).toBeNull();
+    expect(document.activeElement).toBe(input());
+  });
+
+  test('按下 Escape 收起后，迟到的搜索响应不会把候选框重新弹出', async () => {
+    let resolveSearch;
+    searchMock.mockImplementationOnce(
+      () => new Promise((r) => { resolveSearch = r; })
+    );
+    renderBar();
+
+    fireEvent.change(input(), { target: { value: '线代' } });
+    await waitFor(() => expect(searchMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    resolveSearch({ folders: [{ id: 3, name: '线性代数' }], files: [] });
+
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByRole('button', { name: '线性代数' })).toBeNull();
+  });
+});

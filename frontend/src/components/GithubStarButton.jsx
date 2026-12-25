@@ -8,31 +8,89 @@ import { forwardRef, useEffect, useState } from 'react';
 const REPO_URL = 'https://github.com/xjtu-zyxf/zyxf';
 const REPO_API = 'https://api.github.com/repos/xjtu-zyxf/zyxf';
 
-// 模块级缓存：组件常驻渲染，挂载即请求一次，反复开合菜单不重复发；失败不缓存。
+// 模块级缓存：页面加载完成后在后台空闲时段静默请求一次，不阻塞首屏与其他任务；
+// 若用户在后台请求尚未触发前就打开了菜单，则立即发起；重复调用复用同一次请求，失败不缓存。
 let starsCache = null;
+let starsPromise = null;
 
-// 测试隔离用：清空模块级 star 数缓存。
+// 测试隔离用：清空模块级 star 数缓存与在途请求。
 export function __resetStarsForTest() {
   starsCache = null;
+  starsPromise = null;
+}
+
+function requestStarsOnce() {
+  if (starsCache !== null) return Promise.resolve(starsCache);
+  if (!starsPromise) {
+    starsPromise = fetch(REPO_API, { headers: { Accept: 'application/vnd.github+json' } })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((d) => {
+        if (typeof d?.stargazers_count === 'number') {
+          starsCache = d.stargazers_count;
+          return starsCache;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        starsPromise = null;
+      });
+  }
+  return starsPromise;
 }
 
 const GithubStarButton = forwardRef(function GithubStarButton({ active }, ref) {
   const [stars, setStars] = useState(starsCache);
 
   useEffect(() => {
-    if (starsCache !== null) return undefined;
-    const ctrl = new AbortController();
-    fetch(REPO_API, { signal: ctrl.signal, headers: { Accept: 'application/vnd.github+json' } })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((d) => {
-        if (typeof d?.stargazers_count === 'number') {
-          starsCache = d.stargazers_count;
-          setStars(starsCache);
+    if (starsCache !== null) {
+      setStars(starsCache);
+      return undefined;
+    }
+
+    let cancelled = false;
+    let idleId = null;
+    let timerId = null;
+
+    const trigger = () => {
+      requestStarsOnce().then((count) => {
+        if (!cancelled && typeof count === 'number') setStars(count);
+      });
+    };
+
+    if (active) {
+      trigger();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const scheduleIdle = () => {
+      if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(trigger, { timeout: 2000 });
+      } else {
+        timerId = setTimeout(trigger, 0);
+      }
+    };
+
+    const onLoad = () => scheduleIdle();
+    if (typeof document === 'undefined' || document.readyState === 'complete') {
+      scheduleIdle();
+    } else {
+      window.addEventListener('load', onLoad, { once: true });
+    }
+
+    return () => {
+      cancelled = true;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('load', onLoad);
+        if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+          window.cancelIdleCallback(idleId);
         }
-      })
-      .catch(() => {}); // 拉不到就只显示按钮本体，数字块保持隐藏
-    return () => ctrl.abort();
-  }, []);
+      }
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [active]);
 
   return (
     <a
